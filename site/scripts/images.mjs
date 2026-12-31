@@ -42,14 +42,14 @@ function sharePage({ code, dir }) {
   const style = `
     main { position: absolute; inset: 0 auto 0 0; width: 780px; padding: 0 0 0 72px; display: grid; align-content: center; gap: 30px; }
     b { font: 400 44px/1 Display; color: ${scene.sun}; }
-    h1 { font: 400 62px/1.12 Display; }
+    h1 { font: 400 54px/1.12 Display; }
     p { font: 500 34px/1.3 Sans; color: ${scene.mist}; }`;
   const picture = `<svg style="inset: 0" width="1200" height="630" viewBox="0 0 1200 630">
     <circle cx="965" cy="290" r="190" fill="${scene.moon}"/>
     <path d="M0 530C260 490 420 540 640 515C860 490 1000 530 1200 500V630H0Z" fill="${scene['night-hill']}"/>
     <rect y="565" width="1200" height="65" fill="${scene['night-water']}"/>
     <g transform="translate(318 45) scale(.86)">${crane}</g></svg>`;
-  return page(style, `${picture}<main><b>${project.name}</b><h1>${t('home.title.agents')}<br>${t('home.title.kernel')}</h1><p>${t('tagline')} · ${new URL(project.site).host}</p></main>`, dir);
+  return page(style, `${picture}<main><b>${project.name}</b><h1>${t('home.title.programs')}<br>${t('home.title.kernel')}</h1><p>${t('tagline')}</p></main>`, dir);
 }
 
 const symbol = readFileSync(at('public/brand/symbol.svg'), 'utf8').replace(/<style>[\s\S]*?<\/style>/, '');

@@ -33,7 +33,7 @@ const phases = ['work', 'off', 'back', 'resume', 'done'] as const;
 const notes = ['done', 'now', 'half', 'kept', 'again'] as const;
 const finished = ['kept', 'kept', 'done', 'done'] as const;
 const sentence = t('home.title.kernel', { name });
-const letters = Math.min(18, Math.max(13, sentence.length));
+const letters = Math.min(20, Math.max(13, sentence.length));
 ---
 
 <div class="home not-content">
@@ -65,7 +65,7 @@ const letters = Math.min(18, Math.max(13, sentence.length));
       </g>
     </svg>
     <div class="home-wrap hero-text" data-inner style={`--letters:${letters}`}>
-      <h1 id="_top"><span>{t('home.title.agents')}</span>{' '}<span>{sentence}</span></h1>
+      <h1 id="_top"><span>{t('home.title.programs')}</span>{' '}<span>{sentence}</span></h1>
       <p>{t('home.lead')}</p>
       <div class="hero-links">
         <a class="home-button" href={to('first-program')}>{t('home.start')}</a>

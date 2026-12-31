@@ -45,7 +45,7 @@ export const onRequest = defineRouteMiddleware((context) => {
     'og:image': image,
     'og:image:width': SHARE.width,
     'og:image:height': SHARE.height,
-    'og:image:alt': `${project.name}. ${context.locals.t('home.title.agents')} ${context.locals.t('home.title.kernel', { name: project.name })}`,
+    'og:image:alt': `${project.name}. ${context.locals.t('home.title.programs')} ${context.locals.t('home.title.kernel', { name: project.name })}`,
   };
   for (const [property, content] of Object.entries(properties)) {
     route.head.push({ tag: 'meta', attrs: { property, content: String(content) }, content: '' });
