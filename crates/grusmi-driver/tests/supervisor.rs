@@ -296,6 +296,7 @@ fn plan(manifest: Manifest) -> Supervised {
     Supervised {
         node: "cloud".to_owned(),
         manifest,
+        ops: Vec::new(),
         settings: BTreeMap::from([("model".to_owned(), "m".to_owned())]),
         secrets: Arc::new(|| {
             Ok(BTreeMap::from([(

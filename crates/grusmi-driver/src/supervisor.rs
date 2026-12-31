@@ -3,7 +3,7 @@ use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
-use grusmi_abi::device::{DriverClass, Manifest};
+use grusmi_abi::device::{DriverClass, Manifest, OpSpec};
 use grusmi_abi::registry::{DriverState, ProcessView};
 use grusmi_abi::{Confidentiality, CpuError, CpuRequest, FileFence};
 use grusmi_hal::{
@@ -72,6 +72,7 @@ pub struct Limits {
 pub struct Supervised {
     pub node: String,
     pub manifest: Manifest,
+    pub ops: Vec<OpSpec>,
     pub settings: BTreeMap<String, String>,
     pub secrets: SecretReader,
     pub limits: Limits,
@@ -747,7 +748,8 @@ impl Shared {
     }
 
     fn has_effects(&self, op: &str) -> bool {
-        let known = self.plan.manifest.ops.iter().find(|spec| spec.name == op);
+        let mut ops = self.plan.manifest.ops.iter().chain(&self.plan.ops);
+        let known = ops.find(|spec| spec.name == op);
         known.is_none_or(|spec| spec.effects)
     }
 
@@ -871,7 +873,9 @@ struct Link(Arc<Shared>);
 
 impl Driver for Link {
     fn describe(&self) -> Manifest {
-        self.0.plan.manifest.clone()
+        let mut manifest = self.0.plan.manifest.clone();
+        manifest.ops.extend(self.0.plan.ops.iter().cloned());
+        manifest
     }
 
     fn probe(&self) -> BoxFuture<'_, bool> {

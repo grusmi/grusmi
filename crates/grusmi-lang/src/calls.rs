@@ -187,6 +187,36 @@ pub(crate) fn uses_parts_by_others(source: &str) -> bool {
     named_parts(source).iter().any(|name| is_by_others(name))
 }
 
+pub(crate) fn node_named<'l>(text: &'l str, scope: &Scope<'_>) -> Option<&'l str> {
+    let at_a_comma = |at: usize| text[..at].trim_end().ends_with(',');
+    let mut starts = Vec::new();
+    let (mut at, mut is_inside_a_word) = (0, false);
+    while let Some(c) = text[at..].chars().next() {
+        if c == '"' {
+            at = after_a_quote(text, at);
+            is_inside_a_word = false;
+            continue;
+        }
+        if !is_inside_a_word && at_a_comma(at) {
+            starts.push(at);
+        }
+        is_inside_a_word = c.is_alphanumeric() || matches!(c, '_' | '-');
+        at += c.len_utf8();
+    }
+    starts.into_iter().find_map(|at| {
+        let value = after_the_word(&text[at..])?;
+        let end = value.find(|c: char| c.is_whitespace() || c == ',');
+        let (written, rest) = value.split_at(end.unwrap_or(value.len()));
+        let rest = rest.trim_start();
+        let word = written
+            .trim_start_matches(BEFORE_A_NAME)
+            .trim_end_matches(AFTER_A_NAME)
+            .trim_end_matches(':');
+        let is_alone = word != written || rest.is_empty() || rest.starts_with(',');
+        (is_alone && scope.phrases().has_node(word)).then_some(word)
+    })
+}
+
 pub(crate) fn names_a_part(text: &str, scope: &Scope<'_>) -> Option<String> {
     let named = mentions(text);
     let mut parts = named.iter().filter_map(|mention| {

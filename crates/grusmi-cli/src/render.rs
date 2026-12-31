@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use grusmi_abi::bridge::{NodeOp, hints_told};
 use grusmi_abi::control::{
     Client, CoreRow, JobEvent, JobRow, JobStatus, JobSummary, NoteRow, ProgramRow, ProgramState,
     PsResult, WatchEvent,
 };
-use grusmi_abi::device::OpSpec;
+use grusmi_abi::device::{Manifest, OpSpec};
 use grusmi_abi::inbox::{approval_id, question_id, question_text};
 use grusmi_abi::registry::{DriverEntry, DriverState, NodeEntry, ProcessView, Request};
 use grusmi_abi::wording::Foreign;
@@ -1107,6 +1108,7 @@ pub fn node_approval_view(entry: &NodeEntry, request: &Request) -> String {
     lines.extend(images_line(node));
     lines.extend(commit_line(node));
     lines.extend(isolation_line(node));
+    lines.extend(node_op_lines(node));
     lines.push(format!("  digest:              {}", request.digest));
     lines.push(format!(
         "  requested by:        {}",
@@ -1131,6 +1133,59 @@ pub fn node_approval_view(entry: &NodeEntry, request: &Request) -> String {
         (None, None) => {}
     }
     page(&lines)
+}
+
+fn sent_with(op: &NodeOp) -> String {
+    let sent: Vec<String> = op
+        .arguments
+        .iter()
+        .map(|(name, value)| format!("{name} = {value:?}"))
+        .collect();
+    if sent.is_empty() {
+        "nothing".to_owned()
+    } else {
+        sent.join(", ")
+    }
+}
+
+fn node_op_lines(node: &NodeManifest) -> Vec<String> {
+    if node.ops.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec!["  operations:".to_owned()];
+    for op in &node.ops {
+        let receivers = node.settings.get(&op.to).map_or("nobody", String::as_str);
+        let mode = op.mode.iter().map(|mode| format!(", mode {mode}"));
+        lines.push(format!(
+            "    {}.{}  {}, sends what it is given to {receivers}{}",
+            node.prefix(),
+            op.name,
+            op.class.label(),
+            mode.collect::<String>()
+        ));
+        lines.push(format!("      line:   {}", op.phrase));
+        lines.push(format!("      calls:  {} with {}", op.tool, sent_with(op)));
+        lines.push(format!("|     server: {}", hints_told(&op.hints)));
+        lines.extend(
+            op.warnings()
+                .into_iter()
+                .map(|warning| format!("      warning: {warning}")),
+        );
+    }
+    lines.push(
+        "  the class is what you decided; the server can lie about what a tool does".to_owned(),
+    );
+    lines
+}
+
+fn driver_op_lines(manifest: &Manifest) -> Vec<String> {
+    if manifest.takes_node_ops() {
+        return vec!["    (each node writes its own)".to_owned()];
+    }
+    if manifest.ops.is_empty() {
+        return vec!["    (none)".to_owned()];
+    }
+    manifest.ops.iter().flat_map(operation_lines).collect()
 }
 
 fn operation_lines(op: &OpSpec) -> Vec<String> {
@@ -1172,10 +1227,7 @@ pub fn driver_approval_view(entry: &DriverEntry, request: &Request) -> String {
         format!("  flags:     {}", listed(&manifest.flags)),
         "  operations:".to_owned(),
     ];
-    if manifest.ops.is_empty() {
-        lines.push("    (none)".to_owned());
-    }
-    lines.extend(manifest.ops.iter().flat_map(operation_lines));
+    lines.extend(driver_op_lines(manifest));
     lines.push(format!("  binary:    {}", entry.binary));
     lines.push("  files:".to_owned());
     for file in &entry.files {
@@ -1245,6 +1297,7 @@ fn manifest_lines(node: &NodeManifest, lines: &mut Vec<String>) {
     lines.extend(images_line(node));
     lines.extend(commit_line(node));
     lines.extend(isolation_line(node));
+    lines.extend(node_op_lines(node));
 }
 
 fn process_text(process: &ProcessView) -> String {
@@ -1302,10 +1355,7 @@ pub fn driver_text(entry: &DriverEntry, request: Option<&Request>) -> String {
         format!("  flags:     {}", listed(&manifest.flags)),
         "  operations:".to_owned(),
     ];
-    if manifest.ops.is_empty() {
-        lines.push("    (none)".to_owned());
-    }
-    lines.extend(manifest.ops.iter().flat_map(operation_lines));
+    lines.extend(driver_op_lines(manifest));
     lines.push(format!("  binary:    {}", entry.binary));
     lines.push("  files:".to_owned());
     for file in &entry.files {

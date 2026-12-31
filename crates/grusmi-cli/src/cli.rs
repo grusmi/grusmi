@@ -425,6 +425,59 @@ pub enum NodeCommand {
         )]
         digest: Option<String>,
     },
+    #[command(
+        about = "Ask an MCP server for its tools and write a node to correct; it installs nothing"
+    )]
+    Draft {
+        #[arg(help = "Name of the node, which names its operations")]
+        name: String,
+        #[arg(
+            long,
+            value_name = "URL",
+            conflicts_with = "compare",
+            help = "Address of the server"
+        )]
+        mcp: Option<String>,
+        #[arg(
+            long = "tool",
+            value_name = "TOOL",
+            requires = "mcp",
+            help = "Write an operation for this tool; repeat it for several. Without it, list them all"
+        )]
+        tools: Vec<String>,
+        #[arg(
+            long,
+            value_name = "NAME",
+            requires = "mcp",
+            help = "Secret of daemon.toml to send as the key"
+        )]
+        secret: Option<String>,
+        #[arg(
+            long = "header",
+            value_name = "NAME: VALUE",
+            requires = "mcp",
+            help = "Fixed header to send in every call"
+        )]
+        headers: Vec<String>,
+        #[arg(
+            long,
+            value_name = "RULE",
+            requires = "mcp",
+            help = "Network rule of the node, as in tools.lan:8080/private"
+        )]
+        network: Vec<String>,
+        #[arg(
+            long,
+            help = "Compare a node you already have with what its server says now"
+        )]
+        compare: bool,
+        #[arg(
+            long,
+            value_name = "HASH",
+            help = "Accept giving the server a secret or a private address; needed without a terminal"
+        )]
+        digest: Option<String>,
+    },
     #[command(about = "List the nodes with their state")]
     List,
     #[command(about = "Show a node's manifest and state")]

@@ -23,6 +23,13 @@ pub enum Link {
 pub trait Drivers: Send + 'static {
     fn link(&mut self, request: LinkRequest<'_>) -> Result<Link, String>;
 
+    fn survey(
+        &self,
+        _request: LinkRequest<'_>,
+    ) -> Result<BoxFuture<'static, Result<String, String>>, String> {
+        Err("this daemon starts no drivers".to_owned())
+    }
+
     fn retain(&mut self, _nodes: &BTreeSet<String>) -> BoxFuture<'static, ()> {
         Box::pin(ready(()))
     }

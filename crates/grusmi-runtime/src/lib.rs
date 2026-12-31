@@ -4,6 +4,7 @@ mod config;
 mod durable;
 mod engine;
 mod images;
+mod mcp;
 mod policy;
 mod recovery;
 mod run_id;

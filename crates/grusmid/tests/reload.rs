@@ -58,6 +58,7 @@ fn cloud() -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: Some(CoreProperties::default()),
+        ops: Vec::new(),
     }
 }
 

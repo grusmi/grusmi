@@ -12,6 +12,7 @@ use crate::drivers::{Drivers, Link, LinkRequest};
 use crate::registry::{
     Demand, Registry as DriverRegistry, RegistryError, is_builtin as is_builtin_driver,
 };
+use grusmi_abi::bridge::Survey;
 use grusmi_abi::command::{Command as NamedCommand, RUN_NODE, command_op};
 use grusmi_abi::control::{
     Access, Call, Client, CoreRow, DIGEST_MISMATCH, INTERNAL_ERROR, INVALID_INPUT, Installed,
@@ -716,6 +717,7 @@ impl Linked {
         if let Ok(found) = &package {
             check_class(node, found.manifest.class)?;
             check_images(node, &found.manifest)?;
+            found.manifest.serving(node)?;
         }
         let request = LinkRequest {
             node,
@@ -963,6 +965,7 @@ fn only_reads(call: &Call) -> bool {
             | Call::Trace { .. }
             | Call::Programs
             | Call::Registry
+            | Call::NodeSurvey { .. }
             | Call::Requests
             | Call::Inbox
             | Call::Schedules
@@ -1412,6 +1415,17 @@ impl Daemon {
                     Some(Command::Registry { client, call: call @ Call::RunProgram { .. }, reply }) => {
                         let answer = self.run_program(client, call)?;
                         let _ = reply.send(answer);
+                    }
+                    Some(Command::Registry { client, call: Call::NodeSurvey { manifest, approve }, reply }) => {
+                        let origin = Origin { channel: Channel::Grusmi, client };
+                        let survey = self.survey(&manifest, approve.as_deref(), &origin);
+                        tokio::spawn(async move {
+                            let answer = match survey {
+                                Ok(survey) => survey.await,
+                                Err(refused) => Err(refused),
+                            };
+                            let _ = reply.send(answer);
+                        });
                     }
                     Some(Command::Registry { client, call, reply }) if only_reads(&call) => {
                         let _ = reply.send(self.registry_call(client, call));
@@ -2147,6 +2161,7 @@ impl Daemon {
             | Call::DriverInstall { .. }
             | Call::DriverRemove { .. }
             | Call::NodeAdd { .. }
+            | Call::NodeSurvey { .. }
             | Call::NodeRemove { .. }
             | Call::Requests
             | Call::RequestApprove { .. }
@@ -2163,6 +2178,30 @@ impl Daemon {
                 "registry calls need the identity of the client",
             ))),
         }
+    }
+
+    fn survey(
+        &self,
+        manifest: &NodeManifest,
+        approve: Option<&str>,
+        origin: &Origin,
+    ) -> Result<BoxFuture<'static, Result<Value, RpcError>>, RpcError> {
+        let package = self
+            .registry
+            .package_to_survey(manifest, approve, origin)
+            .map_err(registry_error)?;
+        let request = LinkRequest {
+            node: manifest,
+            package: Ok(package),
+            secrets: &self.secrets,
+        };
+        let survey = self.drivers.survey(request).map_err(rejected)?;
+        Ok(Box::pin(async move {
+            let text = survey.await.map_err(rejected)?;
+            let survey: Survey = serde_json::from_str(&text)
+                .map_err(|_| rejected("the driver gave a survey that cannot be read"))?;
+            Ok(json!(survey))
+        }))
     }
 
     fn registry_call(&mut self, client: Client, call: Call) -> Result<Value, RpcError> {
@@ -2357,7 +2396,10 @@ impl Daemon {
             let Ok(phrases) = Phrases::new(specs) else {
                 continue;
             };
-            let with_the_node = (self.compiler)(source, &phrases.with_parts(parts.clone()));
+            let phrases = phrases
+                .with_nodes(self.registry.node_names())
+                .with_parts(parts.clone());
+            let with_the_node = (self.compiler)(source, &phrases);
             if with_the_node != compiled {
                 let used = with_the_node.as_ref().ok();
                 let node = used.and_then(|it| self.changing_node(it));
@@ -2379,6 +2421,7 @@ impl Daemon {
         let devices = self.engine.devices();
         Phrases::new(devices.specs())
             .map(|phrases| phrases.limited(|op| devices.ceiling_of(op)))
+            .map(|phrases| phrases.with_nodes(self.registry.node_names()))
             .map_err(rejected)
     }
 

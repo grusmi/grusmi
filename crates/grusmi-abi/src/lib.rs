@@ -1,3 +1,4 @@
+pub mod bridge;
 pub mod command;
 pub mod control;
 pub mod copies;
@@ -19,6 +20,7 @@ mod label;
 mod line_table;
 mod log;
 mod loops;
+pub mod mcp;
 mod monitor;
 mod names;
 pub mod needs;

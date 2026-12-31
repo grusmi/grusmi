@@ -5,6 +5,7 @@ mod client;
 mod context;
 mod daemon;
 pub mod doctor;
+mod draft;
 mod error;
 mod fitting;
 mod folder;
@@ -49,6 +50,7 @@ pub use cli::{
 pub use client::{Attached, Client, ClientError, dial};
 pub use context::{Context, Display, Environment, Reach, discover, reach, socket_for};
 pub use daemon::default_config;
+pub use draft::{Drafted, compared, drafted, node_file, suggested_class, tools_text};
 pub use error::{ErrorCode, Failure};
 pub use fitting::ScreenLine;
 pub use live::{ActionLog, Items, JobView, Row, RowState, plain_line, rich_lines};
@@ -161,7 +163,7 @@ pub async fn execute(
             .await
         }
         Command::Driver { command } => registry::driver(command, context, out).await,
-        Command::Node { command } => registry::node(command, context, out).await,
+        Command::Node { command } => registry::node(command, context, out, err).await,
         Command::Daemon { command } => daemon::run(command, context, out).await,
         Command::Doctor => doctor::run(context, out).await,
         Command::AgentBrief => brief::run(&Cli::command(), context.json, out),

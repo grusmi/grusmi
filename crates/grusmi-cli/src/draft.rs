@@ -1,0 +1,610 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+
+use grusmi_abi::bridge::{
+    Hint, NodeOp, Standing, Survey, SurveyedTool, hints_told, is_a_hole_name,
+};
+use grusmi_abi::control::{Call, DIGEST_MISMATCH};
+use grusmi_abi::device::OpClass;
+use grusmi_abi::network::{MCP_DRIVER, NetworkRule, network_rules};
+use grusmi_abi::registry::RegistryView;
+use grusmi_abi::{Confidentiality, DriverClass, Isolation, NodeManifest, join_with};
+use serde_json::{Value, json};
+use toml::Value as Written;
+
+use crate::client::{Client, ClientError};
+use crate::context::Context;
+use crate::error::{ErrorCode, Failure};
+use crate::live::printable;
+use crate::output::{print_text, print_value};
+use crate::registry::confirms;
+
+const SITE: &str = "site";
+const MOST_WORDS: usize = 5;
+const CLASS: &str = "class";
+const PHRASE: &str = "phrase";
+const ARGUMENTS: &str = "arguments";
+const VERBS: [&str; 24] = [
+    "add", "check", "close", "comment", "count", "create", "delete", "find", "get", "list", "look",
+    "merge", "move", "open", "post", "publish", "query", "remove", "reply", "search", "send",
+    "show", "update", "write",
+];
+
+pub(crate) struct Draft {
+    pub(crate) name: String,
+    pub(crate) mcp: Option<String>,
+    pub(crate) tools: Vec<String>,
+    pub(crate) secret: Option<String>,
+    pub(crate) headers: Vec<String>,
+    pub(crate) network: Vec<String>,
+    pub(crate) compare: bool,
+    pub(crate) digest: Option<String>,
+}
+
+pub struct Drafted {
+    pub node: NodeManifest,
+    pub notes: Vec<String>,
+}
+
+fn bare_node(draft: &Draft, url: &str) -> NodeManifest {
+    let mut settings = BTreeMap::from([("url".to_owned(), url.to_owned())]);
+    if !draft.headers.is_empty() {
+        settings.insert("headers".to_owned(), draft.headers.join("; "));
+    }
+    NodeManifest {
+        name: draft.name.clone(),
+        driver: MCP_DRIVER.to_owned(),
+        class: DriverClass::Device,
+        max_confidentiality: Confidentiality::Public,
+        settings,
+        secrets: draft.secret.clone().into_iter().collect(),
+        network: draft.network.clone(),
+        paths: Vec::new(),
+        commit: Vec::new(),
+        isolation: Isolation::Full,
+        core: None,
+        ops: Vec::new(),
+    }
+}
+
+fn host_of(node: &NodeManifest) -> Result<String, Failure> {
+    let network = network_rules(node).map_err(Failure::usage)?;
+    let host = network.rules.first().map(|rule| rule.host.to_string());
+    host.ok_or_else(|| Failure::usage("the address names no host"))
+}
+
+pub fn suggested_class(hints: &[Hint]) -> OpClass {
+    let says = |hint| hints.contains(&hint);
+    if says(Hint::Destructive) {
+        OpClass::Commit
+    } else if says(Hint::ReadOnly) {
+        OpClass::Observe
+    } else if says(Hint::Additive) {
+        OpClass::Emit
+    } else {
+        OpClass::Commit
+    }
+}
+
+fn words_of(name: &str) -> Vec<String> {
+    let mut words: Vec<String> = Vec::new();
+    let mut is_after_lower = false;
+    for c in name.chars() {
+        let starts = c.is_ascii_uppercase() && is_after_lower;
+        if !c.is_ascii_alphanumeric() || starts || words.is_empty() {
+            words.push(String::new());
+        }
+        if let Some(word) = words.last_mut().filter(|_| c.is_ascii_alphanumeric()) {
+            word.push(c.to_ascii_lowercase());
+        }
+        is_after_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+    }
+    words.retain(|word| !word.is_empty());
+    words
+}
+
+fn joined(words: &[String], other: &str) -> String {
+    let word = words.join("_");
+    if is_a_hole_name(&word) && word != SITE {
+        word
+    } else {
+        other.to_owned()
+    }
+}
+
+fn operation_name(tool: &str, taken: &BTreeSet<String>) -> String {
+    let name = joined(&words_of(tool), "use");
+    let free = (2_u32..).map(|number| format!("{name}_{number}"));
+    std::iter::once(name.clone())
+        .chain(free)
+        .find(|name| !taken.contains(name))
+        .unwrap_or(name)
+}
+
+fn capitalized(word: &str) -> String {
+    let mut letters = word.chars();
+    let first = letters.next().map(|first| first.to_ascii_uppercase());
+    first.into_iter().chain(letters).collect()
+}
+
+fn suggested_phrase(tool: &str, holes: &[String]) -> String {
+    let words = words_of(tool);
+    let start = match words.as_slice() {
+        words if words.is_empty() || words.len() > MOST_WORDS => "Use a tool".to_owned(),
+        [verb, rest @ ..] if VERBS.contains(&verb.as_str()) => {
+            let mut start = vec![capitalized(verb)];
+            start.extend(rest.iter().cloned());
+            start.join(" ")
+        }
+        words => format!("Use {}", words.join(" ")),
+    };
+    let holes: Vec<String> = holes.iter().map(|hole| format!("{{{hole}}}")).collect();
+    let with = if holes.is_empty() {
+        String::new()
+    } else {
+        format!(" with {}", holes.join(" and "))
+    };
+    format!("{start}{with} in {{{SITE}}}")
+}
+
+fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<String>) {
+    let mut holes: Vec<String> = Vec::new();
+    let mut arguments = BTreeMap::new();
+    let mut suggested = vec![CLASS.to_owned(), PHRASE.to_owned()];
+    let mut notes = Vec::new();
+    for parameter in &tool.parameters {
+        let (name, kind) = (&parameter.name, parameter.kind);
+        if !parameter.required {
+            notes.push(format!(
+                "`{}` also takes `{name}` ({}); it is not sent unless you write it in arguments",
+                tool.name,
+                kind.label()
+            ));
+            continue;
+        }
+        if !kind.can_be_filled() {
+            arguments.insert(name.clone(), String::new());
+            if !suggested.iter().any(|field| field == ARGUMENTS) {
+                suggested.push(ARGUMENTS.to_owned());
+            }
+            notes.push(format!(
+                "`{}` requires `{name}`, a {}: a line cannot fill it, so write a fixed value",
+                tool.name,
+                kind.label()
+            ));
+            continue;
+        }
+        let base = joined(&words_of(name), "value");
+        let numbered = (2_u32..).map(|number| format!("{base}_{number}"));
+        let hole = std::iter::once(base.clone())
+            .chain(numbered)
+            .find(|hole| !holes.contains(hole))
+            .unwrap_or(base);
+        arguments.insert(name.clone(), format!("{{{hole}}}"));
+        holes.push(hole);
+    }
+    let op = NodeOp {
+        name: operation_name(&tool.name, taken),
+        tool: tool.name.clone(),
+        suggested,
+        class: suggested_class(&tool.hints),
+        mode: None,
+        phrase: suggested_phrase(&tool.name, &holes),
+        to: SITE.to_owned(),
+        hints: tool.hints.clone(),
+        fingerprint: tool.fingerprint.clone(),
+        text_fingerprint: Some(tool.text_fingerprint.clone()),
+        split: BTreeMap::new(),
+        arguments,
+    };
+    (op, notes)
+}
+
+pub fn drafted(bare: NodeManifest, survey: &Survey, wanted: &[String]) -> Result<Drafted, Failure> {
+    let host = host_of(&bare)?;
+    let mut node = bare;
+    let mut notes = Vec::new();
+    let mut taken = BTreeSet::new();
+    node.settings.insert(SITE.to_owned(), host);
+    node.settings
+        .insert("confidential".to_owned(), "true".to_owned());
+    for name in wanted {
+        let tool = survey.tool(name).ok_or_else(|| {
+            Failure::new(
+                ErrorCode::NotFound,
+                format!("the server has no tool `{name}`"),
+            )
+            .with_hint(format!(
+                "see its tools with: grusmi node draft {}",
+                node.name
+            ))
+        })?;
+        if let Some(problem) = &tool.problem {
+            return Err(Failure::usage(format!(
+                "`{name}` cannot be used: {problem}"
+            )));
+        }
+        let (op, told) = drafted_op(tool, &taken);
+        taken.insert(op.name.clone());
+        if !tool.description.is_empty() {
+            notes.push(format!("the server describes `{name}`:"));
+            notes.push(format!("| {}", printable(&tool.description)));
+        }
+        notes.push(format!(
+            "`{name}` {}: its class is suggested as {}",
+            hints_told(&tool.hints),
+            op.class.label()
+        ));
+        notes.extend(told);
+        if op.class == OpClass::Commit {
+            notes.push(format!(
+                "a program can only use a commit if the node also has commit = [\"{}.{}\"]",
+                node.name, op.name
+            ));
+        }
+        node.ops.push(op);
+    }
+    notes.push(
+        "nothing is installed; the class and the phrase are only a suggestion: correct them and remove each line `suggested`"
+            .to_owned(),
+    );
+    Ok(Drafted { node, notes })
+}
+
+fn told_change(op: &NodeOp, tool: &SurveyedTool) -> Vec<String> {
+    let mut told = vec![format!("{}: CHANGED, it is blocked", op.name)];
+    if let Some(problem) = &tool.problem {
+        told.push(format!("  it cannot be used: {problem}"));
+    }
+    if tool.hints != op.hints {
+        told.push(format!(
+            "  before, the server {}; now it {}",
+            hints_told(&op.hints),
+            hints_told(&tool.hints)
+        ));
+    }
+    let known: BTreeSet<&str> = tool
+        .parameters
+        .iter()
+        .map(|parameter| parameter.name.as_str())
+        .collect();
+    for name in op
+        .arguments
+        .keys()
+        .filter(|name| !known.contains(name.as_str()))
+    {
+        told.push(format!("  it no longer takes `{name}`"));
+    }
+    let required = tool
+        .parameters
+        .iter()
+        .filter(|parameter| parameter.required);
+    for parameter in required.filter(|parameter| !op.arguments.contains_key(&parameter.name)) {
+        told.push(format!(
+            "  it now requires `{}` ({})",
+            parameter.name,
+            parameter.kind.label()
+        ));
+    }
+    told.push(format!("| {}", signature(tool)));
+    told
+}
+
+pub fn compared(node: &NodeManifest, survey: &Survey) -> Drafted {
+    let mut notes = Vec::new();
+    let mut now = node.clone();
+    now.ops.clear();
+    for op in &node.ops {
+        let renewed = |tool: &SurveyedTool| NodeOp {
+            hints: tool.hints.clone(),
+            fingerprint: tool.fingerprint.clone(),
+            text_fingerprint: Some(tool.text_fingerprint.clone()),
+            ..op.clone()
+        };
+        match survey.standing_of(op) {
+            Standing::Same => {
+                notes.push(format!("{}: the same", op.name));
+                now.ops.push(op.clone());
+            }
+            Standing::OtherText(tool) => {
+                notes.push(format!(
+                    "{}: only its text changed, and it goes on working",
+                    op.name
+                ));
+                notes.push(format!("| {}", printable(&tool.description)));
+                now.ops.push(renewed(tool));
+            }
+            Standing::Changed(tool) => {
+                notes.extend(told_change(op, tool));
+                now.ops.push(NodeOp {
+                    suggested: [CLASS, PHRASE, ARGUMENTS].map(str::to_owned).into(),
+                    ..renewed(tool)
+                });
+            }
+            Standing::Gone => {
+                notes.push(format!(
+                    "{}: GONE, the server no longer has `{}`",
+                    op.name, op.tool
+                ));
+            }
+        }
+    }
+    Drafted { node: now, notes }
+}
+
+fn signature(tool: &SurveyedTool) -> String {
+    let names: Vec<String> = tool
+        .parameters
+        .iter()
+        .map(|parameter| {
+            let mark = if parameter.required { "" } else { "?" };
+            format!("{}{mark}", parameter.name)
+        })
+        .collect();
+    printable(&format!("{} ({})", tool.name, names.join(", ")))
+}
+
+pub fn tools_text(node: &NodeManifest, survey: &Survey) -> String {
+    let url = node.settings.get("url").map_or("", String::as_str);
+    let plural = if survey.tools.len() == 1 { "" } else { "s" };
+    let mut lines = vec![
+        format!(
+            "{}: {} speaks MCP {} and has {} tool{plural}",
+            node.name,
+            printable(url),
+            printable(&survey.revision),
+            survey.tools.len()
+        ),
+        "what the server says about them is a hint, not a proof".to_owned(),
+    ];
+    let signatures: Vec<String> = survey.tools.iter().map(signature).collect();
+    let width = signatures.iter().map(|text| text.chars().count()).max();
+    let width = width.unwrap_or_default().min(60);
+    for (tool, signature) in survey.tools.iter().zip(signatures) {
+        let said = match &tool.problem {
+            Some(problem) => format!("cannot be used: {problem}"),
+            None => hints_told(&tool.hints),
+        };
+        lines.push(format!("| {signature:<width$}  {said}"));
+    }
+    lines.join("\n")
+}
+
+fn quoted(text: &str) -> String {
+    Written::String(text.to_owned()).to_string()
+}
+
+fn key(text: &str) -> String {
+    let is_bare = !text.is_empty()
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte));
+    if is_bare {
+        text.to_owned()
+    } else {
+        Value::String(text.to_owned()).to_string()
+    }
+}
+
+fn list(items: &[String]) -> String {
+    let items: Vec<String> = items.iter().map(|item| quoted(item)).collect();
+    format!("[{}]", items.join(", "))
+}
+
+fn inline(entries: &BTreeMap<String, String>) -> String {
+    let entries: Vec<String> = entries
+        .iter()
+        .map(|(name, value)| format!("{} = {}", key(name), quoted(value)))
+        .collect();
+    format!("{{ {} }}", entries.join(", "))
+}
+
+fn op_lines(op: &NodeOp) -> Vec<String> {
+    let mut lines = vec![
+        String::new(),
+        "[[ops]]".to_owned(),
+        format!("name = {}", quoted(&op.name)),
+        format!("tool = {}", quoted(&op.tool)),
+    ];
+    if !op.suggested.is_empty() {
+        lines.push(format!("suggested = {}", list(&op.suggested)));
+    }
+    lines.push(format!("class = {}", quoted(op.class.label())));
+    lines.extend(
+        op.mode
+            .iter()
+            .map(|mode| format!("mode = {}", quoted(mode))),
+    );
+    lines.push(format!("phrase = {}", quoted(&op.phrase)));
+    lines.push(format!("to = {}", quoted(&op.to)));
+    if !op.split.is_empty() {
+        lines.push(format!("split = {}", inline(&op.split)));
+    }
+    if !op.arguments.is_empty() {
+        lines.push(format!("arguments = {}", inline(&op.arguments)));
+    }
+    if !op.hints.is_empty() {
+        lines.push(format!("hints = {}", json!(op.hints)));
+    }
+    lines.push(format!("fingerprint = {}", quoted(&op.fingerprint)));
+    lines.extend(
+        op.text_fingerprint
+            .iter()
+            .map(|text| format!("text_fingerprint = {}", quoted(text))),
+    );
+    lines
+}
+
+pub fn node_file(node: &NodeManifest) -> String {
+    let level = match node.max_confidentiality {
+        Confidentiality::Public => "public",
+        Confidentiality::Confidential => "confidential",
+    };
+    let mut lines = vec![
+        format!("name = {}", quoted(&node.name)),
+        format!("driver = {}", quoted(&node.driver)),
+        format!("class = {}", quoted(node.class.label())),
+        format!("max_confidentiality = {}", quoted(level)),
+    ];
+    for (name, items) in [
+        ("secrets", &node.secrets),
+        ("network", &node.network),
+        ("paths", &node.paths),
+        ("commit", &node.commit),
+    ] {
+        if !items.is_empty() {
+            lines.push(format!("{name} = {}", list(items)));
+        }
+    }
+    if !node.isolation.is_full() {
+        lines.push(format!("isolation = {}", json!(node.isolation)));
+    }
+    lines.push(String::new());
+    lines.push("[settings]".to_owned());
+    for (name, value) in &node.settings {
+        lines.push(format!("{} = {}", key(name), quoted(value)));
+    }
+    lines.extend(node.ops.iter().flat_map(op_lines));
+    lines.push(String::new());
+    lines.join("\n")
+}
+
+fn what_it_gives(node: &NodeManifest) -> Result<String, Failure> {
+    let network = network_rules(node).map_err(Failure::usage)?;
+    let rules: Vec<String> = network.rules.iter().map(NetworkRule::to_string).collect();
+    let address = join_with(&rules, "and");
+    Ok(match node.secrets.first() {
+        Some(secret) => format!("send the secret `{secret}` to {address}"),
+        None => format!("reach {address}, an address of your own network"),
+    })
+}
+
+fn accepts(
+    context: &mut Context<'_>,
+    node: &NodeManifest,
+    out: &mut impl Write,
+) -> Result<bool, Failure> {
+    let asked = format!("To list its tools, {}? [y/N] ", what_it_gives(node)?);
+    write!(out, "{}", printable(&asked))
+        .and_then(|()| out.flush())
+        .map_err(|error| Failure::daemon(format!("cannot write the output: {error}")))?;
+    let mut answer = String::new();
+    context
+        .input
+        .read_line(&mut answer)
+        .map_err(|error| Failure::daemon(format!("cannot read the answer: {error}")))?;
+    Ok(confirms(&answer))
+}
+
+pub(crate) async fn survey(
+    client: &mut Client,
+    node: &NodeManifest,
+    approve: Option<String>,
+) -> Result<Survey, ClientError> {
+    let call = Call::NodeSurvey {
+        manifest: Box::new(node.clone()),
+        approve,
+    };
+    let answer = client.call(call).await?;
+    serde_json::from_value(answer)
+        .map_err(|error| ClientError::Transport(format!("unexpected survey: {error}")))
+}
+
+fn needs_a_person(error: &ClientError) -> bool {
+    matches!(error, ClientError::Rpc(error) if error.code == DIGEST_MISMATCH)
+}
+
+async fn asked(
+    client: &mut Client,
+    context: &mut Context<'_>,
+    node: &NodeManifest,
+    digest: Option<String>,
+    err: &mut impl Write,
+) -> Result<Survey, Failure> {
+    let refused = match survey(client, node, digest).await {
+        Err(error) if needs_a_person(&error) => error,
+        answered => return Ok(answered?),
+    };
+    let can_ask = context.interactive() || context.answers.is_some();
+    if can_ask && accepts(context, node, err)? {
+        return Ok(survey(client, node, Some(node.digest())).await?);
+    }
+    Err(
+        Failure::new(ErrorCode::PendingApproval, refused.to_string()).with_hint(format!(
+            "a person can accept it with the same command and --digest {}",
+            node.digest()
+        )),
+    )
+}
+
+async fn known_node(client: &mut Client, name: &str) -> Result<NodeManifest, Failure> {
+    let view: RegistryView = crate::decode(client.call(Call::Registry).await?)?;
+    let entry = view
+        .nodes
+        .into_iter()
+        .find(|entry| entry.manifest.name == name)
+        .ok_or_else(|| Failure::new(ErrorCode::NotFound, format!("there is no node `{name}`")))?;
+    Ok(entry.approved.unwrap_or(entry.manifest))
+}
+
+fn print_draft(
+    drafted: &Drafted,
+    survey: &Survey,
+    context: &Context<'_>,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Result<u8, Failure> {
+    let file = node_file(&drafted.node);
+    if context.json {
+        let value =
+            json!({ "file": file, "node": drafted.node, "notes": drafted.notes, "survey": survey });
+        print_value(out, value)?;
+        return Ok(0);
+    }
+    print_text(err, &drafted.notes.join("\n"))?;
+    print_text(out, file.trim_end())?;
+    Ok(0)
+}
+
+pub(crate) async fn run(
+    draft: Draft,
+    mut context: Context<'_>,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Result<u8, Failure> {
+    let mut client = Client::connect(&context.socket).await?;
+    if draft.compare {
+        let node = known_node(&mut client, &draft.name).await?;
+        if node.ops.is_empty() {
+            return Err(Failure::usage(format!(
+                "node `{}` declares no operations, so there is nothing to compare",
+                draft.name
+            )));
+        }
+        let survey = asked(&mut client, &mut context, &node, draft.digest, err).await?;
+        return print_draft(&compared(&node, &survey), &survey, &context, out, err);
+    }
+    let url = draft.mcp.clone().ok_or_else(|| {
+        Failure::usage("say which server: grusmi node draft <name> --mcp <url>, or --compare for a node you already have")
+    })?;
+    let node = bare_node(&draft, &url);
+    let survey = asked(&mut client, &mut context, &node, draft.digest, err).await?;
+    if !draft.tools.is_empty() {
+        let drafted = drafted(node, &survey, &draft.tools)?;
+        return print_draft(&drafted, &survey, &context, out, err);
+    }
+    if context.json {
+        print_value(out, json!({ "survey": survey }))?;
+        return Ok(0);
+    }
+    print_text(out, &tools_text(&node, &survey))?;
+    let usable = survey.tools.iter().find(|tool| tool.problem.is_none());
+    if let Some(tool) = usable {
+        let next = format!(
+            "next: grusmi node draft {} --mcp {url} --tool {} > {}.toml",
+            node.name, tool.name, node.name
+        );
+        print_text(out, &next)?;
+    }
+    Ok(0)
+}

@@ -42,7 +42,7 @@ pub fn is_unmapped(uid: u32) -> bool {
     uid == OVERFLOW_UID || uid == u32::MAX
 }
 
-const METHODS: [&str; 32] = [
+const METHODS: [&str; 33] = [
     "ps",
     "reply",
     "kill",
@@ -60,6 +60,7 @@ const METHODS: [&str; 32] = [
     "driver_install",
     "driver_remove",
     "node_add",
+    "node_survey",
     "node_remove",
     "requests",
     "request_approve",
@@ -150,6 +151,11 @@ pub enum Call {
         #[serde(default)]
         approve: Option<String>,
     },
+    NodeSurvey {
+        manifest: Box<NodeManifest>,
+        #[serde(default)]
+        approve: Option<String>,
+    },
     NodeRemove {
         name: String,
     },
@@ -233,6 +239,7 @@ impl Call {
                 | Call::DriverInstall { .. }
                 | Call::DriverRemove { .. }
                 | Call::NodeAdd { .. }
+                | Call::NodeSurvey { .. }
                 | Call::NodeRemove { .. }
                 | Call::Requests
                 | Call::RequestApprove { .. }

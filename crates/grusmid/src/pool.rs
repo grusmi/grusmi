@@ -6,17 +6,20 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use grusmi_abi::bridge::SURVEY_OP;
 use grusmi_abi::network::{NetworkRule, network_rules};
 use grusmi_abi::registry::{DriverState, ProcessView};
-use grusmi_abi::{DriverClass, Isolation, LaunchFailure, Layer, NodeManifest};
+use grusmi_abi::{Confidentiality, DriverClass, Isolation, LaunchFailure, Layer, NodeManifest};
 use grusmi_driver::{
     DEVICE_DEADLINE, LaunchRequest, Launcher, Limits, Running, SecretReader, StartError, Starter,
     Supervised, Supervisor,
 };
 use grusmi_egress::{Dialer, Proxy};
-use grusmi_hal::BoxFuture;
+use grusmi_hal::{BoxFuture, DeviceCall, DriverError};
 use grusmi_runtime::{CoreSlot, SecretStore, setting};
-use tokio::sync::{oneshot, watch};
+use serde_json::json;
+use tokio::sync::{Semaphore, oneshot, watch};
+use tokio::time::timeout;
 
 use crate::drivers::{Drivers, Link, LinkRequest};
 use crate::registry::Package;
@@ -24,6 +27,8 @@ use crate::registry::Package;
 pub const PROCESS_PREFIX: &str = "grusmi-driver:";
 
 const DEVICE_MARGIN: Duration = Duration::from_secs(10);
+const SURVEY_DEADLINE: Duration = Duration::from_secs(60);
+const SURVEYS_AT_ONCE: usize = 2;
 const LONGEST_DEVICE_CALL: Duration = Duration::from_secs(60 * 60);
 
 struct Seat {
@@ -88,6 +93,7 @@ pub struct DriverPool {
     dialer: Arc<Dialer>,
     seats: BTreeMap<String, Seat>,
     leaving: Leaving,
+    surveys: Arc<Semaphore>,
 }
 
 impl DriverPool {
@@ -97,6 +103,7 @@ impl DriverPool {
             dialer,
             seats: BTreeMap::new(),
             leaving: Leaving::default(),
+            surveys: Arc::new(Semaphore::new(SURVEYS_AT_ONCE)),
         }
     }
 
@@ -112,6 +119,12 @@ impl DriverPool {
                 "add network = {entries:?} and approve the node again"
             ));
         }
+        let served = package.manifest.takes_node_ops() && !node.ops.is_empty();
+        let ops = if served {
+            node.specs_of_ops()
+        } else {
+            Vec::new()
+        };
         let limits = limits(node);
         let starter = NodeStarter {
             launcher: Arc::clone(&self.launcher),
@@ -128,7 +141,8 @@ impl DriverPool {
         let plan = Supervised {
             node: node.name.clone(),
             manifest: package.manifest,
-            settings: node.settings.clone(),
+            ops,
+            settings: node.settings_with_ops(),
             secrets: reader(node, secrets)?,
             limits,
             confidentiality: node.max_confidentiality,
@@ -213,6 +227,26 @@ impl Drivers for DriverPool {
         })
     }
 
+    fn survey(
+        &self,
+        request: LinkRequest<'_>,
+    ) -> Result<BoxFuture<'static, Result<String, String>>, String> {
+        let bare = NodeManifest {
+            ops: Vec::new(),
+            ..request.node.clone()
+        };
+        let place = Arc::clone(&self.surveys)
+            .try_acquire_owned()
+            .map_err(|_| "other servers are being asked now; try again".to_owned())?;
+        let supervisor = self.supervisor(&bare, request.package?, request.secrets)?;
+        Ok(Box::pin(async move {
+            let answer = surveyed(&supervisor).await;
+            supervisor.stop().await;
+            drop(place);
+            answer
+        }))
+    }
+
     fn retain(&mut self, nodes: &BTreeSet<String>) -> BoxFuture<'static, ()> {
         let gone = self.seats.extract_if(.., |name, _| !nodes.contains(name));
         for (node, seat) in gone {
@@ -228,6 +262,28 @@ impl Drivers for DriverPool {
             .map(|(node, seat)| (node.clone(), seat.supervisor.view()))
             .collect()
     }
+}
+
+async fn surveyed(supervisor: &Supervisor) -> Result<String, String> {
+    let call = DeviceCall {
+        op: SURVEY_OP.to_owned(),
+        arguments: json!({}),
+        idempotency_key: None,
+        confidentiality: Confidentiality::Public,
+        scope: Vec::new(),
+        resolved: None,
+    };
+    let device = supervisor.device();
+    let answer = timeout(SURVEY_DEADLINE, device.call(&call))
+        .await
+        .map_err(|_| "the server did not answer in time".to_owned())?;
+    answer.map_err(|error| match error {
+        DriverError::Permanent { reason } => reason,
+        _ => supervisor
+            .view()
+            .reason
+            .unwrap_or_else(|| "the driver did not answer".to_owned()),
+    })
 }
 
 struct NodeStarter {

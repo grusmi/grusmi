@@ -3,6 +3,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::bridge::NodeOp;
 use crate::destinations::is_address;
 use crate::device::OpSpec;
 use crate::join_with;
@@ -20,6 +21,8 @@ pub struct NodeIdentity {
     pub settings: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub secrets: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub ops: BTreeSet<NodeOp>,
 }
 
 fn only_limits(driver: &str, setting: &str) -> bool {
@@ -45,6 +48,7 @@ impl NodeManifest {
             commit: _,
             isolation: _,
             core: _,
+            ops: declared,
         } = self;
         let receivers: BTreeSet<&String> = ops
             .into_iter()
@@ -60,6 +64,7 @@ impl NodeManifest {
                 .map(|(name, value)| (name.clone(), value.clone()))
                 .collect(),
             secrets: secrets.iter().cloned().collect(),
+            ops: declared.iter().map(NodeOp::identified).collect(),
         }
     }
 }
@@ -71,6 +76,29 @@ impl NodeIdentity {
         }
         let secrets: Vec<String> = self.secrets.iter().cloned().collect();
         join_with(&secrets, "and")
+    }
+
+    fn op(&self, name: &str) -> Option<&NodeOp> {
+        self.ops.iter().find(|op| op.name == name)
+    }
+
+    fn changes_of_ops(&self, before: &NodeIdentity) -> Vec<String> {
+        let ops = before.ops.iter().chain(&self.ops);
+        let names: BTreeSet<&str> = ops.map(|op| op.name.as_str()).collect();
+        let change = |name: &str| match (before.op(name), self.op(name)) {
+            (Some(old), Some(new)) => {
+                let fields: Vec<String> = new
+                    .changes_since(old)
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect();
+                let fields = join_with(&fields, "and");
+                (!fields.is_empty()).then(|| format!("its operation {name} has another {fields}"))
+            }
+            (None, Some(_)) => Some(format!("its operation {name} is new")),
+            _ => Some(format!("its operation {name} is gone")),
+        };
+        names.into_iter().filter_map(change).collect()
     }
 
     pub fn changes_since(&self, before: &NodeIdentity) -> Vec<String> {
@@ -97,6 +125,7 @@ impl NodeIdentity {
                 self.secrets_told()
             ));
         }
+        changes.extend(self.changes_of_ops(before));
         changes
     }
 }
@@ -108,9 +137,13 @@ impl fmt::Display for NodeIdentity {
             write!(formatter, ", {name} {value}")?;
         }
         match self.secrets.len() {
-            0 => Ok(()),
-            1 => write!(formatter, ", secret {}", self.secrets_told()),
-            _ => write!(formatter, ", secrets {}", self.secrets_told()),
+            0 => {}
+            1 => write!(formatter, ", secret {}", self.secrets_told())?,
+            _ => write!(formatter, ", secrets {}", self.secrets_told())?,
         }
+        for op in &self.ops {
+            write!(formatter, ", {} calls {} ({})", op.name, op.tool, op.tag())?;
+        }
+        Ok(())
     }
 }

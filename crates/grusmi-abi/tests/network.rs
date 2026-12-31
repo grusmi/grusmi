@@ -33,6 +33,7 @@ fn node(driver: &str, settings: &[(&str, &str)], network: &[&str]) -> NodeManife
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
+        ops: Vec::new(),
     }
 }
 

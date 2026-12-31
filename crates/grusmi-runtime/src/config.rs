@@ -10,7 +10,7 @@ use grusmi_abi::destinations::{email, is_address};
 use grusmi_abi::device::{Manifest, OpClass, name_in};
 use grusmi_abi::exe::{Scope, valid_prefix};
 pub use grusmi_abi::network::HTTP_DRIVER;
-use grusmi_abi::network::{MAIL_DRIVER, network_rules};
+use grusmi_abi::network::{MAIL_DRIVER, MCP_DRIVER, network_rules};
 use grusmi_abi::{
     CLI_USER, ClassSpec, Confidentiality, CoreSpec, DomainId, DriverClass, Dur, Feature, Grant,
     LockClass, NodeManifest, Policy, check_declared_path, join_with, registry::ApprovalPolicy,
@@ -29,6 +29,7 @@ use grusmi_hal::DeviceDriver;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::commands::{BoxesFile, CommandFile, CopiesFile, check_not_run, node_commands, run_node};
+use crate::mcp::check_mcp_node;
 use crate::policy::{
     ProfileFile, check_profiles, check_rule_name, profile_warnings, resolve_policy,
 };
@@ -196,7 +197,7 @@ pub fn setting<'a>(node: &'a NodeManifest, key: &str) -> Option<&'a str> {
     node.settings.get(key).map(String::as_str)
 }
 
-fn required_setting<'a>(node: &'a NodeManifest, key: &str) -> Result<&'a str, String> {
+pub(crate) fn required_setting<'a>(node: &'a NodeManifest, key: &str) -> Result<&'a str, String> {
     setting(node, key)
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| format!("node `{}` needs the setting `{key}`", node.name))
@@ -232,7 +233,7 @@ fn files_settings(node: &NodeManifest) -> Result<(PathBuf, bool), String> {
     Ok((PathBuf::from(root), confidential))
 }
 
-fn takes_secrets(node: &NodeManifest) -> Result<Option<bool>, String> {
+pub(crate) fn takes_secrets(node: &NodeManifest) -> Result<Option<bool>, String> {
     match setting(node, "confidential") {
         None => Ok(None),
         Some("true") => Ok(Some(true)),
@@ -346,6 +347,14 @@ fn check_paths(node: &NodeManifest) -> Result<(), String> {
         .map_err(|reason| format!("node `{}`: {reason}", node.name))
 }
 
+fn check_who_brings_ops(node: &NodeManifest) -> Result<(), String> {
+    let brings_its_own = [FILES_DRIVER, RUN_DRIVER].contains(&node.driver.as_str());
+    if node.ops.is_empty() || (node.class == DriverClass::Device && !brings_its_own) {
+        return Ok(());
+    }
+    Err(format!("node `{}` cannot declare operations", node.name))
+}
+
 fn check_commit(node: &NodeManifest) -> Result<(), String> {
     if node.class == DriverClass::Device || node.commit.is_empty() {
         return Ok(());
@@ -385,6 +394,7 @@ pub fn check_node(node: &NodeManifest) -> Result<(), String> {
     check_paths(node)?;
     check_isolation(node)?;
     check_commit(node)?;
+    check_who_brings_ops(node)?;
     if node.name != RUN_NODE || node.driver != RUN_DRIVER {
         check_not_run(node)?;
     }
@@ -402,12 +412,14 @@ pub fn check_node(node: &NodeManifest) -> Result<(), String> {
                 FILES_DRIVER => drop(files_settings(node)?),
                 HTTP_DRIVER => check_http_settings(node)?,
                 MAIL_DRIVER => check_mail_settings(node)?,
+                MCP_DRIVER => check_mcp_node(node)?,
                 RUN_DRIVER => drop(node_commands(node)?),
                 _ => {}
             }
         }
         DriverClass::Accelerator => {}
     }
+    node.check_ops()?;
     network_rules(node).map(drop)
 }
 

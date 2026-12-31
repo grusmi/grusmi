@@ -18,6 +18,7 @@ use crate::chooser::Candidate;
 use crate::copies::{Copied, check_same_folder, not_a_text};
 use crate::images::{check_bringer, check_not_looked_at};
 use crate::lines::Line;
+use crate::named_nodes::check_names_no_node;
 use crate::phrases::{Entry, PATH, URL};
 use crate::types::parse_type;
 
@@ -458,16 +459,20 @@ fn candidates(nodes: &[String], fits: &[Fit<'_>], scope: &Scope<'_>) -> Vec<Cand
     nodes.iter().map(of_a_node).collect()
 }
 
-fn must_be_written(start: &str, entries: &[&Entry]) -> String {
+pub(crate) fn shown_phrases(entries: &[&Entry]) -> String {
     let mut shown: Vec<String> = Vec::new();
     for phrase in entries.iter().map(|entry| entry.phrase.shown()) {
         if !shown.contains(&phrase) {
             shown.push(phrase);
         }
     }
+    join_with(&shown, "or")
+}
+
+fn must_be_written(start: &str, entries: &[&Entry]) -> String {
     format!(
         "{start} is an action here and must be written as: {}. {TO_A_MODEL}",
-        join_with(&shown, "or")
+        shown_phrases(entries)
     )
 }
 
@@ -530,6 +535,7 @@ pub(crate) fn parse_action(
     let entries = scope.phrases().starting(written.phrase);
     if !is_an_action(&line.text, scope) {
         check_not_an_action(line, scope)?;
+        check_names_no_node(line, scope)?;
         return Ok(None);
     }
     let number = line.number;

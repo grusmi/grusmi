@@ -155,6 +155,7 @@ pub(crate) fn run_node(
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
+        ops: Vec::new(),
     }))
 }
 

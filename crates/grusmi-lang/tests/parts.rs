@@ -576,7 +576,11 @@ fn a_node_and_a_part_can_have_the_same_name() {
     let source = using("Read the mood of {text}, using ./site, into kind");
     assert!(built(&source, &[("site", part)]).is_ok());
     let prose = using("Write a note on {text}, using site, into kind");
-    assert!(built(&prose, &[]).is_ok());
+    let told = problem(&prose, &[]);
+    assert!(
+        told.contains("site is a node and this line is none of its actions"),
+        "{told}"
+    );
 }
 
 #[test]

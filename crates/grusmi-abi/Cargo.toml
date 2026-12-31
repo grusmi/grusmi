@@ -13,6 +13,7 @@ sha2.workspace = true
 
 [dev-dependencies]
 grusmi-testkit.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

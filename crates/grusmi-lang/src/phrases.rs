@@ -4,7 +4,7 @@ use grusmi_abi::command::{RUN_NODE, operation};
 use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::device::{OpClass, OpSpec, Phrase, read_phrases};
 use grusmi_abi::flows::OpFacts;
-use grusmi_abi::{Confidentiality, SYS_REQUEST_HUMAN, SYS_TELL, Schema};
+use grusmi_abi::{Confidentiality, FILES_NODE, FILES_PREFIX, SYS_REQUEST_HUMAN, SYS_TELL, Schema};
 use serde_json::json;
 
 use crate::CompileError;
@@ -65,6 +65,7 @@ pub struct Phrases {
     modes: BTreeMap<String, String>,
     only_in_lines: BTreeSet<String>,
     parts: Parts,
+    named: BTreeSet<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,6 +115,7 @@ impl Phrases {
             modes: BTreeMap::new(),
             only_in_lines: BTreeSet::new(),
             parts: Parts::new(),
+            named: BTreeSet::new(),
         }
     }
 
@@ -156,6 +158,29 @@ impl Phrases {
 
     pub fn with_parts(self, parts: Parts) -> Phrases {
         Phrases { parts, ..self }
+    }
+
+    pub fn with_nodes(self, names: impl IntoIterator<Item = String>) -> Phrases {
+        Phrases {
+            named: names.into_iter().collect(),
+            ..self
+        }
+    }
+
+    pub(crate) fn has_node(&self, name: &str) -> bool {
+        self.named.contains(name) || self.nodes().contains(name)
+    }
+
+    pub(crate) fn of_node(&self, name: &str) -> Vec<&Entry> {
+        let offered = |prefix: &str| -> Vec<&Entry> {
+            let entries = self.entries.iter();
+            entries.filter(|entry| entry.node() == prefix).collect()
+        };
+        let own = offered(name);
+        if own.is_empty() && name == FILES_NODE {
+            return offered(FILES_PREFIX);
+        }
+        own
     }
 
     pub(crate) fn part(&self, name: &str) -> Option<&str> {

@@ -6,6 +6,7 @@ use crate::{LLM_DRIVERS, NodeManifest};
 
 pub const MAIL_DRIVER: &str = "mail";
 pub const HTTP_DRIVER: &str = "http";
+pub const MCP_DRIVER: &str = "mcp";
 
 const LOCALHOST: &str = "localhost";
 const PRIVATE: &str = "/private";
@@ -343,13 +344,13 @@ fn url_destination(url: &str) -> Result<NetworkRule, String> {
     Ok(NetworkRule::to(host, port.unwrap_or(default)))
 }
 
-fn from_base_url(node: &NodeManifest) -> Result<Vec<NetworkRule>, String> {
-    let Some(url) = node.settings.get("base_url") else {
+fn from_url(node: &NodeManifest, setting: &str) -> Result<Vec<NetworkRule>, String> {
+    let Some(url) = node.settings.get(setting) else {
         return Ok(Vec::new());
     };
     url_destination(url.trim())
         .map(|rule| vec![rule])
-        .map_err(|reason| format!("base_url cannot be read: {reason}"))
+        .map_err(|reason| format!("{setting} cannot be read: {reason}"))
 }
 
 fn from_hosts(node: &NodeManifest) -> Result<Vec<NetworkRule>, String> {
@@ -398,7 +399,8 @@ fn resolve(node: &NodeManifest) -> Result<Network, String> {
     let (needed, setting) = match node.driver.as_str() {
         HTTP_DRIVER => (from_hosts(node)?, "hosts"),
         MAIL_DRIVER => (from_server(node)?, "server"),
-        driver if LLM_DRIVERS.contains(&driver) => (from_base_url(node)?, "base_url"),
+        driver if LLM_DRIVERS.contains(&driver) => (from_url(node, "base_url")?, "base_url"),
+        MCP_DRIVER => (from_url(node, "url")?, "url"),
         _ => (Vec::new(), ""),
     };
     if declared.is_empty() {
@@ -413,7 +415,7 @@ fn resolve(node: &NodeManifest) -> Result<Network, String> {
             .any(|declared| declared.admits(&rule.host, rule.port))
     };
     let spare = |rule: &&NetworkRule| {
-        node.driver == MAIL_DRIVER
+        [MAIL_DRIVER, MCP_DRIVER].contains(&node.driver.as_str())
             && !needed
                 .iter()
                 .any(|needed| needed.host == rule.host && needed.port == rule.port)
@@ -422,8 +424,8 @@ fn resolve(node: &NodeManifest) -> Result<Network, String> {
         && covered(server)
     {
         return Err(format!(
-            "network has {rule}, and a mail node only reaches its server, {}:{}",
-            server.host, server.port
+            "network has {rule}, and a {} node only reaches its server, {}:{}",
+            node.driver, server.host, server.port
         ));
     }
     match needed.iter().find(|rule| !covered(rule)) {

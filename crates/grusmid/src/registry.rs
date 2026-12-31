@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use grusmi_abi::control::Client;
 use grusmi_abi::device::Manifest;
+use grusmi_abi::network::network_rules;
 use grusmi_abi::registry::{
     ApprovalPolicy, ApprovedDriver, AuditLine, Builtin, Channel, DriverEntry, FileEntry, NodeEntry,
     Origin, RegistryView, Request, RequestKind, Status,
@@ -645,7 +646,7 @@ impl Registry {
             let in_use = self.nodes.values().filter_map(|entry| self.in_force(entry));
             check_shared_folders(&manifest, in_use)?;
             if let Ok(package) = self.package(&manifest.driver) {
-                check_destinations(&manifest, &package.manifest)?;
+                check_destinations(&manifest, &package.manifest.serving(&manifest)?)?;
             }
         }
         self.check_secrets(&manifest)?;
@@ -691,6 +692,58 @@ impl Registry {
             self.drop_requests(RequestKind::Node, &name)?;
         }
         Ok(self.nodes[&name].clone())
+    }
+
+    pub fn node_names(&self) -> Vec<String> {
+        self.nodes.keys().cloned().collect()
+    }
+
+    fn is_in_force(&self, asked: &NodeManifest) -> bool {
+        let without_ops = |node: &NodeManifest| NodeManifest {
+            ops: Vec::new(),
+            ..node.clone()
+        };
+        let known = self.nodes.get(&asked.name);
+        known
+            .and_then(|entry| self.in_force(entry))
+            .is_some_and(|node| without_ops(node) == without_ops(asked))
+    }
+
+    pub fn package_to_survey(
+        &self,
+        manifest: &NodeManifest,
+        approve: Option<&str>,
+        origin: &Origin,
+    ) -> Result<Package, RegistryError> {
+        check_node(manifest)?;
+        self.check_secrets(manifest)?;
+        let package = self.package(&manifest.driver)?;
+        if !package.manifest.takes_node_ops() {
+            return Err(format!(
+                "driver \"{}\" has no server to ask for its tools",
+                manifest.driver
+            )
+            .into());
+        }
+        if self.is_in_force(manifest) || !gives_something(manifest)? {
+            return Ok(package);
+        }
+        if !self.policy.allows(origin.channel, RequestKind::Node) {
+            return Err(format!(
+                "the `{}` channel is not allowed to give a secret or a private address to a server",
+                origin.channel.label()
+            )
+            .into());
+        }
+        let digest = manifest.digest();
+        if approve != Some(digest.as_str()) {
+            return Err(RegistryError::DigestMismatch(format!(
+                "asking this server uses {}, and a person has to accept it: the digest is {digest}",
+                what_it_uses(manifest)
+            )));
+        }
+        self.audit("surveyed", Some(origin), None, &digest)?;
+        Ok(package)
     }
 
     pub fn request_program(
@@ -1079,7 +1132,9 @@ impl Registry {
                     .approved
                     .as_ref()
                     .map_or(&entry.manifest, |approved| &approved.manifest);
-                let named = manifest.in_node(node.prefix()).map(|named| named.ops);
+                let serving = manifest.serving(node);
+                let named = serving.and_then(|serving| serving.in_node(node.prefix()));
+                let named = named.map(|named| named.ops);
                 let ops = named.unwrap_or_default().into_iter();
                 ops.map(|op| op.name).collect()
             }
@@ -1111,6 +1166,21 @@ fn remove_file(path: &Path) -> Result<(), String> {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!("cannot remove `{}`: {error}", path.display())),
+    }
+}
+
+fn gives_something(manifest: &NodeManifest) -> Result<bool, String> {
+    let network = network_rules(manifest)?;
+    let is_private = network.rules.iter().any(|rule| rule.private);
+    let is_plain =
+        manifest.secrets.is_empty() && manifest.paths.is_empty() && manifest.isolation.is_full();
+    Ok(is_private || !is_plain)
+}
+
+fn what_it_uses(manifest: &NodeManifest) -> String {
+    match manifest.secrets.first() {
+        Some(secret) => format!("the secret `{secret}`"),
+        None => "a private address or files of this machine".to_owned(),
     }
 }
 

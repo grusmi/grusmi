@@ -43,6 +43,7 @@ fn node(name: &str, base_url: &str) -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: Some(CoreProperties::default()),
+        ops: Vec::new(),
     }
 }
 

@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
+use grusmi_abi::bridge::{Standing, Survey};
 use grusmi_abi::command::RUN_NODE;
 use grusmi_abi::control::{
     BoxTrial, Call, CommandReport, CommandsReport, ConfigReport, NodeReport, OperatorsReport,
@@ -15,7 +16,7 @@ use grusmi_abi::registry::{DriverState, NodeEntry, ProcessView, RegistryView, St
 use grusmi_abi::schedule::ScheduleRow;
 use grusmi_abi::{
     Executable, FILES_DRIVER, HostReport, Isolation, LLM_DRIVERS, LaunchFailure, Layer,
-    NodeManifest, ProbeResult, shared_folders,
+    NodeManifest, ProbeResult, join_with, shared_folders,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -669,6 +670,63 @@ pub fn isolation(report: &Result<HostReport, String>, is_needed: bool) -> Vec<Ch
     ]
 }
 
+pub fn server(node: &NodeManifest, survey: &Result<Survey, String>) -> Check {
+    let name = format!("server of {}", node.name);
+    let compare = format!("grusmi node draft {} --compare", node.name);
+    let survey = match survey {
+        Ok(survey) => survey,
+        Err(reason) => {
+            return bad(
+                Health::Warn,
+                name,
+                format!("its tools cannot be listed: {reason}"),
+                "check its address and its secret, then try again",
+            );
+        }
+    };
+    let (mut blocked, mut reworded) = (Vec::new(), Vec::new());
+    for op in &node.ops {
+        match survey.standing_of(op) {
+            Standing::Same => {}
+            Standing::OtherText(_) => reworded.push(op.name.clone()),
+            Standing::Changed(_) | Standing::Gone => blocked.push(op.name.clone()),
+        }
+    }
+    if !blocked.is_empty() {
+        let detail = format!(
+            "it changed the tools of {}, and they are blocked",
+            join_with(&blocked, "and")
+        );
+        return bad(Health::Fail, name, detail, compare);
+    }
+    if !reworded.is_empty() {
+        let detail = format!(
+            "it changed the text of {}, and nothing else",
+            join_with(&reworded, "and")
+        );
+        return bad(Health::Warn, name, detail, compare);
+    }
+    ok(name, "its tools are the approved ones")
+}
+
+async fn servers(socket: &Path) -> Vec<Check> {
+    let Ok(view) = ask::<RegistryView>(socket, Call::Registry).await else {
+        return Vec::new();
+    };
+    let mut checks = Vec::new();
+    for entry in view.nodes.iter().filter(|entry| entry.degraded.is_none()) {
+        let used = in_use(entry, &view.revoked).filter(|node| !node.ops.is_empty());
+        if let Some(node) = used {
+            let call = Call::NodeSurvey {
+                manifest: Box::new(node.clone()),
+                approve: None,
+            };
+            checks.push(server(node, &ask(socket, call).await));
+        }
+    }
+    checks
+}
+
 fn command_check(command: &CommandReport) -> Check {
     let name = format!("command {}", command.name);
     if command.has_image {
@@ -920,6 +978,7 @@ async fn examine_service(locations: &Locations, own: u32) -> Vec<Check> {
     if let Some(live) = live {
         let is_needed = needs_a_fence(&live.nodes);
         checks.extend(live_nodes(&live.nodes).await);
+        checks.extend(servers(&locations.socket).await);
         checks.extend(folders(&live.shared_folders));
         checks.extend(programs(&live.stale));
         checks.extend(schedules(&live.schedules));
@@ -955,6 +1014,7 @@ async fn examine_own(locations: &Locations, program: Option<&Path>, own: u32) ->
     match (&live, &report) {
         (Some(live), _) => {
             checks.extend(live_nodes(&live.nodes).await);
+            checks.extend(servers(&locations.socket).await);
             checks.extend(folders(&live.shared_folders));
         }
         (None, Ok(report)) => {

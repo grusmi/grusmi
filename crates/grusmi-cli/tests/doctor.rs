@@ -375,6 +375,7 @@ fn manifest(isolation: Isolation) -> NodeManifest {
         commit: Vec::new(),
         isolation,
         core: Some(CoreProperties::default()),
+        ops: Vec::new(),
     }
 }
 

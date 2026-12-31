@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 use crate::cli::{DriverCommand, NodeCommand};
 use crate::client::Client;
 use crate::context::Context;
+use crate::draft::{self, Draft};
 use crate::error::{ErrorCode, Failure};
 use crate::install::{Approved, Pending, Retry, confirm, pending_failure, report};
 use crate::output::{print_text, print_value};
@@ -200,7 +201,7 @@ fn drivers_table(rows: &[Value]) -> String {
     )
 }
 
-fn confirms(answer: &str) -> bool {
+pub(crate) fn confirms(answer: &str) -> bool {
     matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
 }
 
@@ -569,10 +570,33 @@ pub(crate) async fn node(
     command: NodeCommand,
     mut context: Context<'_>,
     out: &mut impl Write,
+    err: &mut impl Write,
 ) -> Result<u8, Failure> {
     let json = context.json;
     match command {
         NodeCommand::Add { file, digest } => node_add(&mut context, &file, digest, out).await,
+        NodeCommand::Draft {
+            name,
+            mcp,
+            tools,
+            secret,
+            headers,
+            network,
+            compare,
+            digest,
+        } => {
+            let draft = Draft {
+                name,
+                mcp,
+                tools,
+                secret,
+                headers,
+                network,
+                compare,
+                digest,
+            };
+            draft::run(draft, context, out, err).await
+        }
         NodeCommand::List => {
             let view = registry(&mut connect(&context.socket).await?).await?;
             let rows: Vec<Value> = view
