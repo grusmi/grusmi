@@ -1,3 +1,4 @@
+pub mod elf;
 pub mod images;
 pub mod processes;
 
