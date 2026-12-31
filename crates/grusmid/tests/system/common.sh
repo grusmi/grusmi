@@ -122,8 +122,8 @@ create_credential() {
 unit=/etc/systemd/system/grusmid.service
 
 snapshot() {
-    find /etc /usr/local /srv /var/lib -xdev \( -path /var/lib/systemd -o -path /var/lib/dnf \) -prune -o \
-        ! -name '*-' ! -name '.pwd.lock' ! -name '.updated' -printf '%p %y %m %U:%G %l\n' | sort
+    find /etc /usr/local /srv /var/lib -ignore_readdir_race -xdev \( -path /var/lib/systemd -o -path /var/lib/dnf \) -prune -o \
+        ! -name '*-' ! -name '.pwd.lock' ! -name '.updated' ! -name '*.sqlite-journal' -printf '%p %y %m %U:%G %l\n' | sort
     cat /etc/passwd /etc/group /etc/shadow /etc/gshadow
     sha256sum /etc/grusmi/daemon.toml "$unit" /usr/local/bin/grusmid 2>/dev/null || true
     systemctl is-enabled grusmid 2>&1 || true
