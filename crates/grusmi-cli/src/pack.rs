@@ -129,16 +129,23 @@ fn driver_lines(manifest: &Manifest, node: Option<&NodeManifest>) -> Vec<String>
         ));
         return lines;
     };
-    lines.push(format!("  suggested node `{}`:", node.name));
     let asked = [
         ("connect to", &node.network),
         ("the secret", &node.secrets),
         ("the path", &node.paths),
         ("what cannot be undone:", &node.commit),
     ];
-    for (kind, list) in asked {
-        lines.extend(list.iter().map(|one| format!("    {kind} {one}")));
-    }
+    let asked: Vec<String> = asked
+        .iter()
+        .flat_map(|(kind, list)| list.iter().map(move |one| format!("    {kind} {one}")))
+        .collect();
+    let name = &node.name;
+    lines.push(if asked.is_empty() {
+        format!("  suggested node `{name}`: it asks for nothing")
+    } else {
+        format!("  suggested node `{name}`, which asks for:")
+    });
+    lines.extend(asked);
     lines
 }
 

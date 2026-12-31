@@ -59,8 +59,19 @@ pub(crate) async fn offer(
             "{file} already exists and was not changed; read it and add the node with: {command}"
         )]);
     }
+    let asked = [
+        &suggestion.network,
+        &suggestion.secrets,
+        &suggestion.paths,
+        &suggestion.commit,
+    ];
+    let end = if asked.iter().all(|list| list.is_empty()) {
+        "It asks for nothing."
+    } else {
+        "Allow each thing:"
+    };
     let title = ScreenLine::own(format!(
-        "It does nothing without a node. Its author suggests one, `{name}`, for public data only. Allow each thing:"
+        "It does nothing without a node. Its author suggests one, `{name}`, for public data only. {end}"
     ));
     print_text(out, "")?;
     print_text(out, &fitted(&[title], context.width()).join("\n"))?;
