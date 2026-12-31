@@ -23,9 +23,13 @@ pub(crate) enum Source {
     Folder(PathBuf),
 }
 
-fn is_a_dot(segment: &str) -> bool {
-    let segment = segment.to_ascii_lowercase().replace("%2e", ".");
-    matches!(segment.as_str(), "." | "..")
+fn has_a_dot_segment(path: &str) -> bool {
+    path.to_ascii_lowercase()
+        .replace("%2e", ".")
+        .replace("%2f", "/")
+        .replace("%5c", "\\")
+        .split(['/', '\\'])
+        .any(|segment| matches!(segment, "." | ".."))
 }
 
 impl Address {
@@ -44,7 +48,7 @@ impl Address {
         let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
         let (host, port) = split_authority(authority)?;
         let path = if path.is_empty() { "/" } else { path };
-        if path.split('/').any(is_a_dot) {
+        if has_a_dot_segment(path) {
             return Err("its path goes up or stays in place with `..` or `.`".to_owned());
         }
         Ok(Address {
@@ -186,6 +190,12 @@ mod tests {
             "https://a.com/a/../release.json",
             "https://a.com/%2E%2e/release.json",
             "https://a.com/./release.json",
+            "https://github.com/ana/x/releases/download/..%2f..%2f..%2f..%2fleo/y/release.json",
+            "https://github.com/ana/x/releases/download/v1%2F..%2F..%2Fy/release.json",
+            "https://a.com/a%2F%2E%2e/release.json",
+            "https://a.com/a%2f./release.json",
+            "https://a.com/..%5cleo/release.json",
+            "https://a.com/a%5C%2E%2E%5Cleo/release.json",
             "https://a.com/a b/release.json",
             "https://a.com/\u{202e}/release.json",
             "https://a.com:0/release.json",
@@ -200,6 +210,18 @@ mod tests {
         let proves = |text: &str| web(text).unwrap().proves("ana", &[]);
         assert!(proves(RELEASE));
         assert!(proves(&RELEASE.replace("/ana/", "/Ana/")));
+        assert!(proves(&RELEASE.replace("/v3/", "/slack%2Fv3/")));
+        assert!(proves(&RELEASE.replace("/v3/", "/slack%2fv3..1/")));
+        for climbing in [
+            "..%2f..%2f..%2f..%2fleo/y",
+            "v3%2F%2E%2E",
+            "..%5C..%5cleo",
+            "%2e%2F",
+        ] {
+            let address = RELEASE.replace("/v3/", &format!("/{climbing}/"));
+            let is_proved = web(&address).is_ok_and(|address| address.proves("ana", &[]));
+            assert!(!is_proved, "{address}");
+        }
         for other in [
             "https://github.com/leo/slack-driver/releases/download/v3/release.json",
             "https://github.com/ana-/x/releases/download/v3/release.json",
