@@ -368,6 +368,15 @@ fn the_driver_inside_is_the_one_that_the_package_names() {
 }
 
 #[test]
+fn two_operations_that_a_node_would_call_the_same_are_refused() {
+    let own = listing("ana/slack", 3);
+    let start = own.find("[[ops]]").unwrap();
+    let twin = own[start..].replace("slack.delete", "other.delete");
+    let refused = driver_with(&format!("{own}{twin}"), &static_elf("x86_64", ""));
+    assert!(refused.contains("in its node"), "{refused}");
+}
+
+#[test]
 fn a_driver_declares_the_same_in_every_architecture() {
     let mut folder = driver();
     let arm = static_elf("aarch64", "");
@@ -396,6 +405,14 @@ fn a_suggested_node_asks_and_never_decides() {
     assert!(suggesting("slack_token", "a\\nb").contains("one line"));
     assert!(suggesting("slack_token", "a b").contains("not the name of a secret"));
     assert!(suggesting("name = \"slack\"", "name = \"../x\"").contains("its name"));
+    let hyphen = suggesting("name = \"slack\"", "name = \"my-slack\"");
+    assert!(hyphen.contains("write `my_slack`"), "{hyphen}");
+    for taken in ["fs", "copy", "run", "sys_x", "1slack"] {
+        let refused = suggesting("name = \"slack\"", &format!("name = \"{taken}\""));
+        assert!(refused.contains("its name"), "{refused}");
+    }
+    let work = suggesting("name = \"slack\"", "name = \"work\"");
+    assert!(work.contains("write commit = [\"work.delete\"]"), "{work}");
     assert!(suggesting("commit =", "paths = [\"/a/../b\"]\ncommit =").contains("absolute"));
     assert!(suggesting("commit =", "surprise = 1\ncommit =").contains("unknown field"));
     let mut folder = driver();

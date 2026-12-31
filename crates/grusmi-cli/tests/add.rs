@@ -189,6 +189,48 @@ async fn the_copy_works_in_a_program_with_the_lines_that_add_shows() {
     assert!(said.done().contains("1 passed, 0 failed"), "{}", said.out);
 }
 
+const SENDS: &str = "To write a polite reply to {message}\nInput message: a message\n\nSend {message} to team@example.com\n";
+const SEND_CASES: &str = "[nodes.mail]\nconfidential = true\n\n[[nodes.mail.ops]]\nname = \"send\"\nclass = \"emit\"\nmode = \"send\"\nexports = true\ndestinations = [\"to\"]\nphrases = [\"Send {text} to {to}\"]\n\n[[case]]\nname = \"it sends\"\ninputs = { message = \"hi\" }\n\n[[case.answer]]\nop = \"mail.send\"\ntext = \"sent\"\n\n[case.expect]\ncalls = [\"mail.send\"]\n";
+
+#[tokio::test]
+async fn it_says_if_the_program_chooses_the_node_of_a_part() {
+    let world = World::new();
+    let named = SENDS.replace("example.com\n", "example.com, using mail\n");
+    let agent = SENDS.replace(
+        "Send {message} to team@example.com\n",
+        "Agent using mail to send to team@example.com, up to 3 actions and 1 message:\n  Tell the team {message}\n",
+    );
+    let agent_cases = "[nodes.mail]\nconfidential = false\n\n[[nodes.mail.ops]]\nname = \"send\"\nclass = \"emit\"\nmode = \"send\"\nexports = true\ndestinations = [\"to\"]\nphrases = [\"Send {text} to {to}\"]\n\n[[case]]\nname = \"it ends\"\ninputs = { message = \"hi\" }\n\n[[case.reply]]\nstep = \"Tell the team\"\nresult = \"done\"\n";
+    for (source, cases, is_named) in [
+        (SENDS, SEND_CASES, false),
+        (&named, SEND_CASES, true),
+        (&agent, agent_cases, true),
+    ] {
+        world.write_part(1, source);
+        fs::write(world.path("part/polite-reply.test.toml"), cases).unwrap();
+        let (from, into) = (world.path("part"), world.path("sends"));
+        let (from, into) = (from.display().to_string(), into.display().to_string());
+        let packed = world.say(&["pack", &from, "--out", &into], "", false).await;
+        assert_eq!(
+            packed.done().contains("it names the node `mail`"),
+            is_named,
+            "{}",
+            packed.out
+        );
+        let said = world.say(&["add", &into], "y\n", true).await;
+        let out = said.done();
+        assert!(out.contains("Allow ana/polite-reply to"), "{out}");
+        assert_eq!(out.contains("Its text names `mail`"), is_named, "{out}");
+        assert_eq!(
+            out.contains("write the name of your node"),
+            !is_named,
+            "{out}"
+        );
+        fs::remove_dir_all(world.path("shop/ana")).unwrap();
+        fs::remove_file(world.path("shop/packages.lock")).unwrap();
+    }
+}
+
 #[tokio::test]
 async fn saying_no_or_nothing_changes_nothing() {
     let world = World::new();

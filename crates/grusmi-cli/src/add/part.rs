@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use grusmi_abi::{content_digest, owner_and_name};
+use grusmi_abi::{content_digest, join_with, owner_and_name};
 use grusmi_lang::PartFacts;
 use grusmi_package::{PartBody, part_files};
-use grusmi_testing::part_facts;
+use grusmi_testing::{PartUse, part_use};
 use serde_json::json;
 
 use super::changes::{Changes, between_versions};
@@ -120,12 +120,12 @@ fn changes(
         return Changes::default();
     };
     let cases = found.cases.as_deref().unwrap_or_default();
-    let before = part_facts(
+    let before = part_use(
         &incoming.release.name,
         &String::from_utf8_lossy(source),
         &String::from_utf8_lossy(cases),
     );
-    let before = before.map(|facts| facts.allows).unwrap_or_default();
+    let before = before.map(|used| used.facts.allows).unwrap_or_default();
     let more = facts.allows.iter().filter(|allow| !before.contains(allow));
     Changes {
         since: Some(locked.version),
@@ -144,7 +144,8 @@ fn text_lines(source: &str) -> Vec<ScreenLine> {
         .collect()
 }
 
-fn how_to_use(name: &str, facts: &PartFacts) -> Vec<ScreenLine> {
+fn how_to_use(name: &str, used: &PartUse) -> Vec<ScreenLine> {
+    let facts = &used.facts;
     let result = if facts.returns { ", into answer" } else { "" };
     let mut lines = vec![
         ScreenLine::own("To use it, write in your program:"),
@@ -155,14 +156,34 @@ fn how_to_use(name: &str, facts: &PartFacts) -> Vec<ScreenLine> {
         return lines;
     }
     lines.push(ScreenLine::own(
-        "It does more than think, so your program needs these lines in its header. They are for the nodes of its cases: if yours have other names, the compiler tells you the right ones.",
+        "It does more than think, so your program needs these lines in its header:",
     ));
     let allows = facts.allows.iter();
     lines.extend(allows.map(|allow| ScreenLine::own(format!("  {allow}"))));
+    lines.extend(node_lines(used).into_iter().map(ScreenLine::own));
     lines
 }
 
-fn waiting(incoming: &Incoming, changes: &Changes, body: &PartBody, facts: &PartFacts) -> Failure {
+fn node_lines(used: &PartUse) -> Vec<String> {
+    let quoted = |nodes: Vec<&String>| {
+        let nodes: Vec<String> = nodes.iter().map(|node| format!("`{node}`")).collect();
+        (!nodes.is_empty()).then(|| join_with(&nodes, "and"))
+    };
+    let (named, free) = used
+        .facts
+        .nodes
+        .iter()
+        .partition(|node| used.names.contains(node));
+    let free = quoted(free).map(|nodes| {
+        format!("In them {nodes} is the name in its cases: write the name of your node, and that chooses it.")
+    });
+    let named = quoted(named).map(|nodes| {
+        format!("Its text names {nodes}, so it only works with a node of yours with that name.")
+    });
+    free.into_iter().chain(named).collect()
+}
+
+fn waiting(incoming: &Incoming, changes: &Changes, body: &PartBody, used: &PartUse) -> Failure {
     let name = &incoming.release.name;
     Failure::new(
         ErrorCode::PendingApproval,
@@ -181,7 +202,8 @@ fn waiting(incoming: &Incoming, changes: &Changes, body: &PartBody, facts: &Part
     .with_data("digest", json!(incoming.tree))
     .with_data("package", incoming.facts(changes))
     .with_data("text", json!(body.source))
-    .with_data("allows", json!(facts.allows))
+    .with_data("allows", json!(used.facts.allows))
+    .with_data("names_nodes", json!(used.names))
 }
 
 pub(crate) fn add(
@@ -194,7 +216,7 @@ pub(crate) fn add(
     out: &mut impl Write,
 ) -> Result<Added, Failure> {
     let name = &incoming.release.name;
-    let facts = part_facts(name, &body.source, &body.cases).map_err(|reason| {
+    let used = part_use(name, &body.source, &body.cases).map_err(|reason| {
         Failure::package(format!(
             "{name} does not compile with this grusmi: {}",
             printable(&reason)
@@ -203,7 +225,7 @@ pub(crate) fn add(
     let files = Files::new(name, body);
     let locked = lock.find(name);
     let found = files.find(place, locked)?;
-    let changes = changes(incoming, &facts, &found, locked);
+    let changes = changes(incoming, &used.facts, &found, locked);
     let path = place.path.join(files.owner).join(&files.source);
     let path = shown(path.strip_prefix(".").unwrap_or(&path));
     let are_there = files.are_there(&found);
@@ -219,10 +241,10 @@ pub(crate) fn add(
                 "Copy it to"
             };
             if !context.asks(&format!("{verb} {path}?"), out)? {
-                return Err(waiting(incoming, &changes, body, &facts));
+                return Err(waiting(incoming, &changes, body, &used));
             }
         } else if *consent == Consent::Asked {
-            return Err(waiting(incoming, &changes, body, &facts));
+            return Err(waiting(incoming, &changes, body, &used));
         }
         if files.find(place, locked)? != found {
             return Err(Failure::usage(format!(
@@ -241,11 +263,12 @@ pub(crate) fn add(
             "copied"
         }
     ))];
-    lines.extend(how_to_use(name, &facts));
+    lines.extend(how_to_use(name, &used));
     let mut value = incoming.facts(&changes);
     value["state"] = json!(state);
     value["path"] = json!(path);
-    value["allows"] = json!(facts.allows);
+    value["allows"] = json!(used.facts.allows);
+    value["names_nodes"] = json!(used.names);
     Ok(Added {
         text: fitted(&lines, context.width()),
         value,

@@ -1,18 +1,23 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use grusmi_abi::command::RUN_NODE;
+use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::destinations::is_address;
-use grusmi_abi::device::{Manifest, OpClass};
+use grusmi_abi::device::{Manifest, OpClass, name_in};
+use grusmi_abi::exe::valid_prefix;
 use grusmi_abi::network::network_rules;
 use grusmi_abi::{
-    Confidentiality, NodeManifest, PACKAGE_MANIFEST, PackageContents, check_declared_path,
-    is_for_machine, needs_loader, package_paths, valid_name, with_the_misleading,
+    Confidentiality, DriverClass, FILES_PREFIX, NodeManifest, PACKAGE_MANIFEST, PackageContents,
+    check_declared_path, is_for_machine, needs_loader, package_paths, valid_name,
+    with_the_misleading,
 };
 use grusmi_lang::is_part;
 use serde::Deserialize;
 
 use crate::release::{Kind, Release, SUGGESTED_NODE, part_files};
 
+const TAKEN_NAMES: [&str; 3] = [FILES_PREFIX, COPY_NODE, RUN_NODE];
 const MOST_REQUESTS: usize = 64;
 const LONGEST_SETTING: usize = 1000;
 
@@ -76,6 +81,7 @@ fn read_driver(
         ));
     }
     manifest.check()?;
+    manifest.in_node("node")?;
     let listed = package_paths(&listing.binary, &listing.files)?;
     if let Some(stray) = contents.paths().find(|path| !listed.contains(path)) {
         return Err(format!(
@@ -159,9 +165,7 @@ pub fn addressees(manifest: &Manifest) -> BTreeMap<&str, Vec<&str>> {
 
 fn check_suggestion(node: &NodeManifest, manifest: &Manifest) -> Result<(), String> {
     check_texts(node)?;
-    if !valid_name(&node.name) {
-        return Err("its name must use lowercase letters, digits, `-` or `_`".to_owned());
-    }
+    check_name(node)?;
     if node.driver != manifest.driver || node.class != manifest.class {
         return Err(format!(
             "it must be of the driver {} and of class {}",
@@ -192,16 +196,42 @@ fn check_suggestion(node: &NodeManifest, manifest: &Manifest) -> Result<(), Stri
         check_declared_path(Path::new(path))?;
     }
     network_rules(node)?;
-    let can_commit = |name: &str| {
-        let mut ops = manifest.ops.iter();
-        ops.any(|op| op.name == name && op.class == OpClass::Commit)
-    };
-    match node.commit.iter().find(|name| !can_commit(name)) {
-        Some(name) => Err(format!(
-            "commit names `{name}`, which is not an operation of that class of the driver"
-        )),
-        None => Ok(()),
+    node.commit
+        .iter()
+        .try_for_each(|name| check_commit(name, &node.name, manifest))
+}
+
+fn check_name(node: &NodeManifest) -> Result<(), String> {
+    let name = &node.name;
+    if node.class != DriverClass::Device {
+        let refused = "its name must use lowercase letters, digits, `-` or `_`";
+        return valid_name(name).then_some(()).ok_or(refused.to_owned());
     }
+    let is_usable = |name: &str| valid_prefix(name) && !TAKEN_NAMES.contains(&name);
+    if is_usable(name) {
+        return Ok(());
+    }
+    let instead = Some(name.replace('-', "_")).filter(|name| is_usable(name));
+    let instead = instead.map_or_else(String::new, |name| format!("; write `{name}`"));
+    Err(format!(
+        "its name `{name}` starts its operations, so it must be a lowercase letter followed by lowercase letters, digits or `_`, and not be `fs`, `copy` or `run`{instead}"
+    ))
+}
+
+fn check_commit(name: &str, node: &str, manifest: &Manifest) -> Result<(), String> {
+    let mut commits = manifest.ops.iter();
+    let right = name_in(node, name);
+    if !commits.any(|op| op.class == OpClass::Commit && name_in(node, &op.name) == right) {
+        return Err(format!(
+            "commit names `{name}`, which is not an operation of that class of the driver"
+        ));
+    }
+    if name == right {
+        return Ok(());
+    }
+    Err(format!(
+        "commit names `{name}`, and that operation is `{right}` in the node `{node}`: write commit = [\"{right}\"]"
+    ))
 }
 
 pub fn read_suggestion(written: &[u8], manifest: &Manifest) -> Result<NodeManifest, String> {

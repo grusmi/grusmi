@@ -10,7 +10,7 @@ use grusmi_package::{
     ANY, ARCHITECTURES, Body, Folder, Kind, LICENSE, PROJECT_FILE, Packed, Project, README,
     RELEASE_FILE, SUGGESTED_NODE, addressees, pack, part_files, read_body, read_suggestion,
 };
-use grusmi_testing::{part_facts, test_part};
+use grusmi_testing::{part_use, test_part};
 use rustix::fs::{AtFlags, Mode, OFlags, open, openat, statat};
 use rustix::io::Errno;
 use serde_json::json;
@@ -167,14 +167,17 @@ fn contents_lines(folder: &Path, read: &Folder, packed: &Packed) -> Result<Vec<S
         Body::Part(part) => {
             let name = &packed.release.name;
             let passed = check_cases(folder, name, &part.source, &part.cases)?;
-            let facts = part_facts(name, &part.source, &part.cases)?;
+            let used = part_use(name, &part.source, &part.cases)?;
             let mut lines = vec![format!("  cases:     {passed} passed")];
             lines.extend(
-                facts
+                used.facts
                     .allows
                     .iter()
                     .map(|allow| format!("  asks for:  {allow}")),
             );
+            lines.extend(used.names.iter().map(|node| {
+                format!("  warning:   it names the node `{node}`, and others may call theirs in another way")
+            }));
             Ok(lines)
         }
     }

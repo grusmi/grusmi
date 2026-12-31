@@ -2,7 +2,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use grusmi_abi::NodeManifest;
-use grusmi_abi::device::Manifest;
+use grusmi_abi::device::{Manifest, name_in};
 use grusmi_abi::network::NetworkRule;
 use grusmi_abi::registry::RegistryView;
 
@@ -19,7 +19,7 @@ use crate::registry::add_manifest;
 fn free_name(suggested: &str, view: &RegistryView) -> String {
     let is_free = |name: &String| view.nodes.iter().all(|node| node.manifest.name != *name);
     std::iter::once(suggested.to_owned())
-        .chain((2..).map(|number| format!("{suggested}-{number}")))
+        .chain((2..).map(|number| format!("{suggested}_{number}")))
         .find(is_free)
         .unwrap_or_default()
 }
@@ -82,6 +82,11 @@ pub(crate) async fn offer(
     print_text(out, &fitted(&[title], context.width()).join("\n"))?;
     let mut node = NodeManifest {
         name: name.clone(),
+        commit: suggestion
+            .commit
+            .iter()
+            .map(|op| name_in(&name, op))
+            .collect(),
         ..suggestion.clone()
     };
     let to_connect = |to: &str| format!("connect to {}?", destination(to));

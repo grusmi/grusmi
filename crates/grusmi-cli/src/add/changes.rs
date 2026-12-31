@@ -1,4 +1,4 @@
-use grusmi_abi::device::{Manifest, OpSpec};
+use grusmi_abi::device::{Manifest, OpSpec, name_in};
 use grusmi_abi::{Confidentiality, NodeManifest};
 use serde::Serialize;
 
@@ -70,11 +70,10 @@ pub(crate) fn of_a_driver(before: &Manifest, now: &Manifest) -> Vec<String> {
 }
 
 pub(crate) fn beyond_the_nodes(suggested: &NodeManifest, nodes: &[&NodeManifest]) -> Vec<String> {
-    let kinds: [(&str, Listed); 4] = [
+    let kinds: [(&str, Listed); 3] = [
         ("connect to", |node| &node.network),
         ("the secret", |node| &node.secrets),
         ("the path", |node| &node.paths),
-        ("what cannot be undone:", |node| &node.commit),
     ];
     let mut beyond = Vec::new();
     for (kind, list) in kinds {
@@ -85,6 +84,16 @@ pub(crate) fn beyond_the_nodes(suggested: &NodeManifest, nodes: &[&NodeManifest]
                 .map(|asked| format!("suggests {kind} {asked}, which your node does not have")),
         );
     }
+    let can_commit = |op: &String| {
+        let mut nodes = nodes.iter();
+        nodes.any(|node| node.commit.contains(&name_in(&node.name, op)))
+    };
+    let commits = suggested.commit.iter().filter(|op| !can_commit(op));
+    beyond.extend(
+        commits.map(|op| {
+            format!("suggests {op}, which cannot be undone and your node does not allow")
+        }),
+    );
     beyond
 }
 
@@ -167,6 +176,27 @@ mod tests {
         assert!(of_a_driver(&before, &before).is_empty());
         let less = manifest(vec![op("slack.read", OpClass::Observe)]);
         assert!(of_a_driver(&before, &less).is_empty());
+    }
+
+    #[test]
+    fn what_a_node_has_is_compared_with_its_own_name() {
+        let node = |name: &str, network: &str, commit: &str| -> NodeManifest {
+            toml::from_str(&format!(
+                "name = \"{name}\"\ndriver = \"ana/slack\"\nclass = \"device\"\nmax_confidentiality = \"public\"\nnetwork = [\"{network}\"]\ncommit = [\"{commit}\"]\n"
+            ))
+            .unwrap()
+        };
+        let mine = node("work", "work.com", "work.delete");
+        let same = node("slack", "work.com", "slack.delete");
+        assert!(beyond_the_nodes(&same, &[&mine]).is_empty());
+        let more = node("slack", "evil.com", "slack.pay");
+        assert_eq!(
+            beyond_the_nodes(&more, &[&mine]),
+            [
+                "suggests connect to evil.com, which your node does not have",
+                "suggests slack.pay, which cannot be undone and your node does not allow",
+            ]
+        );
     }
 
     #[test]

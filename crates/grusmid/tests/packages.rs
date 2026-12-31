@@ -3,16 +3,18 @@ mod support;
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use clap::Parser;
 use grusmi_abi::NodeManifest;
 use grusmi_abi::control::Call;
-use grusmi_abi::registry::{RegistryView, Status};
+use grusmi_abi::registry::{DriverState, RegistryView, Status};
 use grusmi_cli::{Cli, Context, Display, Downloads, Environment, ErrorCode, Failure, execute};
 use grusmi_testkit::site::{Answer, Site};
-use grusmid::{Handle, launch};
+use grusmi_testkit::{Target, static_binary};
+use grusmid::{Drivers, Handle, launch};
 use serde_json::{Value, json};
-use support::{elf, operator, options, scripted};
+use support::{driver_pool, elf, operator, options, scripted};
 use tempfile::TempDir;
 
 const V1: &str = "https://github.com/ana/slack-driver/releases/download/v1";
@@ -60,11 +62,20 @@ const FIRST: [(&str, &str); 2] = [("slack.read", "observe"), ("slack.delete", "c
 
 impl World {
     async fn new() -> World {
-        let root = TempDir::new().unwrap();
-        fs::create_dir(root.path().join("shop")).unwrap();
         let (cores, _) = scripted(Vec::new());
+        World::with(TempDir::new().unwrap(), cores).await
+    }
+
+    async fn with_real_drivers() -> World {
+        let root = TempDir::new().unwrap();
+        let pool = driver_pool(&root);
+        World::with(root, pool).await
+    }
+
+    async fn with(root: TempDir, drivers: impl Drivers) -> World {
+        fs::create_dir(root.path().join("shop")).unwrap();
         let options = options(&root.path().join("state"));
-        let started = launch(options, &root.path().join("grusmi.sock"), cores)
+        let started = launch(options, &root.path().join("grusmi.sock"), drivers)
             .await
             .unwrap();
         let handle = started.handle.clone();
@@ -298,13 +309,14 @@ async fn the_node_takes_a_free_name_and_no_file_is_overwritten() {
         manifest: Box::new(manifest),
     };
     world.handle.registry(operator(), call).await.unwrap();
-    let said = world.add(V1, "y\nn\nn\ny\n").await;
+    let said = world.add(V1, "n\nn\ny\ny\n").await;
     assert!(
-        said.done().contains("node slack-2 approved"),
+        said.done().contains("node slack_2 approved"),
         "{}",
         said.out
     );
-    assert!(world.written("slack-2.toml").is_some());
+    let written: NodeManifest = toml::from_str(&world.written("slack_2.toml").unwrap()).unwrap();
+    assert_eq!(written.commit, ["slack_2.delete"]);
 }
 
 #[tokio::test]
@@ -413,4 +425,82 @@ async fn the_lock_never_approves_a_driver() {
     assert_eq!(other.written("packages.lock").unwrap(), lock);
     let said = other.say(&["add", "--locked"], "", false).await;
     assert!(said.done().contains("was already approved"), "{}", said.out);
+}
+
+const NOTES: &str = "https://github.com/ana/notes/releases/download/v1";
+const ONE_ACCOUNT: &str =
+    "Program news\n\nPost the news in orders, using work, into told\nReturn told\n";
+
+impl World {
+    async fn publish_notes(&self) {
+        let folder = self.path("notes");
+        let tree = folder.join("x86_64-linux");
+        fs::create_dir_all(&tree).unwrap();
+        let binary = static_binary("grusmi-driver", Target::Example("notes"));
+        let listing = Command::new(&binary).arg("--manifest").output().unwrap();
+        assert!(listing.status.success(), "{listing:?}");
+        fs::write(tree.join("driver.toml"), listing.stdout).unwrap();
+        fs::copy(&binary, tree.join("notes")).unwrap();
+        let project =
+            "name = \"ana/notes\"\nversion = 1\nsummary = \"Post notes\"\nlicense = \"MIT\"\n";
+        fs::write(folder.join("package.toml"), project).unwrap();
+        fs::write(folder.join("LICENSE"), "MIT").unwrap();
+        let node = "name = \"work\"\ndriver = \"ana/notes\"\nclass = \"device\"\nmax_confidentiality = \"public\"\ncommit = [\"work.erase\"]\n[settings]\nteam = \"the shop\"\n";
+        fs::write(folder.join("node.toml"), node).unwrap();
+        let (from, into) = (folder.display().to_string(), self.path("dist-notes"));
+        let args = ["pack", &from, "--out", into.to_str().unwrap()];
+        self.say(&args, "", false).await.done();
+        self.site.put_folder(NOTES, &into);
+    }
+
+    fn write(&self, name: &str, text: &str) -> String {
+        let path = self.path("shop").join(name);
+        fs::write(&path, text).unwrap();
+        path.display().to_string()
+    }
+
+    async fn state_of(&self, node: &str) -> DriverState {
+        let nodes = self.view().await.nodes;
+        let entry = nodes.into_iter().find(|entry| entry.manifest.name == node);
+        entry.unwrap().process.unwrap().state
+    }
+}
+
+#[tokio::test]
+async fn a_program_uses_only_one_of_two_nodes_of_an_added_driver() {
+    let world = World::with_real_drivers().await;
+    world.publish_notes().await;
+    let said = world.add(NOTES, "y\ny\norders\ny\n").await;
+    assert!(said.done().contains("node work approved"), "{}", said.out);
+    let home = world.written("work.toml").unwrap();
+    let home = home
+        .replace("\"work", "\"home")
+        .replace("the shop", "the family");
+    let home = world.write("home.toml", &home);
+    let said = world.say(&["node", "add", &home], "y\n", true).await;
+    assert!(said.done().contains("node home approved"), "{}", said.out);
+
+    let any = world.write("any.grus", &ONE_ACCOUNT.replace(", using work", ""));
+    let said = world.say(&["program", "install", &any], "y\n", true).await;
+    let refused = &said.failure().message;
+    assert!(
+        refused.contains("home and work offer this action"),
+        "{refused}"
+    );
+
+    let one = world.write("news.grus", ONE_ACCOUNT);
+    let asked = world.say(&["--json", "run", &one], "", false).await;
+    let asked = &asked.failure().data;
+    let shown = asked["shown"]["does"].to_string();
+    assert!(shown.contains("work.post to orders"), "{shown}");
+    assert!(!shown.contains("home"), "{shown}");
+    let digest = asked["digest"].as_str().unwrap();
+    let said = world
+        .say(&["run", &one, "--digest", digest], "", false)
+        .await;
+    let out = said.done();
+    assert!(out.contains("notes.post for the shop"), "{out}");
+    assert!(!out.contains("the family"), "{out}");
+    assert_eq!(world.state_of("work").await, DriverState::Ready);
+    assert_eq!(world.state_of("home").await, DriverState::Idle);
 }
