@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import commands from './captures/cli.json';
 import { markdownUrl } from './lib/markdown.mjs';
 import { idOf, languages, project, source, urlOf } from './lib/languages.mjs';
+import { ICON, SHARE, sharePath, structuredData } from './lib/share.mjs';
 
 const translated = new Set((await getCollection('docs')).map(({ id }) => id));
 const REMEMBERED_HOME = `{const l=localStorage.getItem('language');if(l&&l!=='${source}'&&!document.referrer.startsWith(location.origin))location.replace('/'+l+'/')}`;
@@ -26,13 +27,31 @@ export const onRequest = defineRouteMiddleware((context) => {
     route.head.push({ tag: 'link', attrs: { rel: 'alternate', type: 'text/markdown', href }, content: '' });
   }
 
+  const tagline = context.locals.t('tagline');
   if (page === '') {
-    const tagline = context.locals.t('tagline');
     route.entry.data.title = tagline;
     route.head = route.head.map((tag) =>
       tag.tag === 'title' ? { ...tag, content: `${project.name} · ${tagline}` } : tag,
     );
   }
+  const { lang } = route;
+  const title = page === '' ? `${project.name} · ${tagline}` : route.entry.data.title;
+  const description = route.entry.data.description ?? tagline;
+  const image = absolute(sharePath(lang));
+  route.head = route.head.filter(({ attrs }) => !['og:title', 'og:type'].includes(String(attrs?.property)));
+  const properties = {
+    'og:title': title,
+    'og:type': page === '' ? 'website' : 'article',
+    'og:image': image,
+    'og:image:width': SHARE.width,
+    'og:image:height': SHARE.height,
+    'og:image:alt': `${project.name}. ${context.locals.t('home.title.agents')} ${context.locals.t('home.title.kernel', { name: project.name })}`,
+  };
+  for (const [property, content] of Object.entries(properties)) {
+    route.head.push({ tag: 'meta', attrs: { property, content: String(content) }, content: '' });
+  }
+  const data = structuredData({ project, lang, title, description, image, icon: absolute(ICON), home: absolute(urlOf(lang, '')), url: absolute(`/${route.id}/`.replace(/^\/(index)?\/$/, '/')), isHome: page === '' });
+  route.head.push({ tag: 'script', attrs: { type: 'application/ld+json' }, content: data });
   if (page === '' && !route.locale) {
     route.head.unshift({ tag: 'script', attrs: {}, content: REMEMBERED_HOME });
   }

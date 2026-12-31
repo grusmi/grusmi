@@ -81,6 +81,8 @@ function checkPages() {
     for (const [, name, value] of html.matchAll(/<(?:script|img|iframe|source|video|audio|link)\b[^>]*?\s(src|href)="(https?:[^"]+|\/\/[^"]+)"/g)) {
       if (!value.startsWith(project.site)) problems.push(`${short} loads something from outside: ${name} ${value}`);
     }
+    const [, image] = html.match(/<meta property="og:image" content="([^"]+)"/) ?? [];
+    if (short !== '/404.html' && !(image && existsSync(at('dist', `.${new URL(image).pathname}`)))) problems.push(`${short} has no image to share`);
     if (!/<html[^>]*\slang="[^"]+"/.test(html) || !/<html[^>]*\sdir="(ltr|rtl)"/.test(html)) problems.push(`${short} has no language or direction`);
     for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]+)"/g)) {
       const url = new URL(plain(href), new URL(short.replace(/index\.html$/, ''), 'http://site'));
