@@ -1,0 +1,4 @@
+name = "words"
+driver = "your-name/words"
+class = "device"
+max_confidentiality = "public"
