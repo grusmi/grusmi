@@ -427,11 +427,67 @@ fn a_driver_revoked_before_its_approval_says_so() {
 }
 
 #[test]
+fn a_driver_can_have_an_owner_and_keeps_its_name_after_a_restart() {
+    let state = TempDir::new().unwrap();
+    let source = TempDir::new().unwrap();
+    let dir = package(source.path(), "slack", "binary-v1");
+    fs::write(dir.join("driver.toml"), driver_toml("ana/slack")).unwrap();
+    let request = open(&state).install(&read(&dir), origin()).unwrap();
+    assert_eq!(request.name, "ana/slack");
+    let stored = |folder: &str| state.path().join("drivers").join(folder);
+    assert!(stored("installed").join("ana@slack.json").is_file());
+    assert_eq!(fs::read_dir(stored("requests")).unwrap().count(), 1);
+
+    let mut registry = open(&state);
+    assert_eq!(registry.list().requests, vec![request.clone()]);
+    registry
+        .approve(&request.id, &request.digest, &operator())
+        .unwrap();
+    assert_eq!(fs::read_dir(stored("requests")).unwrap().count(), 0);
+    let mut registry = open(&state);
+    assert_eq!(registry.list().drivers[0].state, Status::Approved);
+    assert_eq!(
+        registry.package("ana/slack").unwrap().manifest.driver,
+        "ana/slack"
+    );
+    registry.remove_driver("ana/slack", &operator()).unwrap();
+    assert_eq!(fs::read_dir(stored("installed")).unwrap().count(), 0);
+}
+
+#[test]
+fn only_one_owner_fits_in_the_name_of_a_driver() {
+    let state = TempDir::new().unwrap();
+    let source = TempDir::new().unwrap();
+    let dir = package(source.path(), "slack", "binary-v1");
+    let mut registry = open(&state);
+    for name in [
+        "ana/",
+        "/slack",
+        "/",
+        "../slack",
+        "ana/..",
+        "ana/a/b",
+        "ana//b",
+        "ana/.b",
+        "ana/a.b",
+        "ana@slack",
+        "Ana/slack",
+        "ana/sl ack",
+        "ana/slack/",
+    ] {
+        fs::write(dir.join("driver.toml"), driver_toml(name)).unwrap();
+        let refused = registry.install(&read(&dir), origin()).unwrap_err();
+        assert!(refused.to_string().contains("is not allowed"), "{refused}");
+    }
+    assert!(registry.list().drivers.is_empty());
+}
+
+#[test]
 fn installing_refuses_unsafe_names_and_builtin_names() {
     let state = TempDir::new().unwrap();
     let source = TempDir::new().unwrap();
     let mut registry = open(&state);
-    for name in ["files", "../evil", "a/b", ".hidden"] {
+    for name in ["files", "../evil", "a/b/c", ".hidden"] {
         let dir = package(source.path(), "tmp", "x");
         fs::write(dir.join("driver.toml"), driver_toml(name)).unwrap();
         assert!(registry.install(&read(&dir), origin()).is_err(), "{name}");

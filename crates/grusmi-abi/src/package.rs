@@ -5,12 +5,31 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::de::{Error, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sha2::{Digest, Sha256};
 
 use crate::misleads_a_terminal;
+use crate::registry::FileEntry;
 
 pub const PACKAGE_MANIFEST: &str = "driver.toml";
 pub const PACKAGE_FILES: usize = 64;
 pub const PACKAGE_BYTES: usize = 64 << 20;
+
+pub fn content_digest(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+pub fn tree_digest(files: &[FileEntry]) -> String {
+    let mut sorted: Vec<&FileEntry> = files.iter().collect();
+    sorted.sort_by(|a, b| a.path.cmp(&b.path));
+    let text: String = sorted
+        .iter()
+        .map(|file| format!("{}  {}\n", file.sha256, file.path))
+        .collect();
+    content_digest(text.as_bytes())
+}
 
 pub fn check_package_path(path: &str) -> Result<(), String> {
     let plain = path

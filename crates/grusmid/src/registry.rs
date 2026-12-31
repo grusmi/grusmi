@@ -11,9 +11,10 @@ use grusmi_abi::registry::{
     ApprovalPolicy, ApprovedDriver, AuditLine, Builtin, Channel, DriverEntry, FileEntry, NodeEntry,
     Origin, RegistryView, Request, RequestKind, Status,
 };
+pub use grusmi_abi::tree_digest;
 use grusmi_abi::{
     NodeManifest, PACKAGE_MANIFEST, PackageContents, check_package_path, needs_loader,
-    package_paths,
+    owner_and_name, package_paths,
 };
 use grusmi_devices::{RUN_DRIVER, commands_manifest, copies_manifest, files_manifest};
 use grusmi_runtime::{
@@ -105,21 +106,19 @@ fn hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-pub fn tree_digest(files: &[FileEntry]) -> String {
-    let mut sorted: Vec<&FileEntry> = files.iter().collect();
-    sorted.sort_by(|a, b| a.path.cmp(&b.path));
-    let text: String = sorted
-        .iter()
-        .map(|file| format!("{}  {}\n", file.sha256, file.path))
-        .collect();
-    hex(text.as_bytes())
-}
-
 fn is_digest(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn safe_name(name: &str) -> bool {
+    owner_and_name(name).is_some() || plain_name(name)
+}
+
+fn json_file(name: &str) -> String {
+    format!("{}.json", name.replace('/', "@"))
+}
+
+fn plain_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_NAME_LEN
         && !name.starts_with('.')
@@ -446,17 +445,14 @@ impl Registry {
 
     fn persist_driver(&self, name: &str) -> Result<(), String> {
         match self.drivers.get(name) {
-            Some(entry) => write_json(
-                &self.dir.join("installed").join(format!("{name}.json")),
-                entry,
-            ),
+            Some(entry) => write_json(&self.dir.join("installed").join(json_file(name)), entry),
             None => Ok(()),
         }
     }
 
     fn persist_node(&self, name: &str) -> Result<(), String> {
         match self.nodes.get(name) {
-            Some(entry) => write_json(&self.dir.join("nodes").join(format!("{name}.json")), entry),
+            Some(entry) => write_json(&self.dir.join("nodes").join(json_file(name)), entry),
             None => Ok(()),
         }
     }
@@ -478,7 +474,7 @@ impl Registry {
 
     fn drop_request(&mut self, id: &str) -> Result<(), String> {
         self.requests.remove(id);
-        remove_file(&self.dir.join("requests").join(format!("{id}.json")))
+        remove_file(&self.dir.join("requests").join(json_file(id)))
     }
 
     fn ensure_request(
@@ -511,10 +507,7 @@ impl Registry {
             requested_by: origin.client.clone(),
             created_ms: self.now(),
         };
-        write_json(
-            &self.dir.join("requests").join(format!("{id}.json")),
-            &request,
-        )?;
+        write_json(&self.dir.join("requests").join(json_file(&id)), &request)?;
         self.requests.insert(id, request.clone());
         self.audit("requested", Some(origin), Some(&request), digest)?;
         Ok(request)
@@ -787,7 +780,7 @@ impl Registry {
         }
         self.nodes.remove(name);
         self.declared.remove(name);
-        remove_file(&self.dir.join("nodes").join(format!("{name}.json")))?;
+        remove_file(&self.dir.join("nodes").join(json_file(name)))?;
         self.drop_requests(RequestKind::Node, name)?;
         Ok(self.audit("removed", Some(origin), None, &entry.digest)?)
     }
@@ -821,7 +814,7 @@ impl Registry {
             .into());
         }
         self.drivers.remove(name);
-        remove_file(&self.dir.join("installed").join(format!("{name}.json")))?;
+        remove_file(&self.dir.join("installed").join(json_file(name)))?;
         self.drop_requests(RequestKind::Driver, name)?;
         Ok(self.audit("removed", Some(origin), None, &entry.tree_digest)?)
     }
