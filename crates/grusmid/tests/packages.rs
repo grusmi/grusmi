@@ -323,7 +323,9 @@ async fn the_node_takes_a_free_name_and_no_file_is_overwritten() {
 async fn the_person_says_to_whom_a_driver_may_send() {
     let world = World::new().await;
     let ops = [("slack.send", "emit"), ("slack.upload", "emit")];
-    let node = NODE.replace("commit = [\"slack.delete\"]\n", "");
+    let node = NODE
+        .replace("commit = [\"slack.delete\"]\n", "")
+        .replace("name = \"slack\"", "name = \"chat\"");
     world.publish(1, &ops, &node, V1).await;
     let said = world.add(V1, "y\ny\nn\n\n").await;
     let failure = said.failure();
@@ -332,12 +334,12 @@ async fn the_person_says_to_whom_a_driver_may_send() {
         "{}",
         failure.message
     );
-    fs::remove_file(world.path("shop/slack.toml")).unwrap();
+    fs::remove_file(world.path("shop/chat.toml")).unwrap();
     let said = world.add(V1, "y\nn\n orders, news \ny\n").await;
-    let question = "to whom may slack.send and slack.upload send? channel, with commas";
+    let question = "to whom may chat.send and chat.upload send? channel, with commas";
     assert!(said.done().contains(question), "{}", said.out);
     let view = world.view().await;
-    let node = view.nodes.iter().find(|node| node.manifest.name == "slack");
+    let node = view.nodes.iter().find(|node| node.manifest.name == "chat");
     assert_eq!(node.unwrap().manifest.settings["channel"], "orders, news");
 }
 

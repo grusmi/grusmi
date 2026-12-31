@@ -98,6 +98,7 @@ pub(crate) async fn offer(
     let to_commit = |op: &str| format!("use {op}, which cannot be undone?");
     node.commit = accepted(node.commit, to_commit, context, out)?;
     for (setting, ops) in &addressees {
+        let ops: Vec<String> = ops.iter().map(|op| name_in(&name, op)).collect();
         let question = format!(
             "  to whom may {} send? {setting}, with commas between them: ",
             ops.join(" and ")
