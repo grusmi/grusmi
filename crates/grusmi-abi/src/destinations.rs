@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use crate::exe::{Capability, Executable, Piece, Scope, Step};
 use crate::flows::OpFacts;
 
-pub(crate) const PLACES: [&str; 2] = ["path", "url"];
+const URL: &str = "url";
+pub(crate) const PLACES: [&str; 2] = ["path", URL];
 
 const LONGEST_NAME: usize = 64;
 const LONGEST_LABEL: usize = 63;
@@ -19,6 +20,10 @@ pub struct WrittenDestination {
 
 pub fn is_address(parameter: &str) -> bool {
     !PLACES.contains(&parameter)
+}
+
+pub fn reaches_a_host(destinations: &[String]) -> bool {
+    destinations.iter().any(|name| name == URL)
 }
 
 pub fn addressee(destinations: &[String]) -> Option<&str> {

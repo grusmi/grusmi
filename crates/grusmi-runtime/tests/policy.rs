@@ -73,3 +73,29 @@ fn rules_on_syscalls_never_warn() {
         assert!(file.rule_warnings(&BTreeSet::new()).is_empty());
     }
 }
+
+fn mail_node(name: &str) -> NodeManifest {
+    let text = DOCS
+        .replace("\"docs\"", &format!("\"{name}\""))
+        .replace("\"files\"", "\"mail\"");
+    DaemonFile::parse(&text).unwrap().nodes.remove(0)
+}
+
+#[test]
+fn a_rule_with_the_name_of_the_driver_does_not_guard_a_node_of_another_name() {
+    let driver = grusmi_testkit::mail_manifest();
+    let file = DaemonFile::parse(&profile("mail.send")).unwrap();
+    let nobody = BTreeSet::new();
+    let work = mail_node("work");
+    assert_eq!(
+        file.check_rule_names(&work, &driver, &nobody).unwrap_err(),
+        "profile `guarded`: rule `rule` names `mail.send`, and the node `work` offers it as `work.send`: write op = \"work.send\" in the rule"
+    );
+
+    let served = BTreeSet::from(["mail.send".to_owned()]);
+    assert_eq!(file.check_rule_names(&work, &driver, &served), Ok(()));
+    let mail = mail_node("mail");
+    assert_eq!(file.check_rule_names(&mail, &driver, &nobody), Ok(()));
+    let renamed = DaemonFile::parse(&profile("work.send")).unwrap();
+    assert_eq!(renamed.check_rule_names(&work, &driver, &nobody), Ok(()));
+}

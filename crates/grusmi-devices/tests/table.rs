@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use grusmi_abi::Confidentiality;
 use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec};
-use grusmi_devices::{Answer, DeviceTable};
+use grusmi_devices::{Answer, DeviceTable, InNode};
 use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, Driver, DriverError, RESOLVE_FLAG};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -617,6 +617,7 @@ async fn an_out_of_scope_answer_never_carries_a_raw_url() {
     }
 }
 
+#[derive(Default)]
 struct Bank {
     paid: Mutex<u32>,
 }
@@ -711,6 +712,24 @@ fn a_node_only_allows_the_operations_of_its_driver_that_commit() {
         );
     }
     assert!(table.refuses("bank.pay").is_some());
+}
+
+#[test]
+fn a_node_that_allows_an_operation_by_the_name_of_its_driver_is_told_its_own() {
+    let bank = InNode::new("savings", Arc::new(Bank::default())).unwrap();
+    let mut table = DeviceTable::new();
+    table
+        .register_as("savings", Arc::new(bank), Confidentiality::Public)
+        .unwrap();
+    assert_eq!(
+        table
+            .let_commit("savings", &["bank.pay".to_owned()])
+            .unwrap_err(),
+        "node `savings` allows `bank.pay` to commit, and that operation is `savings.pay` in this node: write commit = [\"savings.pay\"]"
+    );
+    table
+        .let_commit("savings", &["savings.pay".to_owned()])
+        .unwrap();
 }
 
 fn reaching(setting: &str, addresses: &str) -> DeviceTable {

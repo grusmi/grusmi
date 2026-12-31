@@ -46,7 +46,7 @@ use crate::resources::Manager;
 pub use clearance::Clearance;
 pub use cores::CoreInfo;
 
-pub const KERNEL_SEMANTICS: u32 = 35;
+pub const KERNEL_SEMANTICS: u32 = 36;
 pub use flow::JobEnd;
 use flow::{Flow, Refusal};
 pub use watchdog::call_digest;

@@ -14,7 +14,9 @@ use cap_std::fs::{
 use grusmi_abi::copies::{COPY_NAME, COPY_NODE};
 use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec};
 use grusmi_abi::exe::{EMPTY_FOLDER, Scope};
-use grusmi_abi::{Confidentiality, FILES_DRIVER, JobId, LARGEST_IMAGE, Schema, normalize_path};
+use grusmi_abi::{
+    Confidentiality, FILES_DRIVER, FILES_PREFIX, JobId, LARGEST_IMAGE, Schema, normalize_path,
+};
 use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, Driver, DriverError, IMAGES_FLAG};
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, XattrFlags, fsetxattr, lgetxattr, linkat, openat};
 use rustix::io::Errno;
@@ -26,7 +28,7 @@ use crate::job_copies::{Copies, JobCopies, Origin, Turn, no_copy};
 use crate::paths::{PathError, resolve, resolve_in_a_copy};
 use crate::table::{SCOPE_FLAG, SOURCE_LIMIT, whole_text};
 
-pub const DEFAULT_PREFIX: &str = "fs";
+pub const DEFAULT_PREFIX: &str = FILES_PREFIX;
 const CHANGE_MODE: &str = "change";
 const COPY: &str = "copy";
 const COMPARE: &str = "compare";

@@ -1079,7 +1079,9 @@ impl Registry {
                     .approved
                     .as_ref()
                     .map_or(&entry.manifest, |approved| &approved.manifest);
-                manifest.ops.iter().map(|op| op.name.clone()).collect()
+                let named = manifest.in_node(node.prefix()).map(|named| named.ops);
+                let ops = named.unwrap_or_default().into_iter();
+                ops.map(|op| op.name).collect()
             }
             None => node_ops(node),
         }

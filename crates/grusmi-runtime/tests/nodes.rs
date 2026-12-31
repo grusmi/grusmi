@@ -259,7 +259,8 @@ const WEB: &str = "[[nodes]]\nname = \"web\"\ndriver = \"http\"\nclass = \"devic
 fn an_external_driver_gives_its_operations_to_its_node() {
     let nodes = DaemonFile::parse(WEB).unwrap().nodes;
     let table = build_devices(&nodes, &external(&[])).unwrap();
-    assert!(table.knows("http.get"));
+    assert!(table.knows("web.get"));
+    assert!(!table.knows("http.get"));
 
     let error = build_devices(&nodes, &External::default()).err().unwrap();
     assert_eq!(error, "node `web` has no device driver `http`");

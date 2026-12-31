@@ -11,6 +11,8 @@ use crate::{
 };
 
 pub const FILES_DRIVER: &str = "files";
+pub const FILES_NODE: &str = "files";
+pub const FILES_PREFIX: &str = "fs";
 
 fn default_family() -> String {
     "openai_compat".to_owned()
@@ -139,6 +141,14 @@ pub struct NodeManifest {
 }
 
 impl NodeManifest {
+    pub fn prefix(&self) -> &str {
+        if self.driver == FILES_DRIVER && self.name == FILES_NODE {
+            FILES_PREFIX
+        } else {
+            &self.name
+        }
+    }
+
     fn folder(&self, base: &Path) -> Option<PathBuf> {
         let root = self.settings.get("root");
         root.filter(|_| self.driver == FILES_DRIVER)

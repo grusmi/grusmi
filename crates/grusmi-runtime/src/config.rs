@@ -7,13 +7,13 @@ use grusmi_abi::command::{Command, RUN_NODE, operation};
 use grusmi_abi::control::is_unmapped;
 use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::destinations::{email, is_address};
-use grusmi_abi::device::{Manifest, OpClass};
-use grusmi_abi::exe::{Scope, valid_file_prefix};
+use grusmi_abi::device::{Manifest, OpClass, name_in};
+use grusmi_abi::exe::{Scope, valid_prefix};
 pub use grusmi_abi::network::HTTP_DRIVER;
 use grusmi_abi::network::{MAIL_DRIVER, network_rules};
 use grusmi_abi::{
     CLI_USER, ClassSpec, Confidentiality, CoreSpec, DomainId, DriverClass, Dur, Feature, Grant,
-    LockClass, NodeManifest, Policy, check_declared_path, registry::ApprovalPolicy,
+    LockClass, NodeManifest, Policy, check_declared_path, join_with, registry::ApprovalPolicy,
     valid_class_name, valid_name,
 };
 use grusmi_core::{
@@ -22,14 +22,16 @@ use grusmi_core::{
     Policies, Registry, RetrySettings,
 };
 use grusmi_devices::{
-    CommandDriver, Copies, CopyDriver, DEFAULT_PREFIX, DeviceTable, FileDriver, NoBoxes,
+    CommandDriver, Copies, CopyDriver, DEFAULT_PREFIX, DeviceTable, FileDriver, InNode, NoBoxes,
     RUN_DRIVER, Runner, prefixed_files_manifest,
 };
 use grusmi_hal::DeviceDriver;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::commands::{BoxesFile, CommandFile, CopiesFile, check_not_run, node_commands, run_node};
-use crate::policy::{ProfileFile, check_profiles, profile_warnings, resolve_policy};
+use crate::policy::{
+    ProfileFile, check_profiles, check_rule_name, profile_warnings, resolve_policy,
+};
 use crate::secrets::{SecretFile, check_secret_files};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,7 +191,6 @@ impl Default for KernelParams {
 }
 
 pub const OPENAI_DRIVER: &str = "openai";
-pub const FILES_NODE: &str = "files";
 
 pub fn setting<'a>(node: &'a NodeManifest, key: &str) -> Option<&'a str> {
     node.settings.get(key).map(String::as_str)
@@ -201,25 +202,27 @@ fn required_setting<'a>(node: &'a NodeManifest, key: &str) -> Result<&'a str, St
         .ok_or_else(|| format!("node `{}` needs the setting `{key}`", node.name))
 }
 
-pub fn file_prefix(node: &str) -> &str {
-    if node == FILES_NODE {
-        DEFAULT_PREFIX
+fn taken_prefixes(driver: &str) -> &'static [&'static str] {
+    if driver == FILES_DRIVER {
+        &[DEFAULT_PREFIX, HTTP_DRIVER, OPENAI_DRIVER]
     } else {
-        node
+        &[DEFAULT_PREFIX]
     }
 }
 
-fn check_file_node_name(node: &NodeManifest) -> Result<(), String> {
-    let usable = node.name == FILES_NODE
-        || (valid_file_prefix(&node.name)
-            && node.name != DEFAULT_PREFIX
-            && node.name != OPENAI_DRIVER);
-    if usable {
+fn check_device_name(node: &NodeManifest) -> Result<(), String> {
+    let taken = taken_prefixes(&node.driver);
+    let is_usable = |name: &str| valid_prefix(name) && !taken.contains(&name);
+    if node.prefix() != node.name || is_usable(&node.name) {
         return Ok(());
     }
+    let named: Vec<String> = taken.iter().map(|name| format!("`{name}`")).collect();
+    let instead = Some(node.name.replace('-', "_")).filter(|name| is_usable(name));
+    let instead = instead.map_or_else(String::new, |name| format!("; write `{name}`"));
     Err(format!(
-        "file node `{}` names its operations, so its name must be a lowercase letter followed by lowercase letters, digits or `_`, not start with `sys_` and not be `{DEFAULT_PREFIX}`, `{HTTP_DRIVER}` or `{OPENAI_DRIVER}`",
-        node.name
+        "node `{}` names its operations, so its name must be a lowercase letter followed by lowercase letters, digits or `_`, not start with `sys_` and not be {}{instead}",
+        node.name,
+        join_with(&named, "or")
     ))
 }
 
@@ -263,7 +266,7 @@ pub fn check_destinations(node: &NodeManifest, driver: &Manifest) -> Result<(), 
             let value = required_setting(node, name).map_err(|problem| {
                 format!(
                     "{problem}: to whom `{}` may send, with commas between them",
-                    op.name
+                    name_in(node.prefix(), &op.name)
                 )
             })?;
             let mut entries = value.split(',').map(str::trim);
@@ -394,11 +397,9 @@ pub fn check_node(node: &NodeManifest) -> Result<(), String> {
                     node.name
                 ));
             }
+            check_device_name(node)?;
             match node.driver.as_str() {
-                FILES_DRIVER => {
-                    check_file_node_name(node)?;
-                    files_settings(node)?;
-                }
+                FILES_DRIVER => drop(files_settings(node)?),
                 HTTP_DRIVER => check_http_settings(node)?,
                 MAIL_DRIVER => check_mail_settings(node)?,
                 RUN_DRIVER => drop(node_commands(node)?),
@@ -455,7 +456,7 @@ pub fn node_ops(node: &NodeManifest) -> Vec<String> {
         return Vec::new();
     }
     let ops = match node.driver.as_str() {
-        FILES_DRIVER => prefixed_files_manifest(file_prefix(&node.name), true).ops,
+        FILES_DRIVER => prefixed_files_manifest(node.prefix(), true).ops,
         RUN_DRIVER => return node_commands(node).map_or_else(|_| Vec::new(), command_ops),
         _ => Vec::new(),
     };
@@ -483,8 +484,7 @@ pub fn build_devices(nodes: &[NodeManifest], external: &External) -> Result<Devi
         match node.driver.as_str() {
             FILES_DRIVER => {
                 let (root, confidential) = files_settings(node)?;
-                let driver =
-                    FileDriver::new(&root, confidential)?.with_prefix(file_prefix(&node.name));
+                let driver = FileDriver::new(&root, confidential)?.with_prefix(node.prefix());
                 let driver = match &external.copies {
                     Some(copies) => driver.with_copies(Arc::clone(copies)),
                     None => driver,
@@ -511,7 +511,8 @@ pub fn build_devices(nodes: &[NodeManifest], external: &External) -> Result<Devi
                 } else {
                     node.max_confidentiality
                 };
-                table.register_as(&node.name, Arc::clone(driver), ceiling)?;
+                let driver = InNode::new(node.prefix(), Arc::clone(driver))?;
+                table.register_as(&node.name, Arc::new(driver), ceiling)?;
             }
         }
         table.identify(node);
@@ -734,6 +735,22 @@ impl DaemonFile {
 
     pub fn rule_warnings(&self, offered: &BTreeSet<String>) -> Vec<String> {
         profile_warnings(&self.profiles, offered)
+    }
+
+    pub fn check_rule_names(
+        &self,
+        node: &NodeManifest,
+        driver: &Manifest,
+        offered: &BTreeSet<String>,
+    ) -> Result<(), String> {
+        let named = driver.in_node(node.prefix())?;
+        let mut names = driver.ops.iter().zip(&named.ops);
+        names.try_for_each(|(own, shown)| {
+            if own.name == shown.name || offered.contains(&own.name) {
+                return Ok(());
+            }
+            check_rule_name(&self.profiles, &node.name, &own.name, &shown.name)
+        })
     }
 
     pub fn user_policy(&self, user: &str) -> Result<Policy, String> {

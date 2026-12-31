@@ -260,35 +260,33 @@ async fn a_private_name_in_base_url_asks_for_the_exact_line() {
 }
 
 #[tokio::test]
-async fn an_external_device_offers_its_operations() {
+async fn each_node_of_an_external_device_offers_its_operations_with_its_name() {
     let state = TempDir::new().unwrap();
     let provider = Provider::start([]).await;
     let port = provider.port;
     let url = format!("http://127.0.0.1:{port}/page");
-    provider.then(Turn::Call("http.get", json!({ "url": url })));
+    provider.then(Turn::Call("web_two.get", json!({ "url": url })));
     provider.then(Turn::Exit("fetched"));
     let host = format!("127.0.0.1:{port}");
     let users = "[users.cli]\ncapabilities = [\"tool:*\"]\n";
-    let file = core("local", port) + &web("web", &host) + &web("web-two", &host) + users;
+    let file = core("local", port) + &web("web", &host) + &web("web_two", &host) + users;
     let daemon = launch(&state, &file).await;
     let handle = &daemon.handle;
     install_driver(handle, openai()).await;
     install_driver(handle, packaged("grusmi-driver-http", "http")).await;
 
-    let second = entry(handle, "web-two").await;
-    assert_eq!(
-        second.degraded.as_deref(),
-        Some("node `web` already offers the operation `http.get`")
-    );
-    assert_eq!(second.process, None);
-    let job = run_task(handle, "fetch", "http.get", "Load it").await;
+    for name in ["web", "web_two"] {
+        let node = entry(handle, name).await;
+        assert_eq!((node.degraded, node.process.is_some()), (None, true));
+    }
+    let job = run_task(handle, "fetch", "web_two.get", "Load it").await;
     assert_eq!(done(handle, job).await, "fetched");
     let page = provider
         .heads()
         .iter()
         .any(|head| head.starts_with("GET /page"));
     assert!(page, "{:?}", provider.heads());
-    assert_eq!(view(handle, "web").await.state, DriverState::Ready);
+    assert_eq!(view(handle, "web_two").await.state, DriverState::Ready);
     stopped(daemon).await;
 }
 

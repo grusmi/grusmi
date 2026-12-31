@@ -1096,7 +1096,7 @@ fn the_operations_on_offer_come_from_the_drivers_of_the_present_nodes() {
         ..local()
     };
     registry
-        .add_node(device("thing", "acme.thing"), origin())
+        .add_node(device("gadget", "acme.thing"), origin())
         .unwrap();
     registry
         .add_node(device("docs", "files"), origin())
@@ -1112,11 +1112,11 @@ fn the_operations_on_offer_come_from_the_drivers_of_the_present_nodes() {
             "docs.list",
             "docs.read",
             "docs.write",
-            "thing.read"
+            "gadget.read"
         ]
     );
-    registry.remove_node("thing", &origin()).unwrap();
-    assert!(!registry.offered_ops().contains("thing.read"));
+    registry.remove_node("gadget", &origin()).unwrap();
+    assert!(!registry.offered_ops().contains("gadget.read"));
 }
 
 #[test]

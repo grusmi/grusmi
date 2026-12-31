@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use crate::command::{Command, RUN_NODE, command_of};
 use crate::destinations::canonical;
 use crate::loops::{Loop, loops};
+use crate::network::HTTP_DRIVER;
 use crate::operations::Operation;
 use crate::{
     Confidentiality, LineTable, PROGRAM_SYSCALLS, SYS_ACQUIRE, Schema, compare_numbers,
@@ -23,7 +24,6 @@ const COPY: &str = "copy";
 const COMPARE: &str = "compare";
 const LIST_SUFFIX: &str = ".list";
 pub const EMPTY_FOLDER: &str = "(no files/folders)";
-const NETWORK_PREFIX: &str = "http";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "UncheckedScope")]
@@ -351,8 +351,12 @@ pub fn valid_op(op: &str) -> bool {
     !has_syscall_prefix(op) && op.split('.').count() >= 2 && op.split('.').all(valid_segment)
 }
 
+pub fn valid_prefix(prefix: &str) -> bool {
+    valid_segment(prefix) && !has_syscall_prefix(prefix)
+}
+
 pub fn valid_file_prefix(prefix: &str) -> bool {
-    valid_segment(prefix) && !has_syscall_prefix(prefix) && prefix != NETWORK_PREFIX
+    valid_prefix(prefix) && prefix != HTTP_DRIVER
 }
 
 pub fn is_file_op(op: &str) -> bool {
@@ -380,11 +384,6 @@ pub fn takes_a_folder(op: &str) -> bool {
 
 pub fn lists_a_folder(op: &str) -> bool {
     op.ends_with(LIST_SUFFIX)
-}
-
-pub fn is_network_op(op: &str) -> bool {
-    op.split_once('.')
-        .is_some_and(|(prefix, _)| prefix == NETWORK_PREFIX)
 }
 
 fn parse_path(path: &str) -> Result<String, String> {
@@ -472,12 +471,12 @@ impl Scope {
     fn on(op: &str, name: &str) -> Result<Scope, String> {
         if op == SYS_ACQUIRE {
             Scope::resource(name)
-        } else if is_network_op(op) {
-            Scope::host(name)
-        } else {
+        } else if is_syscall(op) || is_file_op(op) || command_of(op).is_some() {
             Err(format!(
                 "`on` only applies to network operations and sys_acquire, not `{op}`"
             ))
+        } else {
+            Scope::host(name)
         }
     }
 }

@@ -1333,13 +1333,38 @@ async fn a_program_scoped_to_docs_cannot_touch_files() {
 }
 
 #[test]
-fn a_file_node_needs_a_name_usable_as_an_op_prefix() {
+fn a_device_node_needs_a_name_usable_as_an_op_prefix() {
     let root = TempDir::new().unwrap();
-    for name in ["my-docs", "http", "9docs", "sys_docs"] {
-        let node = docs_node(&root).replace("name = \"docs\"", &format!("name = \"{name}\""));
-        let text = format!("{LOCAL_CORE}{node}");
-        let error = DaemonFile::parse(&text).unwrap_err();
-        assert!(error.contains("names its operations"), "{name}: {error}");
+    let docs = docs_node(&root);
+    let web = device_node("docs", "http", "public", "");
+    for (node, name, taken, instead) in [
+        (
+            &docs,
+            "my-docs",
+            "`fs`, `http` or `openai`",
+            "; write `my_docs`",
+        ),
+        (&docs, "http", "`fs`, `http` or `openai`", ""),
+        (&docs, "9docs", "`fs`, `http` or `openai`", ""),
+        (&docs, "sys_docs", "`fs`, `http` or `openai`", ""),
+        (&docs, "sys-docs", "`fs`, `http` or `openai`", ""),
+        (&web, "my-web", "`fs`", "; write `my_web`"),
+        (&web, "fs", "`fs`", ""),
+        (&web, "2nd-web", "`fs`", ""),
+        (&web, "sys_web", "`fs`", ""),
+    ] {
+        let node = node.replace("name = \"docs\"", &format!("name = \"{name}\""));
+        let error = DaemonFile::parse(&format!("{LOCAL_CORE}{node}")).unwrap_err();
+        assert_eq!(
+            error,
+            format!(
+                "node `{name}` names its operations, so its name must be a lowercase letter followed by lowercase letters, digits or `_`, not start with `sys_` and not be {taken}{instead}"
+            )
+        );
+    }
+    for name in ["http", "openai", "files", "work_mail"] {
+        let node = web.replace("name = \"docs\"", &format!("name = \"{name}\""));
+        DaemonFile::parse(&format!("{LOCAL_CORE}{node}")).unwrap();
     }
 }
 

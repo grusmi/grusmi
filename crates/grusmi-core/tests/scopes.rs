@@ -5,7 +5,7 @@ use grusmi_abi::{
     Action, Block, BlockCause, CpuResponse, Executable, Finish, Grant, Input, JobId, JobSpec, Mode,
     Output, Pid, Policy, Rule, Step as Statement, TraceEvent, TurnId, Usage,
 };
-use grusmi_core::{Step, clean_target};
+use grusmi_core::{Step, ToolInfo, clean_target};
 use serde_json::{Value, json};
 use support::compile;
 use support::{Run, Setup};
@@ -143,6 +143,32 @@ fn an_out_of_scope_host_is_denied_without_dispatch() {
         assert!(runs(&step).is_empty(), "{url}");
         assert_eq!(denials(&step), vec![denied("http.get", target)], "{url}");
     }
+}
+
+#[test]
+fn an_operation_that_takes_a_url_reaches_a_host_whatever_its_name() {
+    let known = support::tools().into_iter();
+    let mut pages = known.filter(|tool| tool.name == "http.get");
+    let setup = Setup {
+        extra_tools: vec![ToolInfo {
+            name: "pages.get".to_owned(),
+            ..pages.next().unwrap()
+        }],
+        ..Setup::default()
+    };
+    let mut run = Run::new(setup.build());
+    let mut spec = job(&API.replace("http.get", "pages.get"), None);
+    spec.capabilities = Some(vec![Grant::Tool(Some("pages.get".to_owned()))]);
+    run.step(Input::JobSubmitted {
+        job: JobId(0),
+        job_spec: Box::new(spec),
+    });
+    let step = run.call(
+        0,
+        "pages.get",
+        json!({ "url": "http://[::1]:8080/x", "path": "a" }),
+    );
+    assert_eq!(denials(&step), vec![denied("pages.get", "[::1]")]);
 }
 
 #[test]
@@ -329,7 +355,7 @@ fn the_target_of_a_network_call_is_shown_when_it_is_only_a_host_and_a_port() {
         "[::1]:8080",
         "[2001:db8::7]:443",
     ] {
-        assert_eq!(clean_target("http.get", target), target);
+        assert_eq!(clean_target(true, target), target);
     }
     for target in [
         "",
@@ -344,7 +370,7 @@ fn the_target_of_a_network_call_is_shown_when_it_is_only_a_host_and_a_port() {
         "user:secret@api.example.com",
         "https://api.example.com/?q=secret",
     ] {
-        assert_eq!(clean_target("http.get", target), "", "{target}");
+        assert_eq!(clean_target(true, target), "", "{target}");
     }
 }
 

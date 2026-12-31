@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 pub use grusmi_abi::Budget;
+use grusmi_abi::destinations::reaches_a_host;
 use grusmi_abi::device::OpClass;
 use grusmi_abi::flows::OpFacts;
 use grusmi_abi::{ClassSpec, Confidentiality, CoreId, CoreSpec, DomainId, Dur, Grant};
@@ -42,6 +43,10 @@ pub struct ToolInfo {
 impl ToolInfo {
     pub fn leaks(&self, label: Confidentiality) -> bool {
         (self.effects || self.facts().writes()) && label > self.ceiling
+    }
+
+    pub fn reaches_a_host(&self) -> bool {
+        reaches_a_host(&self.destinations)
     }
 
     pub fn facts(&self) -> OpFacts {

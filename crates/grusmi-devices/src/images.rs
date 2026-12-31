@@ -1,5 +1,4 @@
 use grusmi_abi::ImageRef;
-use grusmi_core::refused_target;
 use grusmi_hal::DeviceCall;
 
 use crate::table::{Answer, JobDevices, refusal};
@@ -23,11 +22,12 @@ impl JobDevices<'_> {
             .driver_of(entry)
             .look(call)
             .await
-            .map_err(|error| refusal(&call.op, error))?;
+            .map_err(|error| refusal(entry, error))?;
         match ImageRef::of(&content) {
             Ok(image) => Ok(Seen { image, content }),
             Err(problem) => {
-                let target = refused_target(&call.op, &call.arguments, call.resolved.as_deref());
+                let resolved = call.resolved.as_deref();
+                let target = entry.refused_target(&call.arguments, resolved);
                 Err(Answer::Failed(format!("`{target}` {problem}")))
             }
         }

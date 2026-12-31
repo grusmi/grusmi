@@ -1,4 +1,4 @@
-use grusmi_abi::exe::{is_network_op, lists_a_folder};
+use grusmi_abi::exe::lists_a_folder;
 use grusmi_abi::network::split_authority;
 use grusmi_abi::{ToolCall, normalize_path};
 use serde_json::{Map, Value};
@@ -26,8 +26,8 @@ pub(crate) fn lexical_host(text: &str) -> Option<String> {
     url.host_str().map(str::to_lowercase)
 }
 
-pub fn clean_target(op: &str, target: &str) -> String {
-    let shown = if is_network_op(op) {
+pub fn clean_target(is_a_host: bool, target: &str) -> String {
+    let shown = if is_a_host {
         split_authority(target).is_ok()
     } else {
         !target.contains(URL_MARK)
@@ -39,9 +39,14 @@ pub fn clean_target(op: &str, target: &str) -> String {
     }
 }
 
-pub fn refused_target(op: &str, arguments: &Value, resolved: Option<&str>) -> String {
+pub fn refused_target(
+    op: &str,
+    is_a_host: bool,
+    arguments: &Value,
+    resolved: Option<&str>,
+) -> String {
     let text = |name: &str| arguments.get(name).and_then(Value::as_str);
-    let path = text("path").filter(|_| !is_network_op(op));
+    let path = text("path").filter(|_| !is_a_host);
     let target = match (path, text("url")) {
         (Some(path), _) => {
             let inside = resolved.map(str::to_owned).or_else(|| normalize_path(path));
@@ -55,7 +60,7 @@ pub fn refused_target(op: &str, arguments: &Value, resolved: Option<&str>) -> St
         (None, None) if lists_a_folder(op) && arguments.get("path").is_none() => ROOT.to_owned(),
         (None, None) => String::new(),
     };
-    clean_target(op, &target)
+    clean_target(is_a_host, &target)
 }
 
 pub(crate) struct Target {

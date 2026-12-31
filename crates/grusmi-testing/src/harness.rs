@@ -8,7 +8,7 @@ use grusmi_abi::{
     Finish, Input, Isolation, JobId, JobSpec, NodeManifest, Output, Pid, SYS_EXIT, Schema,
     ToolCall, TraceEvent, TurnId, Usage, device::DriverClass, normalize_path, operation_label,
 };
-use grusmi_core::{Kernel, refused_target};
+use grusmi_core::Kernel;
 use grusmi_devices::Answer;
 use grusmi_hal::DeviceCall;
 use grusmi_runtime::{
@@ -262,7 +262,8 @@ impl Run {
                 image,
                 ..
             } => {
-                let target = refused_target(&tool, &arguments, resolved.as_deref());
+                let table = &bench.table;
+                let target = table.refused_target(&tool, &arguments, resolved.as_deref());
                 self.calls.push(operation_label(&tool, &target));
                 let written = arguments.get("path").and_then(Value::as_str);
                 let call = DeviceCall {

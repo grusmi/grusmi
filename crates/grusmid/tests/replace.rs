@@ -24,7 +24,7 @@ fn question() -> Turn {
     Turn::Call("sys_request_human", json!({ "question": "Go on?" }))
 }
 
-const FETCH: &str = "Program fetch\nCan sys_request_human, http.get on 127.0.0.1\nShare operator with 127.0.0.1\n\nConsult first, into result\nReturn result\n";
+const FETCH: &str = "Program fetch\nCan sys_request_human, web.get on 127.0.0.1\nShare operator with 127.0.0.1\n\nConsult first, into result\nReturn result\n";
 
 async fn asking(handle: &Handle, name: &str, can: &str) -> JobId {
     let can = format!("sys_request_human{can}");
@@ -299,7 +299,7 @@ async fn job_with_a_page(
 
 fn page(provider: &Provider) -> Turn {
     let url = format!("http://127.0.0.1:{}/page", provider.port);
-    Turn::Call("http.get", json!({ "url": url }))
+    Turn::Call("web.get", json!({ "url": url }))
 }
 
 fn asked_for_the_page(provider: &Provider) -> bool {

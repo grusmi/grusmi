@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use grusmi_abi::destinations::{admits, is_address, listed};
-use grusmi_abi::device::{OpClass, OpSpec};
+use grusmi_abi::destinations::{admits, is_address, listed, reaches_a_host};
+use grusmi_abi::device::{OpClass, OpSpec, name_in};
 use grusmi_abi::exe::lists_a_folder;
 use grusmi_abi::operations::Offer;
 use grusmi_abi::{
@@ -38,6 +38,14 @@ pub(crate) struct Entry {
 impl Entry {
     pub(crate) fn brings_images(&self) -> bool {
         self.images && self.spec.class == OpClass::Observe
+    }
+
+    fn reaches_a_host(&self) -> bool {
+        reaches_a_host(&self.spec.destinations)
+    }
+
+    pub(crate) fn refused_target(&self, arguments: &Value, resolved: Option<&str>) -> String {
+        refused_target(&self.spec.name, self.reaches_a_host(), arguments, resolved)
     }
 }
 
@@ -131,16 +139,31 @@ impl DeviceTable {
 
     pub fn let_commit(&mut self, node: &str, ops: &[String]) -> Result<(), String> {
         for op in ops {
-            let entry = self
-                .ops
-                .get_mut(op)
-                .filter(|entry| entry.node == node && entry.spec.class == OpClass::Commit)
-                .ok_or_else(|| {
-                    format!("node `{node}` allows `{op}` to commit and its driver has no such operation of class commit")
-                })?;
-            entry.may_commit = true;
+            if !self.can_commit(node, op) {
+                return Err(self.cannot_commit(node, op));
+            }
+            if let Some(entry) = self.ops.get_mut(op) {
+                entry.may_commit = true;
+            }
         }
         Ok(())
+    }
+
+    fn can_commit(&self, node: &str, op: &str) -> bool {
+        let entry = self.ops.get(op);
+        entry.is_some_and(|entry| entry.node == node && entry.spec.class == OpClass::Commit)
+    }
+
+    fn cannot_commit(&self, node: &str, op: &str) -> String {
+        let its_name = name_in(node, op);
+        if self.can_commit(node, &its_name) {
+            return format!(
+                "node `{node}` allows `{op}` to commit, and that operation is `{its_name}` in this node: write commit = [\"{its_name}\"]"
+            );
+        }
+        format!(
+            "node `{node}` allows `{op}` to commit and its driver has no such operation of class commit"
+        )
     }
 
     pub fn refuses(&self, op: &str) -> Option<String> {
@@ -189,6 +212,14 @@ impl DeviceTable {
 
     pub fn ceiling_of(&self, op: &str) -> Option<Confidentiality> {
         self.ops.get(op).map(|entry| entry.ceiling)
+    }
+
+    pub fn refused_target(&self, op: &str, arguments: &Value, resolved: Option<&str>) -> String {
+        let entry = self.ops.get(op);
+        entry.map_or_else(
+            || refused_target(op, false, arguments, resolved),
+            |entry| entry.refused_target(arguments, resolved),
+        )
     }
 
     pub fn driver_of(&self, op: &str) -> Option<&str> {
@@ -283,7 +314,7 @@ impl DeviceTable {
         if !call.scope.is_empty() && !entry.scoped {
             return Err(Answer::OutOfScope {
                 op: call.op.clone(),
-                target: refused_target(op, &call.arguments, None),
+                target: entry.refused_target(&call.arguments, None),
             });
         }
         Ok(entry)
@@ -333,7 +364,7 @@ impl<'t> JobDevices<'t> {
         };
         match self.driver_of(entry).call(call).await {
             Ok(text) => Answer::Text(text),
-            Err(error) => refusal(&call.op, error),
+            Err(error) => refusal(entry, error),
         }
     }
 }
@@ -345,11 +376,11 @@ pub enum Answer {
     OutOfScope { op: String, target: String },
 }
 
-pub(crate) fn refusal(op: &str, error: DriverError) -> Answer {
+pub(crate) fn refusal(entry: &Entry, error: DriverError) -> Answer {
     match error {
         DriverError::OutOfScope { target, .. } => Answer::OutOfScope {
-            op: op.to_owned(),
-            target: clean_target(op, &target),
+            op: entry.spec.name.clone(),
+            target: clean_target(entry.reaches_a_host(), &target),
         },
         error => Answer::Failed(reason_of(error)),
     }

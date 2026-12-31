@@ -7,6 +7,7 @@ use grusmi_abi::{
 };
 
 use super::Kernel;
+use crate::config::ToolInfo;
 use crate::ending::{
     Closing, Ending, Exit, Expects, MAX_REPAIRS, NO_OUTCOME, Problem, judge, read_exit,
     tries_to_close, unaccounted, written_exit,
@@ -463,18 +464,23 @@ impl Kernel {
         self.processes.get_mut(&pid).map(|pcb| &mut pcb.contract)
     }
 
+    fn reaches_a_host(&self, op: &str) -> bool {
+        self.tools.get(op).is_some_and(ToolInfo::reaches_a_host)
+    }
+
     pub(super) fn shown_target(&self, pid: Pid, op: &str, target: &str) -> String {
         if self.exceeds(pid, op) {
             String::new()
         } else {
-            clean_target(op, target)
+            clean_target(self.reaches_a_host(op), target)
         }
     }
 
     pub(super) fn target_of(&self, pid: Pid, call: &ToolCall, resolved: Option<&str>) -> Target {
+        let is_a_host = self.reaches_a_host(&call.name);
         let target = self
             .addressed_to(pid, call)
-            .unwrap_or_else(|| refused_target(&call.name, &call.arguments, resolved));
+            .unwrap_or_else(|| refused_target(&call.name, is_a_host, &call.arguments, resolved));
         Target {
             shown: self.shown_target(pid, &call.name, &target),
             subject: subject(call, resolved, target),

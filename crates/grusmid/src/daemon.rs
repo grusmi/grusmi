@@ -19,7 +19,6 @@ use grusmi_abi::control::{
     NOT_FOUND, NOT_WAITING, NodeRemoved, OperatorsReport, ProcessRow, ProgramRow, ProgramState,
     PsResult, REJECTED, ResourceRow, RpcError, SHARE_COMMAND, WatchEvent, is_unmapped,
 };
-use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::device::OpSpec;
 use grusmi_abi::flows::{OpFacts, node_of, refusal};
 use grusmi_abi::gained::{Grant, granted};
@@ -35,14 +34,14 @@ use grusmi_abi::{
 };
 use grusmi_core::process::{Life, ProcessInfo};
 use grusmi_core::{Registry, ToolInfo};
-use grusmi_devices::{Copies, DeviceTable};
+use grusmi_devices::Copies;
 use grusmi_driver::Launcher;
 use grusmi_hal::BoxFuture;
 use grusmi_lang::{Compiler, Parts, Phrases};
 use grusmi_runtime::{
     Cores, DaemonFile, Engine, EngineSettings, External, FILES_DRIVER, Finished, ImageStore, Inbox,
     LostJob, OperatorMode, SecretStore, WalConfig, abandon, build_devices, check_destinations,
-    check_images, check_node, check_shared_folders, job_dir, jobs_root, node_commands, node_ops,
+    check_images, check_node, check_shared_folders, job_dir, jobs_root, node_commands,
     private_folder, recover, retire_unready, still_pending, sweep_images, wall_ms,
 };
 use grusmi_store::{Store, open_or_rebuild};
@@ -659,7 +658,6 @@ fn duties(nodes: &[NodeManifest], external: &External) -> BTreeMap<String, Duty>
 
 struct Linked {
     demands: Vec<Demand>,
-    offers: BTreeMap<String, String>,
     effective: DaemonFile,
     cores: Cores,
     external: External,
@@ -695,7 +693,7 @@ impl Linked {
             if is_shared {
                 check_shared_folder(node)?;
             }
-            return self.offer(node, node_ops(node));
+            return Ok(());
         }
         let package = registry.package(&node.driver);
         let digest = package.as_ref().ok().map(|found| found.tree_digest.clone());
@@ -713,34 +711,21 @@ impl Linked {
                 self.cores.insert(slot.spec.id.clone(), slot);
             }
             Link::Device(driver) => {
-                check_destinations(node, &driver.describe())?;
-                let mut alone = DeviceTable::new();
-                alone.register_as(&node.name, Arc::clone(&driver), node.max_confidentiality)?;
-                alone.let_commit(&node.name, &node.commit)?;
-                let ops = driver.describe().ops;
-                self.offer(node, ops.into_iter().map(|spec| spec.name).collect())?;
+                let manifest = driver.describe();
+                check_destinations(node, &manifest)?;
+                self.effective
+                    .check_rule_names(node, &manifest, &registry.offered_ops())?;
+                let alone = External {
+                    devices: BTreeMap::from([(node.name.clone(), Arc::clone(&driver))]),
+                    ..External::default()
+                };
+                build_devices(std::slice::from_ref(node), &alone)?;
                 self.external.devices.insert(node.name.clone(), driver);
             }
         }
         if let Some(digest) = digest {
             self.external.digests.insert(node.driver.clone(), digest);
         }
-        Ok(())
-    }
-
-    fn offer(&mut self, node: &NodeManifest, ops: Vec<String>) -> Result<(), String> {
-        if let Some((op, other)) = ops.iter().find_map(|op| self.offers.get_key_value(op)) {
-            return Err(format!(
-                "node `{other}` already offers the operation `{op}`"
-            ));
-        }
-        if let Some(op) = ops.iter().find(|op| node_of(op) == COPY_NODE) {
-            return Err(format!(
-                "the operation `{op}` belongs to the copies that a job makes with Copy"
-            ));
-        }
-        let named = |op| (op, node.name.clone());
-        self.offers.extend(ops.into_iter().map(named));
         Ok(())
     }
 
@@ -801,7 +786,6 @@ impl Linked {
 
     fn detach(&mut self, name: &str) {
         self.demands.retain(|demand| demand.node.name != name);
-        self.offers.retain(|_, node| node != name);
         self.effective.nodes.retain(|node| node.name != name);
         self.cores.remove(&CoreId::new(name));
         self.external.devices.remove(name);
@@ -829,7 +813,6 @@ fn link(
     let nodes: Vec<NodeManifest> = demands.iter().map(|demand| demand.node.clone()).collect();
     let mut linked = Linked {
         demands,
-        offers: BTreeMap::new(),
         effective: DaemonFile {
             nodes: Vec::new(),
             ..file.clone()

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -7,7 +9,7 @@ use crate::destinations::PLACES;
 use crate::exe::valid_segment;
 use crate::flows::OpFacts;
 pub use crate::phrase::{Phrase, PhrasePart};
-use crate::{Confidentiality, Schema};
+use crate::{Confidentiality, Schema, join_with};
 
 pub const PROGRAM_NAME: &str = "{program}";
 
@@ -230,7 +232,30 @@ pub struct Manifest {
     pub ops: Vec<OpSpec>,
 }
 
+pub fn name_in(prefix: &str, op: &str) -> String {
+    let action = op.split_once('.').map_or(op, |(_, action)| action);
+    format!("{prefix}.{action}")
+}
+
 impl Manifest {
+    pub fn in_node(&self, prefix: &str) -> Result<Manifest, String> {
+        let mut named = self.clone();
+        let mut taken: BTreeMap<String, &str> = BTreeMap::new();
+        for (spec, own) in named.ops.iter_mut().zip(&self.ops) {
+            spec.name = name_in(prefix, &own.name);
+            let other = taken.insert(spec.name.clone(), &own.name);
+            if let Some(other) = other.filter(|other| *other != own.name) {
+                return Err(format!(
+                    "driver \"{}\" names {} and both would be `{}` in its node",
+                    self.driver,
+                    join_with(&[format!("`{other}`"), format!("`{}`", own.name)], "and"),
+                    spec.name
+                ));
+            }
+        }
+        Ok(named)
+    }
+
     pub fn check(&self) -> Result<(), String> {
         let runs_in_a_box = self.driver == RUN_NODE;
         self.ops.iter().try_for_each(|op| op.check(runs_in_a_box))?;

@@ -27,7 +27,7 @@ const FAMILY: &str = "Program family\nCan fs.read, fs.write in out/, sys_clone\n
 const TWINS: &str = "Program twins\nCan fs.write in out/\nInput secret (public): a secret\nInput open (public): a topic\n\nIn parallel:\n  Work on {secret}\n  Work on {open}, into b\nReturn b\n";
 
 const INVENTOR: &str = "Program inventor\nInput topic (public): a topic\n\nWork on {topic}, into result\nReturn result\n";
-const CALLER: &str = "Program caller\nCan http.get on api.example.com, site.write\nInput topic (public): a topic\nShare topic with api.example.com\nWork on {topic}, into result\nReturn result\n";
+const CALLER: &str = "Program caller\nCan web.get on api.example.com, site.write\nInput topic (public): a topic\nShare topic with api.example.com\nWork on {topic}, into result\nReturn result\n";
 
 fn single(name: &str) -> String {
     format!(
@@ -85,7 +85,7 @@ fn answer(prompt: &str, _: usize, step: usize, answers: &[String]) -> Reply {
     match step {
         0 if is("caller") => call(
             step,
-            "http.get",
+            "web.get",
             json!({ "url": "http://[2001:db8::7]:8080/hunter2" }),
         ),
         1 if is("caller") => call(

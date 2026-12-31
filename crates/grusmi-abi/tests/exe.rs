@@ -346,12 +346,21 @@ fn a_limit_of_messages_alone_does_not_stop_an_agent() {
 
 #[test]
 fn on_is_only_for_acquire_and_the_network() {
-    for text in ["sys_clone on deploy", "fs.read on deploy"] {
+    for text in [
+        "sys_clone on deploy",
+        "fs.read on deploy",
+        "docs.copy on deploy",
+        "run.tests on deploy",
+    ] {
         let op = text.split(' ').next().unwrap();
         assert_eq!(
             text.parse::<Capability>().unwrap_err(),
             format!("`on` only applies to network operations and sys_acquire, not `{op}`")
         );
+    }
+    for text in ["http.get on example.com", "web.get on example.com"] {
+        let scope = text.parse::<Capability>().unwrap().scope;
+        assert_eq!(scope, Some(Scope::Host("example.com".to_owned())), "{text}");
     }
     assert_eq!(
         "sys_acquire in docs/".parse::<Capability>().unwrap_err(),

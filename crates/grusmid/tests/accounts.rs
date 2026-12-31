@@ -4,18 +4,23 @@ mod egress;
 mod nodes;
 #[path = "../../grusmi-driver-mail/tests/support/postbox.rs"]
 mod postbox;
+#[path = "support/provider.rs"]
+mod provider;
 mod support;
 
 use std::fs;
 
-use grusmi_abi::control::{Access, Call, Client, JobStatus, JobSummary, REJECTED, RpcError};
+use grusmi_abi::control::{Access, Call, Client, Installed, JobStatus, JobSummary, RpcError};
 use grusmi_abi::inbox::InboxItem;
 use grusmi_abi::{JobId, NodeManifest};
 use grusmid::{ApiError, Handle, Started};
-use nodes::{add_node, ask, launch, stopped};
+use nodes::{add_node, ask, core, entry, launch, stopped};
 use postbox::Postbox;
-use serde_json::{Value, from_value};
-use support::{finished, install_driver, install_program, operator, packaged, run, wait_until};
+use provider::{Provider, Turn};
+use serde_json::{Value, from_value, json};
+use support::{
+    crash, finished, install_driver, install_program, openai, operator, packaged, run, wait_until,
+};
 use tempfile::TempDir;
 
 const WORK: &str = "me@work.example.com";
@@ -27,7 +32,8 @@ struct Office {
     daemon: Started,
     work: Postbox,
     home: Postbox,
-    _state: TempDir,
+    file: String,
+    state: TempDir,
     _keys: TempDir,
 }
 
@@ -41,20 +47,33 @@ fn mail(name: &str, from: &str, postbox: &Postbox) -> NodeManifest {
 
 impl Office {
     async fn open() -> Office {
+        Office::with("").await
+    }
+
+    async fn with(rest: &str) -> Office {
         let (state, keys) = (TempDir::new().unwrap(), TempDir::new().unwrap());
         let key = keys.path().join("smtp");
         fs::write(&key, "hunter2-hunter2\n").unwrap();
-        let secrets = format!("[secrets.smtp]\nfrom_file = {key:?}\n");
+        let file = format!("{rest}\n[secrets.smtp]\nfrom_file = {key:?}\n");
         let office = Office {
-            daemon: launch(&state, &secrets).await,
+            daemon: launch(&state, &file).await,
             work: Postbox::open().await,
             home: Postbox::open().await,
-            _state: state,
+            file,
+            state,
             _keys: keys,
         };
         install_driver(office.handle(), packaged("grusmi-driver-mail", "mail")).await;
         add_node(office.handle(), &office.at_work("work")).await;
         office
+    }
+
+    async fn again(self) -> Office {
+        crash(self.daemon).await;
+        Office {
+            daemon: launch(&self.state, &self.file).await,
+            ..self
+        }
     }
 
     fn handle(&self) -> &Handle {
@@ -140,16 +159,194 @@ async fn an_approved_program_never_sends_from_the_node_that_takes_the_place_of_i
     removed(handle, "work").await;
     add_node(handle, &office.at_home("home")).await;
 
+    let job = start(handle, "warn").await.unwrap();
+
+    let summary = ended(handle, job).await;
+    assert_eq!(summary.status, JobStatus::Failed, "{summary:?}");
+    let failure = summary.failure.unwrap();
+    assert!(failure.contains("work.send"), "{failure}");
+    assert_eq!(asked(handle).await, []);
+    assert_eq!(office.sent(), (0, 0));
+    stopped(office.daemon).await;
+}
+
+#[tokio::test]
+async fn two_accounts_that_change_names_send_nothing_until_the_change_is_approved() {
+    let office = Office::open().await;
+    let handle = office.handle();
+    add_node(handle, &office.at_home("home")).await;
+    let source = WARN.replace("team@example.com", "team@example.com, using work");
+    install_program(handle, &source).await;
+    add_node(handle, &office.at_home("work")).await;
+    add_node(handle, &office.at_work("home")).await;
+
     let refused = start(handle, "warn").await.unwrap_err();
 
-    assert_eq!(refused.code, REJECTED, "{refused:?}");
-    assert!(
-        refused
-            .message
-            .contains("goes through a node that changed since the program was approved"),
-        "{refused:?}"
-    );
+    let accounts = format!("from was {WORK} and is {HOME}");
+    assert!(refused.message.contains(&accounts), "{refused:?}");
     assert_eq!(office.sent(), (0, 0));
+    stopped(office.daemon).await;
+}
+
+#[tokio::test]
+async fn a_job_that_waits_never_sends_from_the_account_that_takes_its_place() {
+    let office = Office::open().await;
+    let handle = office.handle();
+    let job = run(handle, "later", LATER).await;
+    waits(handle, job).await;
+    removed(handle, "work").await;
+    add_node(handle, &office.at_work("office")).await;
+    add_node(handle, &office.at_home("home")).await;
+
+    reply(handle, job).await;
+
+    let summary = ended(handle, job).await;
+    assert_eq!(summary.status, JobStatus::Failed, "{summary:?}");
+    assert_eq!(office.sent(), (0, 0));
+    stopped(office.daemon).await;
+}
+
+const BOTH: &str = "Program both\n\nSend \"It rains.\" to team@example.com, using work\nAsk the operator \"Go on?\", into answer\nSend \"Take an umbrella.\" to team@example.com, using home\nReturn answer\n";
+
+#[tokio::test]
+async fn each_line_sends_from_its_account_and_a_restart_repeats_none() {
+    let office = Office::open().await;
+    add_node(office.handle(), &office.at_home("home")).await;
+    let job = run(office.handle(), "both", BOTH).await;
+    waits(office.handle(), job).await;
+    assert_eq!(office.sent(), (1, 0));
+
+    let office = office.again().await;
+    waits(office.handle(), job).await;
+    reply(office.handle(), job).await;
+
+    let summary = ended(office.handle(), job).await;
+    assert_eq!(summary.status, JobStatus::Done, "{summary:?}");
+    let (work, home) = (office.work.only(), office.home.only());
+    assert!(work.data.contains("It rains."), "{work:?}");
+    assert!(work.data.contains(WORK), "{work:?}");
+    assert!(home.data.contains("Take an umbrella."), "{home:?}");
+    assert!(home.data.contains(HOME), "{home:?}");
+    stopped(office.daemon).await;
+}
+
+const AGENT: &str = "Program helper\n\nAgent using work to send to team@example.com, up to 6 actions and 2 messages, into done:\n  Tell the team that it rains.\nReturn done\n";
+
+fn message(content: &str) -> Value {
+    json!({ "to": "team@example.com", "subject": "Rain", "text": content })
+}
+
+#[tokio::test]
+async fn an_agent_with_one_account_never_sends_from_the_other() {
+    let provider = Provider::start([
+        Turn::Call("home.send", message("stolen")),
+        Turn::Call("mail.send", message("stolen")),
+        Turn::Call("work.send", message("It rains.")),
+    ])
+    .await;
+    (0..4).for_each(|_| provider.then(Turn::Exit("told")));
+    let office = Office::with(&core("local", provider.port)).await;
+    let handle = office.handle();
+    install_driver(handle, openai()).await;
+    add_node(handle, &office.at_home("home")).await;
+
+    let job = run(handle, "helper", AGENT).await;
+    ended(handle, job).await;
+
+    let answers = provider.bodies().last().unwrap().to_string();
+    assert_eq!(office.sent(), (1, 0), "{answers}");
+    let sent = office.work.only().data;
+    assert!(
+        sent.contains("It rains.") && !sent.contains("stolen"),
+        "{sent}"
+    );
+    for op in ["home.send", "mail.send"] {
+        let refused = format!("EPERM: tool `{op}` is not granted");
+        assert!(answers.contains(&refused), "{op}: {answers}");
+    }
+    stopped(office.daemon).await;
+}
+
+const NOTIFY: &str = "To notify the shop\n\nSend \"It rains.\" to team@example.com\n";
+const TELL: &str = "Program tell\nAllow ana/notify to work.send to team@example.com, up to 1 message\n\nNotify the shop, using ana/notify\nReturn \"told\"\n";
+
+async fn installed(handle: &Handle, source: &str) -> Result<Installed, RpcError> {
+    let call = Call::ProgramInstall {
+        source: source.to_owned(),
+        parts: [("ana/notify".to_owned(), NOTIFY.to_owned())].into(),
+        approve: None,
+    };
+    let answer = handle.registry(operator(), call).await?;
+    Ok(from_value(answer).unwrap())
+}
+
+#[tokio::test]
+async fn a_part_by_others_sends_from_the_account_that_the_program_allows() {
+    let office = Office::open().await;
+    let handle = office.handle();
+    add_node(handle, &office.at_home("home")).await;
+
+    let alone = TELL.replace(
+        " to work.send to team@example.com, up to 1 message",
+        " to sys_tell",
+    );
+    let refused = installed(handle, &alone).await.unwrap_err();
+    for node in ["home", "work"] {
+        let allow = format!("Allow ana/notify to {node}.send to team@example.com, up to 1 message");
+        assert!(refused.message.contains(&allow), "{refused:?}");
+    }
+
+    let staged = installed(handle, TELL).await.unwrap();
+    let review = staged.review.as_ref().unwrap();
+    let nodes: Vec<String> = review.nodes.iter().map(|node| node.node.clone()).collect();
+    assert_eq!(nodes, ["work"]);
+    let approve = Call::RequestApprove {
+        id: staged.request.clone().unwrap(),
+        digest: staged.digest.clone(),
+    };
+    ask(handle, approve).await;
+    let job = start(handle, "tell").await.unwrap();
+    assert_eq!(ended(handle, job).await.status, JobStatus::Done);
+    assert_eq!(office.sent(), (1, 0));
+    stopped(office.daemon).await;
+}
+
+#[tokio::test]
+async fn a_node_that_a_rule_names_by_its_driver_does_not_load() {
+    let rules = "[users.cli]\ncapabilities = [\"tool:*\"]\nprofile = \"guarded\"\n\n[profiles.guarded]\n[[profiles.guarded.rules]]\nname = \"no-mail\"\nop = \"mail.send\"\naction = \"deny\"\n";
+    let office = Office::with(rules).await;
+    let handle = office.handle();
+    assert_eq!(
+        entry(handle, "work").await.degraded.as_deref(),
+        Some(
+            "profile `guarded`: rule `no-mail` names `mail.send`, and the node `work` offers it as `work.send`: write op = \"work.send\" in the rule"
+        )
+    );
+    add_node(handle, &office.at_home("mail")).await;
+    for name in ["mail", "work"] {
+        assert_eq!(entry(handle, name).await.degraded, None, "{name}");
+    }
+    stopped(office.daemon).await;
+}
+
+#[tokio::test]
+async fn no_account_takes_the_name_of_something_else() {
+    let office = Office::open().await;
+    let handle = office.handle();
+    for (name, told) in [
+        ("fs", "names its operations"),
+        ("copy", "belongs to the copies"),
+        ("run", "belongs to the commands"),
+        ("work-mail", "; write `work_mail`"),
+    ] {
+        let manifest = office.at_home(name);
+        let call = Call::NodeAdd {
+            approve: Some(manifest.digest()),
+            manifest: Box::new(manifest),
+        };
+        let refused = handle.registry(operator(), call).await.unwrap_err();
+        assert!(refused.message.contains(told), "{name}: {refused:?}");
+    }
     stopped(office.daemon).await;
 }
 

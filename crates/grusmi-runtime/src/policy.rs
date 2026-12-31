@@ -49,6 +49,23 @@ fn unoffered(source: &str, rules: &[Rule], offered: &BTreeSet<String>) -> Vec<St
         .collect()
 }
 
+pub fn check_rule_name(
+    profiles: &BTreeMap<String, ProfileFile>,
+    node: &str,
+    own: &str,
+    shown: &str,
+) -> Result<(), String> {
+    for (name, profile) in profiles {
+        if let Some(rule) = profile.rules.iter().find(|rule| rule.op == own) {
+            return Err(format!(
+                "profile `{name}`: rule `{}` names `{own}`, and the node `{node}` offers it as `{shown}`: write op = \"{shown}\" in the rule",
+                rule.name
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn check_profiles(profiles: &BTreeMap<String, ProfileFile>) -> Result<(), String> {
     for (name, profile) in profiles {
         let policy = Policy {

@@ -9,6 +9,7 @@ mod gauge;
 mod http;
 mod images;
 mod job_copies;
+mod named;
 mod paths;
 mod protected;
 mod table;
@@ -29,4 +30,5 @@ pub use files::{
 pub use http::{Fetch, Fetched, HttpDriver, http_manifest};
 pub use images::Seen;
 pub use job_copies::Copies;
+pub use named::InNode;
 pub use table::{Answer, DeviceTable, JobDevices, SCOPE_FLAG};

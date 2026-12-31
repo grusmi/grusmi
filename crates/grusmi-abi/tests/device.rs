@@ -1,5 +1,5 @@
 use grusmi_abi::Confidentiality;
-use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec, PhrasePart};
+use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec, PhrasePart, name_in};
 use serde_json::json;
 
 fn manifest() -> Manifest {
@@ -665,4 +665,19 @@ fn a_hole_comes_after_a_space() {
             format!("the phrase `{phrase}` of `fs.write` needs a space before {{{hole}}}")
         );
     }
+}
+
+#[test]
+fn an_operation_takes_the_name_of_its_node() {
+    for (own, shown) in [
+        ("mail.send", "work.send"),
+        ("mail.box.empty", "work.box.empty"),
+        ("issues", "work.issues"),
+    ] {
+        assert_eq!(name_in("work", own), shown);
+    }
+    let named = manifest().in_node("work").unwrap();
+    assert_eq!(named.ops[0].name, "work.read");
+    assert_eq!(named.ops[0].phrases, manifest().ops[0].phrases);
+    assert_eq!(named.driver, manifest().driver);
 }
