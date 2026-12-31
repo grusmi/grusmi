@@ -84,10 +84,13 @@ check_template() {
   local folder="$1/template" options
   mapfile -t options < <(patch_template)
   cp -r "$repo/contrib/driver-template" "$folder"
-  export CARGO_TARGET_DIR="$1/template-target"
-  (cd "$folder" && run cargo test "${options[@]}" && run ./build.sh "${options[@]}")
+  (
+    cd "$folder"
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}/template"
+    run cargo test "${options[@]}"
+    run ./build.sh "${options[@]}"
+  )
   check_static "$folder/x86_64-linux/words"
-  unset CARGO_TARGET_DIR
   run cargo run --locked --quiet -p grusmi-cli -- pack "$folder" --out "$1/template-dist"
 }
 
