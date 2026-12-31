@@ -2,6 +2,7 @@ mod support;
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 
 use grusmi_abi::control::{
@@ -176,11 +177,12 @@ async fn says_yes(handle: &Handle, job: JobId) -> JobSummary {
 }
 
 async fn turns_confidential(state: &TempDir, handle: &Handle) {
-    let root = support::files_root(state);
-    let file = format!(
-        "{}\nconfidential = \"true\"\n",
-        files_node(&root).trim_end()
-    );
+    add_folder(handle, "files", &support::files_root(state), true).await;
+}
+
+async fn add_folder(handle: &Handle, name: &str, root: &Path, confidential: bool) {
+    let file = files_node(root).replace("\"files\"\ndriver", &format!("\"{name}\"\ndriver"));
+    let file = format!("{}\nconfidential = \"{confidential}\"\n", file.trim_end());
     let node = support::parse_file(&file).nodes.remove(0);
     let approve = Some(node.digest());
     let add = Call::NodeAdd {
@@ -213,6 +215,28 @@ async fn a_running_job_stops_at_the_way_out_when_its_source_turns_confidential()
             assert_eq!(ended.blocked[0].block.cause, BlockCause::Leak);
         }
     }
+}
+
+#[tokio::test]
+async fn a_running_job_stops_when_its_source_turns_confidential_with_another_name() {
+    let state = TempDir::new().unwrap();
+    let docs = TempDir::new().unwrap();
+    fs::write(docs.path().join("a.txt"), "the price is 5").unwrap();
+    let (daemon, mail) = daemon(&state, "confidential", false).await;
+    let handle = &daemon.handle;
+    add_folder(handle, "docs", docs.path(), false).await;
+    let source = PATIENT.replace("Read reports/a.txt", "Read a.txt, using docs");
+    support::install_program(handle, &source).await;
+    let job = waits_for_an_answer(handle).await;
+    let name = "docs".to_owned();
+    ask(handle, Call::NodeRemove { name }).await.unwrap();
+    add_folder(handle, "vault", docs.path(), true).await;
+
+    let ended = says_yes(handle, job).await;
+
+    assert_eq!(ended.status, JobStatus::Failed, "{ended:?}");
+    assert_eq!(ended.blocked[0].block.cause, BlockCause::Leak);
+    assert!(mail.sent().is_empty());
 }
 
 const COPIER: &str = "Program patient\nShare briefs/ with team@example.com\nShare operator with team@example.com\n\nRead reports/a.txt, into report\nSave {report} to briefs/out.txt\nAsk the operator \"Go on?\", as yes or no, into go\nIf go is yes:\n  Read briefs/out.txt, into copy\n  Ask the operator \"Sure?\", as yes or no, into sure\n  If sure is yes:\n    Send {copy} to team@example.com\nReturn \"done\"\n";

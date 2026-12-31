@@ -129,6 +129,20 @@ impl DeviceTable {
         self.identities.get(node)
     }
 
+    pub fn prefix_now(&self, recorded: &NodeManifest) -> Option<String> {
+        let is_the_same = |(name, identity): (&String, &NodeIdentity)| {
+            let specs = self.specs_of(name);
+            (recorded.identity(&specs) == *identity).then_some((name.clone(), specs))
+        };
+        let same: Vec<(String, Vec<OpSpec>)> =
+            self.identities.iter().filter_map(is_the_same).collect();
+        let is_secret = |spec: &OpSpec| spec.confidentiality == Confidentiality::Confidential;
+        let kept_its_name = same.iter().find(|(name, _)| *name == recorded.name);
+        let secret = || same.iter().find(|(_, specs)| specs.iter().any(is_secret));
+        let (_, specs) = kept_its_name.or_else(secret).or(same.first())?;
+        specs.first().map(|spec| spec.node().to_owned())
+    }
+
     pub fn offer_of(&self, op: &str) -> Option<Offer<'_>> {
         let entry = self.ops.get(op)?;
         Some(Offer {

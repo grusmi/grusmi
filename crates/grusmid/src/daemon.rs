@@ -19,7 +19,7 @@ use grusmi_abi::control::{
     NOT_FOUND, NOT_WAITING, NodeRemoved, OperatorsReport, ProcessRow, ProgramRow, ProgramState,
     PsResult, REJECTED, ResourceRow, RpcError, SHARE_COMMAND, WatchEvent, is_unmapped,
 };
-use grusmi_abi::device::OpSpec;
+use grusmi_abi::device::{OpSpec, name_in};
 use grusmi_abi::flows::{OpFacts, node_of, refusal};
 use grusmi_abi::gained::{Grant, granted};
 use grusmi_abi::inbox::{InboxItem, approval_id, question_text};
@@ -598,6 +598,20 @@ enum Duty {
     },
 }
 
+impl Duty {
+    fn is_of_the_same_node(&self, other: &Duty) -> bool {
+        match (self, other) {
+            (
+                Duty::Device { identity: one, .. },
+                Duty::Device {
+                    identity: other, ..
+                },
+            ) => one.is_some() && one == other,
+            _ => false,
+        }
+    }
+}
+
 fn duty(node: &NodeManifest, external: &External) -> Result<Duty, String> {
     if node.class == DriverClass::Core {
         return node.core_spec().map(Box::new).map(Duty::Core);
@@ -614,14 +628,16 @@ fn turned_confidential(before: &Duty, after: &Duty) -> BTreeSet<String> {
         return BTreeSet::new();
     };
     let is_open = |info: &ToolInfo| info.confidentiality == Confidentiality::Public;
-    after
+    let does_the_same =
+        |known: &ToolInfo, info: &ToolInfo| name_in(node_of(&info.name), &known.name) == info.name;
+    before
         .iter()
-        .filter(|info| !is_open(info))
-        .filter(|info| {
-            let mut known = before.iter().filter(|known| known.name == info.name);
-            known.any(is_open)
+        .filter(|known| is_open(known))
+        .filter(|known| {
+            let mut secret = after.iter().filter(|info| !is_open(info));
+            secret.any(|info| does_the_same(known, info))
         })
-        .map(|info| node_of(&info.name).to_owned())
+        .map(|known| node_of(&known.name).to_owned())
         .collect()
 }
 
@@ -1665,7 +1681,9 @@ impl Daemon {
             .iter()
             .any(|capability| [SYS_MEM_READ, SYS_MEM_WRITE].contains(&capability.op.as_str()));
         if uses_the_store {
-            self.notes.live(&executable.name, owner)
+            let devices = self.engine.devices();
+            let name_now = |recorded: &NodeManifest| devices.prefix_now(recorded);
+            self.notes.live(&executable.name, owner, &name_now)
         } else {
             Ok(Vec::new())
         }
@@ -1908,7 +1926,7 @@ impl Daemon {
     }
 
     fn on_trace(&mut self, event: &TraceEvent) {
-        if let Err(error) = self.notes.apply(event) {
+        if let Err(error) = self.notes.apply(event, &self.config.nodes) {
             warn!(%error, "the notes index missed an event");
         }
         if let TraceEvent::ScopeDenied {
@@ -2780,12 +2798,11 @@ impl Daemon {
                         after: offer,
                     };
                     self.changing.insert(node.name.clone(), changing);
-                    sealed.extend(
-                        expected
-                            .zip(duty.as_ref())
-                            .into_iter()
-                            .flat_map(|(before, after)| turned_confidential(before, after)),
-                    );
+                    if let Some(after) = &duty {
+                        let renamed = |before: &&Duty| before.is_of_the_same_node(after);
+                        let before = self.duties.values().filter(renamed).chain(expected);
+                        sealed.extend(before.flat_map(|before| turned_confidential(before, after)));
+                    }
                 }
             }
         }

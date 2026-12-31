@@ -1,6 +1,7 @@
 mod support;
 
 use std::fs;
+use std::path::Path;
 
 use grusmi_abi::JobId;
 use grusmi_abi::control::{Call, Client, Launched, NoteRow};
@@ -288,6 +289,126 @@ async fn a_confidential_note_taints_the_job_that_reads_it() {
         "error: EPERM: confidential data cannot leave through `site.write`"
     );
     assert!(!public.path().join("out.txt").exists());
+}
+
+fn folder(name: &str, root: &Path, confidential: bool) -> String {
+    files_node(root)
+        .replace("\"files\"\ndriver", &format!("\"{name}\"\ndriver"))
+        .replace(
+            "root = ",
+            &format!("confidential = \"{confidential}\"\nroot = "),
+        )
+}
+
+fn learner(op: &str) -> Vec<(&'static str, Vec<support::Reply>)> {
+    let publish = json!({ "path": "out.txt", "content": "the price is 5" });
+    let give_up = json!({ "outcome": "failed", "reason": "blocked" });
+    vec![
+        (
+            "Learn",
+            vec![
+                call(0, op, json!({ "path": "a.txt" })),
+                noted(1, "the price is 5"),
+                exit(2, "done"),
+            ],
+        ),
+        (
+            "Publish",
+            vec![
+                recall(0, "note:1-0"),
+                call(1, "site.write", publish),
+                call(2, "sys_exit", give_up),
+            ],
+        ),
+    ]
+}
+
+const PUBLISHES: &str = "site.write, sys_mem_read, sys_mem_write";
+const CANNOT_LEAVE: &str = "error: EPERM: confidential data cannot leave through `site.write`";
+
+struct Shelf {
+    state: TempDir,
+    public: TempDir,
+    docs: TempDir,
+}
+
+impl Shelf {
+    fn new() -> Shelf {
+        let docs = TempDir::new().unwrap();
+        fs::write(docs.path().join("a.txt"), "5").unwrap();
+        Shelf {
+            state: TempDir::new().unwrap(),
+            public: TempDir::new().unwrap(),
+            docs,
+        }
+    }
+
+    async fn learns_from(&self, nodes: &str) {
+        let (cores, _) = scripted(learner("docs.read"));
+        let site = folder("site", self.public.path(), false);
+        let options = with_file(&self.state, &format!("{site}{nodes}"));
+        let daemon = start(options, cores).await.unwrap();
+        let can = "docs.read, sys_mem_write";
+        let job = run_task(&daemon.handle, "keeper", can, "Learn").await;
+        finished(daemon.handle.attach(job).await.unwrap()).await;
+        daemon.handle.stop();
+        daemon.task.await.unwrap().unwrap();
+    }
+
+    async fn publishes_with(&self, nodes: &str) -> String {
+        let (cores, script) = scripted(learner("docs.read"));
+        let site = folder("site", self.public.path(), false);
+        let options = with_file(&self.state, &format!("{site}{nodes}"));
+        let daemon = start(options, cores).await.unwrap();
+        let job = run_task(&daemon.handle, "keeper", PUBLISHES, "Publish").await;
+        finished(daemon.handle.attach(job).await.unwrap()).await;
+        let answers = script.answers("Publish");
+        assert!(answers[0].contains("the price is 5"), "{answers:?}");
+        crash(daemon).await;
+        assert_replays(&self.state);
+        answers[1].clone()
+    }
+
+    fn was_published(&self) -> bool {
+        self.public.path().join("out.txt").exists()
+    }
+}
+
+#[tokio::test]
+async fn a_note_keeps_the_level_of_its_node_when_the_node_changes_its_name() {
+    let shelf = Shelf::new();
+    let docs = shelf.docs.path();
+    shelf.learns_from(&folder("docs", docs, false)).await;
+
+    let renamed = shelf.publishes_with(&folder("vault", docs, true)).await;
+
+    assert_eq!(renamed, CANNOT_LEAVE);
+    assert!(!shelf.was_published());
+}
+
+#[tokio::test]
+async fn a_note_of_a_folder_is_not_one_of_the_folder_that_takes_its_name() {
+    let shelf = Shelf::new();
+    let (docs, other) = (shelf.docs.path(), TempDir::new().unwrap());
+    shelf.learns_from(&folder("docs", docs, false)).await;
+
+    let taken = folder("docs", other.path(), false);
+    let taken = shelf.publishes_with(&taken).await;
+
+    assert_eq!(taken, CANNOT_LEAVE);
+    assert!(!shelf.was_published());
+}
+
+#[tokio::test]
+async fn a_public_note_stays_public_when_its_node_only_changes_its_name() {
+    let shelf = Shelf::new();
+    let docs = shelf.docs.path();
+    shelf.learns_from(&folder("docs", docs, false)).await;
+
+    let renamed = shelf.publishes_with(&folder("shelf", docs, false)).await;
+
+    assert_ne!(renamed, CANNOT_LEAVE);
+    assert!(shelf.was_published(), "{renamed}");
 }
 
 async fn study_as(uid: u32, handle: &Handle, about: &str) -> String {

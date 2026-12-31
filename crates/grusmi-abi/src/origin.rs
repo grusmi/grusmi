@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -74,6 +74,15 @@ impl Source {
 
     pub(crate) fn is_within(&self, other: &Source) -> bool {
         self.is_named(&other.to_string(), other.chosen_node())
+    }
+
+    fn in_node(self, name: String) -> Source {
+        match self {
+            Source::Path { path, .. } => Source::Path { node: name, path },
+            Source::Host { host, .. } => Source::Host { node: name, host },
+            Source::Node(_) => Source::Node(name),
+            other => other,
+        }
     }
 
     fn node(&self) -> Option<&str> {
@@ -313,6 +322,30 @@ impl Taint {
 
     pub fn at_rest(self) -> Taint {
         self.out_of_the_branch(&Taint::default())
+    }
+
+    pub fn nodes(&self) -> BTreeSet<&str> {
+        self.0.keys().filter_map(Source::node).collect()
+    }
+
+    pub fn renamed(self, name_now: impl Fn(&str) -> Option<String>) -> Taint {
+        let mut renamed = Taint::default();
+        for (source, mark) in self.0 {
+            let now = source.node().map(&name_now);
+            match now {
+                None => renamed.add(source, mark),
+                Some(Some(name)) => renamed.add(source.in_node(name), mark),
+                Some(None) => renamed.add(
+                    Source::Unknown,
+                    Mark {
+                        confidentiality: Confidentiality::Confidential,
+                        trust: Trust::Untrusted,
+                        ..mark
+                    },
+                ),
+            }
+        }
+        renamed
     }
 
     pub fn seal(&mut self, node: &str) {

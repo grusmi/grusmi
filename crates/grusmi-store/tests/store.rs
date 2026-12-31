@@ -3,9 +3,11 @@ use std::fs;
 use grusmi_abi::control::NoteRow;
 use grusmi_abi::flows::{Mark, Source, Taint};
 use grusmi_abi::{
-    Confidentiality, JobId, LogLine, MAX_PROGRAM_NOTES, Pid, TraceEvent, Trust, Ts, to_jsonl,
+    Confidentiality, JobId, LogLine, MAX_PROGRAM_NOTES, NodeManifest, Note, Pid, TraceEvent, Trust,
+    Ts, to_jsonl,
 };
 use grusmi_store::{Store, open_or_rebuild, wal_files};
+use serde::Serialize;
 use tempfile::TempDir;
 
 const KEEPER: &str = "keeper";
@@ -46,13 +48,21 @@ fn nobody(_: JobId) -> Option<u32> {
     None
 }
 
+fn same_name(node: &NodeManifest) -> Option<String> {
+    Some(node.prefix().to_owned())
+}
+
 fn wal(events: Vec<TraceEvent>) -> String {
+    wal_of("", events)
+}
+
+fn wal_of(workload: &str, events: Vec<TraceEvent>) -> String {
     let mut lines = vec![LogLine::Header {
         version: 1,
         run: String::new(),
         kind: Default::default(),
         seed: 0,
-        workload: String::new(),
+        workload: workload.to_owned(),
     }];
     lines.extend(
         events
@@ -66,9 +76,9 @@ fn wal(events: Vec<TraceEvent>) -> String {
 fn saved_notes_are_listed_in_order() {
     let dir = TempDir::new().unwrap();
     let store = Store::open(&dir.path().join("notes.sqlite")).unwrap();
-    store.apply(&saved(10, 0, "ten", None)).unwrap();
-    store.apply(&saved(2, 1, "two-one", None)).unwrap();
-    store.apply(&saved(2, 0, "two-zero", None)).unwrap();
+    store.apply(&saved(10, 0, "ten", None), &[]).unwrap();
+    store.apply(&saved(2, 1, "two-one", None), &[]).unwrap();
+    store.apply(&saved(2, 0, "two-zero", None), &[]).unwrap();
     let ids: Vec<String> = store
         .notes()
         .unwrap()
@@ -84,8 +94,12 @@ fn saved_notes_are_listed_in_order() {
 fn applying_the_same_event_twice_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let store = Store::open(&dir.path().join("notes.sqlite")).unwrap();
-    store.apply(&saved(1, 0, "advice", Some("0-3"))).unwrap();
-    store.apply(&saved(1, 0, "advice", Some("0-3"))).unwrap();
+    store
+        .apply(&saved(1, 0, "advice", Some("0-3")), &[])
+        .unwrap();
+    store
+        .apply(&saved(1, 0, "advice", Some("0-3")), &[])
+        .unwrap();
     let notes = store.notes().unwrap();
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].replaces.as_deref(), Some("0-3"));
@@ -210,7 +224,7 @@ fn a_recalled_note_keeps_its_label_across_a_rebuild() {
     fs::write(state.path().join("wal.jsonl"), old).unwrap();
     let (store, _) =
         open_or_rebuild(&state.path().join("notes.sqlite"), state.path(), &nobody).unwrap();
-    let live = store.live(KEEPER, ANA).unwrap();
+    let live = store.live(KEEPER, ANA, &same_name).unwrap();
     let label = |id: &str| {
         let note = live.iter().find(|note| note.id == id).unwrap();
         note.confidentiality
@@ -221,7 +235,7 @@ fn a_recalled_note_keeps_its_label_across_a_rebuild() {
 }
 
 fn live(store: &Store, program: &str) -> Vec<String> {
-    let notes = store.live(program, ANA).unwrap();
+    let notes = store.live(program, ANA, &same_name).unwrap();
     notes.into_iter().map(|note| note.id).collect()
 }
 
@@ -235,7 +249,7 @@ fn each_program_has_its_own_live_notes() {
     let store = fresh(&dir);
     for (program, job) in [(KEEPER, 10), ("other", 3), (KEEPER, 2)] {
         store
-            .apply(&saved_by(program, job, 0, "advice", None))
+            .apply(&saved_by(program, job, 0, "advice", None), &[])
             .unwrap();
     }
     assert_eq!(live(&store, KEEPER), ["2-0", "10-0"]);
@@ -248,11 +262,11 @@ fn each_program_has_its_own_live_notes() {
 fn a_replaced_note_is_not_live() {
     let dir = TempDir::new().unwrap();
     let store = fresh(&dir);
-    store.apply(&saved(1, 0, "old", None)).unwrap();
-    store.apply(&saved(1, 1, "kept", None)).unwrap();
-    store.apply(&saved(2, 0, "new", Some("1-0"))).unwrap();
+    store.apply(&saved(1, 0, "old", None), &[]).unwrap();
+    store.apply(&saved(1, 1, "kept", None), &[]).unwrap();
+    store.apply(&saved(2, 0, "new", Some("1-0")), &[]).unwrap();
     store
-        .apply(&saved_by("other", 3, 0, "mine", Some("1-1")))
+        .apply(&saved_by("other", 3, 0, "mine", Some("1-1")), &[])
         .unwrap();
     assert_eq!(live(&store, KEEPER), ["1-1", "2-0"]);
     assert_eq!(store.notes().unwrap().len(), 4);
@@ -264,7 +278,7 @@ fn the_live_notes_stop_at_the_newest_of_the_limit() {
     let store = fresh(&dir);
     let limit = u32::try_from(MAX_PROGRAM_NOTES).unwrap();
     for seq in 0..limit + 2 {
-        store.apply(&saved(1, seq, "advice", None)).unwrap();
+        store.apply(&saved(1, seq, "advice", None), &[]).unwrap();
     }
     let kept = live(&store, KEEPER);
     assert_eq!(kept.len(), MAX_PROGRAM_NOTES);
@@ -323,7 +337,7 @@ fn owned_by(owner: Option<u32>, event: TraceEvent) -> TraceEvent {
 }
 
 fn ids(store: &Store, owner: u32) -> Vec<String> {
-    let notes = store.live(KEEPER, owner).unwrap();
+    let notes = store.live(KEEPER, owner, &same_name).unwrap();
     notes.into_iter().map(|note| note.id).collect()
 }
 
@@ -336,7 +350,7 @@ fn each_person_has_its_own_notes_of_a_program() {
         owned_by(Some(BETO), saved(2, 0, "poison", Some("1-0"))),
         owned_by(Some(ANA), saved(3, 0, "also of ana", None)),
     ] {
-        store.apply(&event).unwrap();
+        store.apply(&event, &[]).unwrap();
     }
     assert_eq!(ids(&store, ANA), ["1-0", "3-0"]);
     assert_eq!(ids(&store, BETO), ["2-0"]);
@@ -347,10 +361,10 @@ fn each_person_has_its_own_notes_of_a_program() {
 fn a_person_with_many_notes_does_not_push_out_those_of_another() {
     let dir = TempDir::new().unwrap();
     let store = fresh(&dir);
-    store.apply(&saved(1, 0, "of ana", None)).unwrap();
+    store.apply(&saved(1, 0, "of ana", None), &[]).unwrap();
     for seq in 0..=u32::try_from(MAX_PROGRAM_NOTES).unwrap() {
         let event = owned_by(Some(BETO), saved(2, seq, "of beto", None));
-        store.apply(&event).unwrap();
+        store.apply(&event, &[]).unwrap();
     }
     assert_eq!(ids(&store, ANA), ["1-0"]);
 }
@@ -435,14 +449,131 @@ fn a_note_keeps_its_sources_across_a_rebuild() {
     if let TraceEvent::NoteSaved { origins, .. } = &mut event {
         *origins = known.clone();
     }
-    fs::write(
-        state.path().join("wal.jsonl"),
-        wal(vec![event, saved(1, 1, "older", None)]),
-    )
-    .unwrap();
-    let (store, _) =
-        open_or_rebuild(&state.path().join("notes.sqlite"), state.path(), &nobody).unwrap();
-    let live = store.live(KEEPER, ANA).unwrap();
+    let events = vec![event, saved(1, 1, "older", None)];
+    let store = rebuilt(
+        &state,
+        &wal_of(&log_of(36, &[node("docs", "files")]), events),
+    );
+    let live = store.live(KEEPER, ANA, &same_name).unwrap();
     assert_eq!(live[0].origins, known);
     assert_eq!(live[1].origins, Taint::default());
+}
+
+fn node(name: &str, driver: &str) -> NodeManifest {
+    toml::from_str(&format!(
+        "name = \"{name}\"\ndriver = \"{driver}\"\nclass = \"device\"\nmax_confidentiality = \"public\"\n[settings]\nroot = \"/{name}\"\n"
+    ))
+    .unwrap()
+}
+
+fn log_of(semantics: u32, nodes: &[NodeManifest]) -> String {
+    #[derive(Serialize)]
+    struct Workload<'n> {
+        semantics: u32,
+        nodes: &'n [NodeManifest],
+    }
+    toml::to_string(&Workload { semantics, nodes }).unwrap()
+}
+
+fn rebuilt(state: &TempDir, log: &str) -> Store {
+    fs::write(state.path().join("wal.jsonl"), log).unwrap();
+    let path = state.path().join("notes.sqlite");
+    open_or_rebuild(&path, state.path(), &nobody).unwrap().0
+}
+
+fn learned_from(sources: &[Source]) -> TraceEvent {
+    let mut event = saved(1, 0, "advice", None);
+    if let TraceEvent::NoteSaved { origins, .. } = &mut event {
+        for source in sources {
+            origins.add(source.clone(), open());
+        }
+    }
+    event
+}
+
+fn open() -> Mark {
+    Mark::new(Confidentiality::Public, Trust::Trusted)
+}
+
+fn unknown() -> Taint {
+    let mark = Mark::new(Confidentiality::Confidential, Trust::Untrusted);
+    Taint::of(Source::Unknown, mark)
+}
+
+fn of_node(name: &str) -> Source {
+    Source::Node(name.to_owned())
+}
+
+fn of_file(node: &str) -> Source {
+    Source::Path {
+        node: node.to_owned(),
+        path: "a.txt".to_owned(),
+    }
+}
+
+fn recalled(store: &Store, now: &dyn Fn(&NodeManifest) -> Option<String>) -> Note {
+    store.live(KEEPER, ANA, now).unwrap().remove(0)
+}
+
+#[test]
+fn a_note_follows_its_node_to_its_new_name() {
+    let state = TempDir::new().unwrap();
+    let nodes = [node("docs", "files"), node("files", "files")];
+    let event = learned_from(&[of_file("docs"), of_node("fs"), Source::Operator]);
+    let now = |node: &NodeManifest| (node.name == "docs").then(|| "vault".to_owned());
+    let expected = Taint::of(of_file("vault"), open())
+        .with(&Taint::of(Source::Operator, open()))
+        .with(&unknown());
+
+    let live = fresh(&state);
+    live.apply(&event, &nodes).unwrap();
+    let after_a_start = TempDir::new().unwrap();
+    let rebuilt = rebuilt(&after_a_start, &wal_of(&log_of(36, &nodes), vec![event]));
+
+    for store in [live, rebuilt] {
+        let note = recalled(&store, &now);
+        assert_eq!(note.origins, expected);
+        assert_eq!(note.confidentiality, Confidentiality::Confidential);
+    }
+}
+
+#[test]
+fn a_note_of_a_node_that_is_not_known_is_kept_as_a_secret() {
+    let state = TempDir::new().unwrap();
+    let store = fresh(&state);
+    let event = learned_from(&[of_file("docs")]);
+    store.apply(&event, &[node("site", "files")]).unwrap();
+    let note = recalled(&store, &same_name);
+    assert_eq!(note.origins, unknown());
+    assert_eq!(note.confidentiality, Confidentiality::Confidential);
+}
+
+#[test]
+fn copies_and_commands_are_not_nodes_that_someone_can_rename() {
+    let state = TempDir::new().unwrap();
+    let store = fresh(&state);
+    let event = learned_from(&[of_node("copy"), of_node("run")]);
+    store.apply(&event, &[]).unwrap();
+    let expected = Taint::of(of_node("copy"), open()).with(&Taint::of(of_node("run"), open()));
+    assert_eq!(recalled(&store, &|_| None).origins, expected);
+}
+
+#[test]
+fn a_log_from_before_the_names_of_the_nodes_is_read_with_the_names_of_the_drivers() {
+    let nodes = [node("work", "mail"), node("docs", "files")];
+    let event = learned_from(&[of_node("mail"), of_file("docs")]);
+    let old = TempDir::new().unwrap();
+    let old = rebuilt(&old, &wal_of(&log_of(35, &nodes), vec![event.clone()]));
+    let expected = Taint::of(of_node("work"), open()).with(&Taint::of(of_file("docs"), open()));
+    assert_eq!(recalled(&old, &same_name).origins, expected);
+
+    let new = TempDir::new().unwrap();
+    let new = rebuilt(&new, &wal_of(&log_of(36, &nodes), vec![event.clone()]));
+    let expected = unknown().with(&Taint::of(of_file("docs"), open()));
+    assert_eq!(recalled(&new, &same_name).origins, expected);
+
+    let confusing = [node("work", "mail"), node("mail", "files")];
+    let state = TempDir::new().unwrap();
+    let store = rebuilt(&state, &wal_of(&log_of(35, &confusing), vec![event]));
+    assert_eq!(recalled(&store, &same_name).origins, unknown());
 }

@@ -188,3 +188,42 @@ fn a_share_covers_only_the_node_it_keeps() {
         "Share reports/ in docs with team in mail"
     );
 }
+
+#[test]
+fn what_came_from_a_node_follows_it_to_its_new_name_and_never_loses_its_level() {
+    let site = Source::Host {
+        node: "web".to_owned(),
+        host: "example.com".to_owned(),
+    };
+    let taint = of(&[
+        (folder("docs", "a.txt"), mark(Public, Trusted)),
+        (folder("vault", "a.txt"), mark(Confidential, Untrusted)),
+        (Source::Node("mail".to_owned()), mark(Public, Trusted)),
+        (Source::Operator, mark(Public, Trusted)),
+        (site, mark(Public, Untrusted)),
+    ]);
+    assert_eq!(
+        taint.nodes().into_iter().collect::<Vec<_>>(),
+        ["docs", "mail", "vault", "web"]
+    );
+
+    let renamed = taint.renamed(|node| match node {
+        "docs" | "vault" => Some("shelf".to_owned()),
+        "web" => Some("pages".to_owned()),
+        _ => None,
+    });
+
+    let site = Source::Host {
+        node: "pages".to_owned(),
+        host: "example.com".to_owned(),
+    };
+    assert_eq!(
+        renamed,
+        of(&[
+            (folder("shelf", "a.txt"), mark(Confidential, Untrusted)),
+            (site, mark(Public, Untrusted)),
+            (Source::Unknown, mark(Confidential, Untrusted)),
+            (Source::Operator, mark(Public, Trusted)),
+        ])
+    );
+}

@@ -1,10 +1,19 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use grusmi_abi::command::RUN_NODE;
 use grusmi_abi::control::NoteRow;
-use grusmi_abi::{JobId, LogLine, MAX_PROGRAM_NOTES, Note, Pid, TraceEvent};
+use grusmi_abi::copies::COPY_NODE;
+use grusmi_abi::flows::Taint;
+use grusmi_abi::{
+    Confidentiality, DriverClass, FILES_DRIVER, JobId, LogLine, MAX_PROGRAM_NOTES, NodeManifest,
+    Note, Pid, TraceEvent,
+};
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+const NAMED_BY_NODE: u32 = 36;
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS notes (
     id TEXT PRIMARY KEY,
@@ -16,13 +25,53 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS notes (
     text TEXT NOT NULL,
     replaces TEXT,
     confidentiality TEXT NOT NULL,
-    origins TEXT NOT NULL
+    origins TEXT NOT NULL,
+    nodes TEXT NOT NULL
 )";
 
 const COLUMNS: &str = "id, job, pid, text, replaces, program, owner";
 
 pub struct Store {
     connection: Connection,
+}
+
+pub type NameNow<'n> = &'n dyn Fn(&NodeManifest) -> Option<String>;
+
+#[derive(Default, Deserialize)]
+struct Recorded {
+    #[serde(default)]
+    semantics: u32,
+    #[serde(default)]
+    nodes: Vec<NodeManifest>,
+}
+
+impl Recorded {
+    fn in_log(workload: &str) -> Recorded {
+        toml::from_str(workload).unwrap_or_default()
+    }
+
+    fn behind(&self, prefix: &str) -> Option<&NodeManifest> {
+        behind(&self.nodes, prefix, |node| {
+            if self.semantics >= NAMED_BY_NODE || node.driver == FILES_DRIVER {
+                node.prefix()
+            } else {
+                &node.driver
+            }
+        })
+    }
+}
+
+fn behind<'n>(
+    nodes: &'n [NodeManifest],
+    prefix: &str,
+    prefix_of: impl Fn(&NodeManifest) -> &str,
+) -> Option<&'n NodeManifest> {
+    let devices = nodes
+        .iter()
+        .filter(|node| node.class == DriverClass::Device);
+    let mut found = devices.filter(|node| prefix_of(node) == prefix);
+    let node = found.next()?;
+    found.next().is_none().then_some(node)
 }
 
 fn failed(error: rusqlite::Error) -> String {
@@ -62,7 +111,15 @@ impl Store {
             .map_err(failed)
     }
 
-    pub fn apply(&self, event: &TraceEvent) -> Result<(), String> {
+    pub fn apply(&self, event: &TraceEvent, nodes: &[NodeManifest]) -> Result<(), String> {
+        self.save(event, |prefix| behind(nodes, prefix, NodeManifest::prefix))
+    }
+
+    fn save<'n>(
+        &self,
+        event: &TraceEvent,
+        behind: impl Fn(&str) -> Option<&'n NodeManifest>,
+    ) -> Result<(), String> {
         let TraceEvent::NoteSaved {
             job,
             pid,
@@ -82,37 +139,56 @@ impl Store {
             .next()
             .and_then(|seq| seq.parse().ok())
             .unwrap_or(0);
+        let named = origins.nodes().into_iter();
+        let nodes: BTreeMap<&str, &NodeManifest> = named
+            .filter_map(|prefix| Some((prefix, behind(prefix)?)))
+            .collect();
         self.connection
             .execute(
-                "INSERT OR IGNORE INTO notes (id, job, seq, pid, text, replaces, confidentiality, program, owner, origins) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                params![note, to_i64(job.0), to_i64(seq), to_i64(pid.0), text, replaces, json_text(confidentiality)?, program, owner, json_text(origins)?],
+                "INSERT OR IGNORE INTO notes (id, job, seq, pid, text, replaces, confidentiality, program, owner, origins, nodes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                params![note, to_i64(job.0), to_i64(seq), to_i64(pid.0), text, replaces, json_text(confidentiality)?, program, owner, json_text(origins)?, json_text(&nodes)?],
             )
             .map_err(failed)?;
         Ok(())
     }
 
-    fn recall(&self, id: &str) -> Result<Option<Note>, String> {
+    fn recall(&self, id: &str, name_now: NameNow<'_>) -> Result<Option<Note>, String> {
         let Some(row) = self.note(id)? else {
             return Ok(None);
         };
-        let (level, origins): (String, String) = self
+        let (level, origins, nodes): (String, String, String) = self
             .connection
             .query_row(
-                "SELECT confidentiality, origins FROM notes WHERE id = ?1",
+                "SELECT confidentiality, origins, nodes FROM notes WHERE id = ?1",
                 params![id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .map_err(failed)?;
+        let level: Confidentiality = serde_json::from_str(&level).unwrap_or_default();
+        let origins: Taint = serde_json::from_str(&origins).unwrap_or_default();
+        let nodes: BTreeMap<String, NodeManifest> =
+            serde_json::from_str(&nodes).unwrap_or_default();
+        let origins = origins.renamed(|prefix| {
+            if [COPY_NODE, RUN_NODE].contains(&prefix) {
+                return Some(prefix.to_owned());
+            }
+            name_now(nodes.get(prefix)?)
+        });
         Ok(Some(Note {
             id: row.id,
             text: row.text,
-            confidentiality: serde_json::from_str(&level).unwrap_or_default(),
-            origins: serde_json::from_str(&origins).unwrap_or_default(),
+            confidentiality: level.join(origins.confidentiality()),
+            origins,
             replaces: row.replaces,
         }))
     }
 
-    pub fn live(&self, program: &str, owner: u32) -> Result<Vec<Note>, String> {
+    pub fn live(
+        &self,
+        program: &str,
+        owner: u32,
+        name_now: NameNow<'_>,
+    ) -> Result<Vec<Note>, String> {
         let mut statement = self
             .connection
             .prepare(
@@ -128,7 +204,7 @@ impl Store {
             .map_err(failed)?;
         ids.iter()
             .rev()
-            .filter_map(|id| self.recall(id).transpose())
+            .filter_map(|id| self.recall(id, name_now).transpose())
             .collect()
     }
 
@@ -197,12 +273,17 @@ fn rebuild(
     for file in files {
         let text = fs::read_to_string(file)
             .map_err(|error| format!("cannot read `{}`: {error}", file.display()))?;
+        let mut recorded = Recorded::default();
         for line in text.lines() {
-            if let Ok(LogLine::Trace { mut event, .. }) = serde_json::from_str::<LogLine>(line) {
-                if let TraceEvent::NoteSaved { job, owner, .. } = &mut event {
-                    *owner = owner.or_else(|| owner_of(*job));
+            match serde_json::from_str::<LogLine>(line) {
+                Ok(LogLine::Header { workload, .. }) => recorded = Recorded::in_log(&workload),
+                Ok(LogLine::Trace { mut event, .. }) => {
+                    if let TraceEvent::NoteSaved { job, owner, .. } = &mut event {
+                        *owner = owner.or_else(|| owner_of(*job));
+                    }
+                    store.save(&event, |prefix| recorded.behind(prefix))?;
                 }
-                store.apply(&event)?;
+                _ => {}
             }
         }
     }

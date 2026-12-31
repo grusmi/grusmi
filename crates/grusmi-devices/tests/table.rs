@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use grusmi_abi::Confidentiality;
 use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec};
+use grusmi_abi::{Confidentiality, NodeManifest};
 use grusmi_devices::{Answer, DeviceTable, InNode};
 use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, Driver, DriverError, RESOLVE_FLAG};
 use serde_json::{Value, json};
@@ -812,4 +812,42 @@ fn a_manifest_that_misclassifies_an_operation_is_refused() {
         "`b.go` exports and is of class change: only observe and emit can export"
     );
     assert!(!table.knows("b.go"));
+}
+
+fn folder_node(name: &str, root: &str) -> NodeManifest {
+    let node = json!({
+        "name": name,
+        "driver": "bank",
+        "class": "device",
+        "max_confidentiality": "public",
+        "settings": { "root": root, "to": name },
+    });
+    serde_json::from_value(node).unwrap()
+}
+
+fn table_of(nodes: &[NodeManifest]) -> DeviceTable {
+    let mut table = DeviceTable::new();
+    for node in nodes {
+        let bank = InNode::new(&node.name, Arc::new(Bank::default())).unwrap();
+        table
+            .register_as(&node.name, Arc::new(bank), Confidentiality::Public)
+            .unwrap();
+        table.identify(node);
+    }
+    table
+}
+
+#[test]
+fn a_recorded_node_is_found_by_what_it_is_and_not_by_its_name() {
+    let recorded = folder_node("docs", "/a");
+    let now = |nodes: &[NodeManifest]| table_of(nodes).prefix_now(&recorded);
+    let named = |name: &str| Some(name.to_owned());
+    assert_eq!(now(&[folder_node("docs", "/a")]), named("docs"));
+    assert_eq!(now(&[folder_node("vault", "/a")]), named("vault"));
+    let swapped = [folder_node("docs", "/b"), folder_node("vault", "/a")];
+    assert_eq!(now(&swapped), named("vault"));
+    let twice = [folder_node("archive", "/a"), folder_node("docs", "/a")];
+    assert_eq!(now(&twice), named("docs"));
+    assert_eq!(now(&[folder_node("docs", "/b")]), None);
+    assert_eq!(now(&[]), None);
 }
