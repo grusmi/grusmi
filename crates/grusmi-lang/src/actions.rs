@@ -8,11 +8,13 @@ use grusmi_abi::exe::{
     Capability, Piece, Scope as Reach, reference_spans, references, takes_a_folder,
 };
 use grusmi_abi::flows::is_closed;
+use grusmi_abi::needs::use_of_an_action;
 use grusmi_abi::network::split_authority;
 use grusmi_abi::{SYS_TELL, Schema, Step, join_with, valid_variable};
 
 use crate::CompileError;
 use crate::body::{Scope, needs_a_name};
+use crate::chooser::Candidate;
 use crate::copies::{Copied, check_same_folder, not_a_text};
 use crate::images::{check_bringer, check_not_looked_at};
 use crate::lines::Line;
@@ -44,7 +46,8 @@ enum Misfit {
 struct Fit<'p> {
     entry: &'p Entry,
     arguments: BTreeMap<String, Vec<Piece>>,
-    reach: Option<Reach>,
+    can: Capability,
+    was_chosen: bool,
 }
 
 pub(crate) fn first_mark(text: &str) -> usize {
@@ -354,7 +357,11 @@ fn fit<'p>(entry: &'p Entry, text: &str, scope: &Scope<'_>) -> Result<Fit<'p>, M
     Ok(Fit {
         entry,
         arguments,
-        reach,
+        can: Capability {
+            op: entry.op.clone(),
+            scope: reach,
+        },
+        was_chosen: false,
     })
 }
 
@@ -413,16 +420,42 @@ fn choose<'p>(
     }
     let nodes = nodes_of(&fits.iter().map(|found| found.entry).collect::<Vec<_>>());
     if nodes.len() > 1 {
-        let choices: Vec<String> = nodes.iter().map(|node| format!(", using {node}")).collect();
-        return Err(format!(
-            "{} offer this action: choose one with {}",
-            join_with(&nodes, "and"),
-            choices.join(" or ")
-        ));
+        let Some(chooser) = scope.chooser() else {
+            return Err(must_be_chosen(&nodes));
+        };
+        let candidates = candidates(&nodes, &fits, scope);
+        let chosen = chooser.choose(&candidates)?;
+        fits.retain(|found| found.entry.node() == chosen);
+        fits.iter_mut().for_each(|found| found.was_chosen = true);
     }
     fits.into_iter()
         .next()
         .ok_or_else(|| problem.unwrap_or_else(|| must_be_written(start, &entries)))
+}
+
+fn must_be_chosen(nodes: &[String]) -> String {
+    let choices: Vec<String> = nodes.iter().map(|node| format!(", using {node}")).collect();
+    format!(
+        "{} offer this action: choose one with {}",
+        join_with(nodes, "and"),
+        choices.join(" or ")
+    )
+}
+
+fn candidates(nodes: &[String], fits: &[Fit<'_>], scope: &Scope<'_>) -> Vec<Candidate> {
+    let use_of = |found: &Fit<'_>| {
+        let facts = scope.phrases().facts(&found.entry.op);
+        use_of_an_action(&found.arguments, &found.can, facts.as_ref())
+    };
+    let of_a_node = |node: &String| Candidate {
+        node: node.clone(),
+        uses: fits
+            .iter()
+            .filter(|found| found.entry.node() == node)
+            .map(use_of)
+            .collect(),
+    };
+    nodes.iter().map(of_a_node).collect()
 }
 
 fn must_be_written(start: &str, entries: &[&Entry]) -> String {
@@ -537,7 +570,8 @@ pub(crate) fn parse_action(
             scope.copied(name, Copied::new(&found.entry.op, &arguments));
         }
     }
-    let text = match written.using.filter(|_| scope.is_a_part()) {
+    let node = found.was_chosen.then(|| found.entry.node());
+    let text = match written.using.or(node) {
         Some(node) => format!("{}{USING}{node}", written.phrase),
         None => written.phrase.to_owned(),
     };
@@ -546,10 +580,7 @@ pub(crate) fn parse_action(
         text,
         op: found.entry.op.clone(),
         arguments,
-        can: vec![Capability {
-            op: found.entry.op.clone(),
-            scope: found.reach,
-        }],
+        can: vec![found.can],
         reads,
         schema,
         into: written.into.map(str::to_owned),

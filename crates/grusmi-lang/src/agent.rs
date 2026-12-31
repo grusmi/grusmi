@@ -11,6 +11,7 @@ use crate::CompileError;
 use crate::actions::check_unquoted;
 use crate::body::{Scope, needs_a_name, nested_block};
 use crate::calls::names_a_part;
+use crate::chooser::Candidate;
 use crate::copies::{check_items_copy, refuse_copies};
 use crate::header::GOAL_KEYWORD;
 use crate::images::check_bringer;
@@ -27,6 +28,7 @@ const UP_TO: &str = ", up to ";
 const AS: &str = ", as ";
 const INTO: &str = ", into ";
 const TO: &str = " to ";
+const IN: &str = " in ";
 const AND: &str = " and ";
 const RUN: &str = "run";
 const CHANGE: &str = "change";
@@ -36,6 +38,7 @@ const BLOCK_WORDS: [&str; 5] = ["If", "Otherwise", "In parallel", FOR_EACH, AGEN
 
 struct Resource<'l> {
     place: &'l str,
+    node: Option<&'l str>,
     modes: Vec<&'l str>,
     receivers: Vec<String>,
 }
@@ -190,7 +193,7 @@ fn permissions_of(text: &str, scope: &Scope<'_>) -> Result<Vec<Capability>, Stri
         } else {
             can.extend(granted(resource, scope)?);
         }
-        if !places.insert(resource.place) {
+        if !places.insert((resource.place, resource.node)) {
             return Err(format!("{} is repeated", resource.place));
         }
     }
@@ -202,6 +205,10 @@ fn read_resource(text: &str) -> Result<Resource<'_>, String> {
     let (place, rest) = match text.split_once(TO) {
         Some((place, rest)) => (place.trim(), Some(rest)),
         None => (text, None),
+    };
+    let (place, node) = match place.split_once(IN) {
+        Some((place, node)) => (place.trim(), Some(node.trim())),
+        None => (place, None),
     };
     let (modes, receivers) = match rest.map(|rest| rest.split_once(TO).unwrap_or((rest, ""))) {
         Some((modes, receivers)) => (modes.split(AND).map(str::trim).collect(), receivers),
@@ -230,13 +237,14 @@ fn read_resource(text: &str) -> Result<Resource<'_>, String> {
     }
     Ok(Resource {
         place,
+        node,
         modes,
         receivers,
     })
 }
 
 fn is_a_command(resource: &Resource<'_>, scope: &Scope<'_>) -> bool {
-    let known = scope.phrases().command(resource.place).is_some();
+    let known = resource.node.is_none() && scope.phrases().command(resource.place).is_some();
     let names_another =
         scope.is_a_copy(resource.place) || scope.phrases().nodes().contains(resource.place);
     known && (resource.modes.contains(&RUN) || !names_another)
@@ -297,8 +305,9 @@ fn granted(resource: &Resource<'_>, scope: &Scope<'_>) -> Result<Vec<Capability>
         place,
         modes,
         receivers,
+        ..
     } = resource;
-    let reached = reach(place, scope)?;
+    let reached = reach(resource, scope)?;
     let offered: BTreeSet<&str> = reached.operations.iter().filter_map(|op| op.mode).collect();
     if let Some(unknown) = modes.iter().find(|mode| !offered.contains(**mode)) {
         let known: Vec<String> = offered.iter().map(ToString::to_string).collect();
@@ -334,14 +343,25 @@ fn granted(resource: &Resource<'_>, scope: &Scope<'_>) -> Result<Vec<Capability>
     capabilities(&place, &chosen, receivers)
 }
 
-fn reach<'p>(place: &str, scope: &Scope<'p>) -> Result<Reached<'p>, String> {
+fn refuse_a_node(resource: &Resource<'_>) -> Result<(), String> {
+    let Some(node) = resource.node else {
+        return Ok(());
+    };
+    Err(format!(
+        "{0} in {node}: only a folder, a file or a site is in a node; write {0}",
+        resource.place
+    ))
+}
+
+fn reach<'p>(resource: &Resource<'_>, scope: &Scope<'p>) -> Result<Reached<'p>, String> {
+    let place = resource.place;
     let phrases = scope.phrases();
     if place.contains("://") {
         let host = place
             .strip_prefix(HTTPS)
             .and_then(|host| Reach::host(host).ok())
             .ok_or_else(|| format!("`{place}` must be {HTTPS} and only the name of a host"))?;
-        return in_one_node(place, phrases, URL, host);
+        return in_one_node(resource, scope, URL, host);
     }
     let nodes = phrases.nodes();
     if let Some(name) = place.strip_suffix('/').filter(|name| scope.is_a_copy(name)) {
@@ -353,6 +373,7 @@ fn reach<'p>(place: &str, scope: &Scope<'p>) -> Result<Reached<'p>, String> {
                 "{place} is a copy and also a node: give the copy another name"
             ));
         }
+        refuse_a_node(resource)?;
         return Ok(Reached {
             operations: phrases.operations(COPY_NODE),
             scope: Some(copy_scope(place)),
@@ -365,6 +386,7 @@ fn reach<'p>(place: &str, scope: &Scope<'p>) -> Result<Reached<'p>, String> {
         );
     }
     if nodes.contains(place) {
+        refuse_a_node(resource)?;
         return whole_node(place, phrases);
     }
     if scope.type_of(place).is_some() {
@@ -390,7 +412,7 @@ fn reach<'p>(place: &str, scope: &Scope<'p>) -> Result<Reached<'p>, String> {
     let path = Reach::path(place).map_err(|_| {
         format!("`{place}` must be a path inside the node, without empty, `.` or `..` segments")
     })?;
-    in_one_node(place, phrases, PATH, path)
+    in_one_node(resource, scope, PATH, path)
 }
 
 fn whole_node<'p>(node: &str, phrases: &'p Phrases) -> Result<Reached<'p>, String> {
@@ -413,12 +435,66 @@ fn whole_node<'p>(node: &str, phrases: &'p Phrases) -> Result<Reached<'p>, Strin
     })
 }
 
+fn written_in(place: &str, nodes: &[&str]) -> String {
+    let choices: Vec<String> = nodes
+        .iter()
+        .map(|node| format!("{place}{IN}{node}"))
+        .collect();
+    choices.join(" or ")
+}
+
+fn chosen_node<'n>(
+    resource: &Resource<'_>,
+    found: &[(&'n str, Vec<Operation<'_>>)],
+    reach: &Reach,
+    scope: &Scope<'_>,
+) -> Result<Option<&'n str>, String> {
+    let place = resource.place;
+    let nodes: Vec<&str> = found.iter().map(|(node, _)| *node).collect();
+    if let Some(node) = resource.node {
+        let known = nodes.iter().find(|known| **known == node).copied();
+        return match known {
+            None if !nodes.is_empty() => Err(format!(
+                "{place} cannot be in {node}: write {}",
+                written_in(place, &nodes)
+            )),
+            known => Ok(known),
+        };
+    }
+    if nodes.len() < 2 {
+        return Ok(nodes.first().copied());
+    }
+    let Some(chooser) = scope.chooser() else {
+        let named: Vec<String> = nodes.iter().map(ToString::to_string).collect();
+        return Err(format!(
+            "{place} can be in {}: write {}",
+            join_with(&named, "and"),
+            written_in(place, &nodes)
+        ));
+    };
+    let use_of = |op: &Operation<'_>| Capability {
+        op: op.name.to_owned(),
+        scope: Some(reach.clone()),
+    };
+    let candidates: Vec<Candidate> = found
+        .iter()
+        .map(|(node, operations)| Candidate {
+            node: (*node).to_owned(),
+            uses: operations.iter().map(|op| use_of(op).to_string()).collect(),
+        })
+        .collect();
+    let chosen = chooser.choose(&candidates)?;
+    Ok(nodes.into_iter().find(|node| *node == chosen))
+}
+
 fn in_one_node<'p>(
-    place: &str,
-    phrases: &'p Phrases,
+    resource: &Resource<'_>,
+    scope: &Scope<'p>,
     destination: &'static str,
-    scope: Reach,
+    reach: Reach,
 ) -> Result<Reached<'p>, String> {
+    let place = resource.place;
+    let phrases = scope.phrases();
     let is_a_file = destination == PATH && !place.ends_with('/');
     let mut found: Vec<(&str, Vec<Operation<'_>>)> = Vec::new();
     for node in phrases.nodes() {
@@ -431,13 +507,8 @@ fn in_one_node<'p>(
             found.push((node, operations));
         }
     }
-    if found.len() > 1 {
-        let nodes: Vec<String> = found.iter().map(|(node, _)| (*node).to_owned()).collect();
-        return Err(format!(
-            "{place} can be in {}, and an agent cannot tell them apart",
-            join_with(&nodes, "and")
-        ));
-    }
+    let chosen = chosen_node(resource, &found, &reach, scope)?;
+    found.retain(|(node, _)| Some(*node) == chosen);
     let Some((_, operations)) = found.pop() else {
         return Err(if destination == PATH {
             format!("no node here has files for {place}")
@@ -447,7 +518,7 @@ fn in_one_node<'p>(
     };
     Ok(Reached {
         operations,
-        scope: Some(scope),
+        scope: Some(reach),
         written: Some(destination),
     })
 }

@@ -586,10 +586,22 @@ pub(crate) fn copied_from(
     from
 }
 
+fn place_among(capability: &Capability, can: &[Capability]) -> String {
+    let place = place_of(capability);
+    let node = node_of(&capability.op);
+    let is_in_another = |other: &Capability| {
+        other.copy().is_none() && node_of(&other.op) != node && place_of(other) == place
+    };
+    if capability.copy().is_none() && can.iter().any(is_in_another) {
+        return format!("{place} in {node}");
+    }
+    place
+}
+
 fn resources(can: &[Capability], mode_of: &impl Fn(&str) -> Option<String>) -> Vec<Resource> {
     let mut resources: Vec<Resource> = Vec::new();
     for capability in can {
-        let place = place_of(capability);
+        let place = place_among(capability, can);
         let mode = mode_of(&capability.op);
         let is_to_someone = matches!(capability.scope, Some(Scope::Address(_)));
         let index = resources

@@ -15,8 +15,8 @@ const TO: &str = " to ";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Allow {
     line: u32,
-    part: String,
-    permission: String,
+    pub(crate) part: String,
+    pub(crate) permission: String,
 }
 
 fn is_a_permission(text: &str) -> bool {

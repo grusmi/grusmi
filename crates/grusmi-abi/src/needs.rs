@@ -72,6 +72,23 @@ fn joined(mut uses: Vec<Use>, others: Vec<Use>, how: fn(u64, u64) -> u64) -> Vec
     uses
 }
 
+fn reaching(can: String, sinks: &[Sink]) -> String {
+    let places: Vec<String> = sinks.iter().map(place).collect();
+    if places.is_empty() {
+        return can;
+    }
+    format!("{can} to {}", places.join(", "))
+}
+
+pub fn use_of_an_action(
+    arguments: &BTreeMap<String, Vec<Piece>>,
+    held: &Capability,
+    facts: Option<&OpFacts>,
+) -> String {
+    let sinks = reached_by_an_action(&held.op, arguments, held, facts);
+    reaching(held.to_string(), &sinks)
+}
+
 struct Finder<'f, F> {
     ops: &'f F,
     copies: BTreeMap<String, BTreeSet<String>>,
@@ -124,11 +141,7 @@ impl<'o, F: Fn(&str) -> Option<&'o OpSpec>> Finder<'_, F> {
             }
             None => held.to_string(),
         };
-        let places: Vec<String> = sinks.iter().map(place).collect();
-        if places.is_empty() {
-            return can;
-        }
-        format!("{can} to {}", places.join(", "))
+        reaching(can, sinks)
     }
 
     fn action(

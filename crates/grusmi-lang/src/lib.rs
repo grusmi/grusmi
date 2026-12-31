@@ -3,6 +3,7 @@ mod agent;
 mod allows;
 mod body;
 mod calls;
+mod chooser;
 mod conditions;
 mod copies;
 mod described;
@@ -93,6 +94,7 @@ fn assemble(
     if rest.is_empty() {
         return Err(CompileError::new(last.number, "the program has no body"));
     }
+    linker.allow(&header.allows);
     let mut scope =
         body::Scope::with_inputs(&header.inputs, &header.input_lines, phrases, Some(linker));
     let mut returns = body::Returns::default();
@@ -158,7 +160,7 @@ pub fn compile_part(
     source: &str,
     phrases: &Phrases,
 ) -> Result<Executable, CompileError> {
-    let part = read_part(name, source, phrases)?;
+    let part = read_part(name, source, phrases, None)?;
     let mut body = part.body;
     let output = match part.returned {
         Some(Returned { line, name, schema }) => {

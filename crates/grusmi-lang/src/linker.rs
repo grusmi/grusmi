@@ -2,12 +2,13 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use grusmi_abi::{LineTable, Step, Unit, misplaced_in_a_loop};
+use grusmi_abi::{LineTable, Step, Unit, is_by_others, join_with, misplaced_in_a_loop};
 
 use crate::CompileError;
 use crate::allows::{Allow, Asked, check_allows};
 use crate::body::Scope;
 use crate::calls::{Call, path_of, uses_parts, uses_parts_by_others};
+use crate::chooser::Chooser;
 use crate::header::program_name;
 use crate::lines::{Line, count_lines};
 use crate::link::{Linking, Names, fresh};
@@ -28,6 +29,7 @@ struct State {
     read: BTreeMap<String, Rc<Part>>,
     units: Vec<Unit>,
     asked: Vec<Asked>,
+    allowed: Vec<Allow>,
 }
 
 impl<'p> Linker<'p> {
@@ -48,6 +50,7 @@ impl<'p> Linker<'p> {
                     gives: None,
                 }],
                 asked: Vec::new(),
+                allowed: Vec::new(),
             }),
             program,
         }
@@ -67,6 +70,17 @@ impl<'p> Linker<'p> {
         } else {
             LineTable::default()
         }
+    }
+
+    pub(crate) fn allow(&self, allows: &[Allow]) {
+        self.state.borrow_mut().allowed = allows.to_vec();
+    }
+
+    fn chooser_for(&self, name: &str) -> Option<Chooser> {
+        let state = self.state.borrow();
+        let allowed = state.allowed.iter().filter(|allow| allow.part == name);
+        let permissions = allowed.map(|allow| allow.permission.clone()).collect();
+        is_by_others(name).then(|| Chooser::allowed(permissions))
     }
 
     pub(crate) fn check_allows(&self, allows: &[Allow]) -> Result<(), CompileError> {
@@ -92,11 +106,39 @@ impl<'p> Linker<'p> {
             return Ok(Rc::clone(part));
         }
         let source = self.phrases.part(name).unwrap_or_default();
-        let part = read_part(name, source, self.phrases).map_err(|error| error.within(name))?;
+        let chooser = self.chooser_for(name);
+        let part = read_part(name, source, self.phrases, chooser.as_ref()).map_err(|error| {
+            let undecided = chooser.as_ref().map(Chooser::undecided);
+            let told = undecided.and_then(|nodes| self.ways_to_allow(name, source, &nodes));
+            let message = told.unwrap_or(error.message);
+            CompileError { message, ..error }.within(name)
+        })?;
         let part = Rc::new(part);
         let mut state = self.state.borrow_mut();
         state.read.insert(name.to_owned(), Rc::clone(&part));
         Ok(part)
+    }
+
+    fn ways_to_allow(&self, name: &str, source: &str, nodes: &[String]) -> Option<String> {
+        let asked_with = |node: &String| {
+            let chooser = Chooser::preferring(node);
+            let part = read_part(name, source, self.phrases, Some(&chooser)).ok()?;
+            Some(part.asked.into_iter().map(|asked| asked.allow).collect())
+        };
+        let ways: Vec<Vec<String>> = nodes.iter().map(asked_with).collect::<Option<_>>()?;
+        let is_common = |line: &String| ways.iter().all(|way| way.contains(line));
+        let own = |way: &Vec<String>| {
+            let lines = way.iter().filter(|line| !is_common(line)).cloned();
+            lines.collect::<Vec<String>>().join("\n")
+        };
+        let own: Vec<String> = ways.iter().map(own).collect();
+        (!own.is_empty()).then(|| {
+            format!(
+                "{} offer this action, and the header of the program chooses one with Allow; add:\n{}",
+                join_with(nodes, "and"),
+                own.join("\nor:\n")
+            )
+        })
     }
 
     pub(crate) fn join(

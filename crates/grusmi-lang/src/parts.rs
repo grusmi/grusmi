@@ -7,6 +7,7 @@ use crate::CompileError;
 use crate::actions::{first_mark, pieces};
 use crate::allows::{ALLOW, Asked, asked_by, is_an_allow};
 use crate::body::{Returns, Scope, parse_block};
+use crate::chooser::Chooser;
 use crate::header::{GOAL_KEYWORD, PROGRAM, first_rest, keyword_rest, parse_inputs};
 use crate::lines::{Line, count_lines, read_lines};
 use crate::phrases::Phrases;
@@ -246,7 +247,12 @@ fn take_return(
     Ok(Some(Returned { line, name, schema }))
 }
 
-pub(crate) fn read_part(name: &str, source: &str, phrases: &Phrases) -> Result<Part, CompileError> {
+pub(crate) fn read_part(
+    name: &str,
+    source: &str,
+    phrases: &Phrases,
+    chooser: Option<&Chooser>,
+) -> Result<Part, CompileError> {
     check_length(source)?;
     let lines = read_lines(source)?;
     check_visible(source)?;
@@ -274,7 +280,7 @@ pub(crate) fn read_part(name: &str, source: &str, phrases: &Phrases) -> Result<P
         let last = lines.last().map_or(first.number, |line| line.number);
         return Err(CompileError::new(last, "the part has no steps"));
     }
-    let mut scope = Scope::with_inputs(&inputs, &input_lines, phrases, None);
+    let mut scope = Scope::with_inputs(&inputs, &input_lines, phrases, None).choosing(chooser);
     let mut body = parse_block(rest, 0, &mut scope, &mut Returns::default())?;
     let returned = take_return(&mut body, &inputs, &scope)?;
     if body.is_empty() {

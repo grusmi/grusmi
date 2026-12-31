@@ -68,11 +68,7 @@ fn a_program_with_parts_is_the_same_as_one_written_whole() {
         let written = grusmi_abi::wording::instructions(executable);
         written.into_iter().map(|line| line.text).collect()
     };
-    let joined: Vec<String> = texts(&joined)
-        .iter()
-        .map(|text| text.replace(", using fs", ""))
-        .collect();
-    assert_eq!(joined, texts(&whole));
+    assert_eq!(texts(&joined), texts(&whole));
 }
 
 #[test]
@@ -118,7 +114,7 @@ fn a_program_without_parts_has_no_table_and_keeps_its_hash() {
     assert_eq!(alone, beside);
     assert_eq!(
         alone.digest(),
-        "56d2216514ae35c33906e0604a8cb0d56e878495e227164da81f95b051dc10de"
+        "14ab2e3d9edab3c1712ecc7fd07728597762267cc52eed0339658d2693627192"
     );
 }
 

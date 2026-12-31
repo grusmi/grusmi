@@ -319,7 +319,7 @@ fn a_place_needs_exactly_one_node() {
     let two = with(&two, "Agent using notes/, up to 5 actions:").unwrap_err();
     assert_eq!(
         two.message,
-        "notes/ can be in fs and site, and an agent cannot tell them apart"
+        "notes/ can be in fs and site: write notes/ in fs or notes/ in site"
     );
 }
 

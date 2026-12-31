@@ -385,9 +385,9 @@ fn a_review_tells_which_lines_repeat_and_what_they_do() {
     assert_eq!(
         told,
         [
-            "5 Read docs/a.txt (site.read in docs/a.txt)",
+            "5 Read docs/a.txt, using site (site.read in docs/a.txt)",
             "6 a model that only thinks",
-            "7 Save {title} to out/a.txt (site.write in out/a.txt)",
+            "7 Save {title} to out/a.txt, using site (site.write in out/a.txt)",
         ]
     );
     assert_eq!(review.repeated(&[4, 5, 7]), [5, 7]);
@@ -396,9 +396,9 @@ fn a_review_tells_which_lines_repeat_and_what_they_do() {
 #[test]
 fn a_line_that_starts_or_stops_repeating_is_the_only_difference() {
     let start = [
-        "+ repeats for each item: Read docs/a.txt (site.read in docs/a.txt)",
+        "+ repeats for each item: Read docs/a.txt, using site (site.read in docs/a.txt)",
         "+ repeats for each item: a model that only thinks",
-        "+ repeats for each item: Save {title} to out/a.txt (site.write in out/a.txt)",
+        "+ repeats for each item: Save {title} to out/a.txt, using site (site.write in out/a.txt)",
     ];
     assert_eq!(changes(EACH, ONCE), start);
     let stop: Vec<String> = start.iter().map(|line| line.replace('+', "-")).collect();
@@ -425,7 +425,7 @@ fn one_more_line_that_repeats_is_told_though_its_permission_already_did() {
         );
     assert_eq!(
         changes(&both, twice),
-        ["+ repeats for each item: Save \"x\" to out/a.txt (site.write in out/a.txt)"]
+        ["+ repeats for each item: Save \"x\" to out/a.txt, using site (site.write in out/a.txt)"]
     );
 }
 
@@ -439,8 +439,8 @@ fn a_line_that_takes_the_place_of_another_in_the_loop_is_told() {
     assert_eq!(
         repetition(&swapped, first),
         [
-            "+ repeats for each item: Save \"last\" to out/a.txt (site.write in out/a.txt)",
-            "- repeats for each item: Save \"x\" to out/a.txt (site.write in out/a.txt)",
+            "+ repeats for each item: Save \"last\" to out/a.txt, using site (site.write in out/a.txt)",
+            "- repeats for each item: Save \"x\" to out/a.txt, using site (site.write in out/a.txt)",
         ]
     );
     let elsewhere = first.replace(

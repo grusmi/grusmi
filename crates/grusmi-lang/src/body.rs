@@ -8,6 +8,7 @@ use crate::actions::parse_action;
 use crate::agent::{agent_rest, check_shared_changes, parse_agent};
 use crate::allows::refuse_allow;
 use crate::calls::find_call;
+use crate::chooser::Chooser;
 use crate::conditions::parse_condition;
 use crate::copies::{Copied, check_new_name, not_a_text, refuse_copies};
 use crate::header::{keyword_rest, refuse_can, refuse_goal};
@@ -34,6 +35,7 @@ pub(crate) struct Scope<'p> {
     in_loop: bool,
     uses: Uses,
     linker: Option<&'p Linker<'p>>,
+    chooser: Option<&'p Chooser>,
 }
 
 impl<'p> Scope<'p> {
@@ -60,7 +62,16 @@ impl<'p> Scope<'p> {
             in_loop: false,
             uses,
             linker,
+            chooser: None,
         }
+    }
+
+    pub(crate) fn choosing(self, chooser: Option<&'p Chooser>) -> Self {
+        Self { chooser, ..self }
+    }
+
+    pub(crate) fn chooser(&self) -> Option<&'p Chooser> {
+        self.chooser
     }
 
     pub(crate) fn phrases(&self) -> &'p Phrases {
