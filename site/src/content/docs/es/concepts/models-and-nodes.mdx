@@ -1,5 +1,5 @@
 ---
-source: 'cd20fd5e1549'
+source: 'f181fac64bb1'
 title: Modelos y nodos
 description: Cómo conectar modelos y dispositivos, qué declara un nodo y qué drivers existen.
 ---
@@ -76,4 +76,4 @@ Solo el driver recibe la clave. El modelo y el programa nunca la ven.
 
 <Terminal from="first-run/node" />
 
-La red de un driver pasa por el daemon, que solo le deja llegar a las direcciones de su nodo. Aquí salen de `base_url`. Un servidor de tu red local hay que declararlo, por ejemplo `network = ["models.lan:11434/private"]`. `%ctl% doctor` te da la línea exacta cuando falta.
+La red de un driver pasa por el daemon, que solo le deja llegar a las direcciones de su nodo. Aquí salen de `base_url`. Un servidor de tu red local hay que declararlo, por ejemplo `network = ["models.lan:11434/private"]`. Sin esa línea, el paso falla y dice cuál agregar, y `%ctl% doctor` también la da.

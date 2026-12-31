@@ -14,7 +14,8 @@ use grusmi_hal::{
     ARGUMENTS_LIMIT, BoxFuture, CoreDriver, CoreEvent, CoreStream, Driver, DriverError, TEXT_LIMIT,
 };
 use http::header::{ACCEPT, CONTENT_TYPE, RETRY_AFTER};
-use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response};
+use http::uri::Scheme;
+use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response, Uri};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use serde_json::Value;
@@ -120,10 +121,7 @@ impl<P: Provider> Driver for RemoteModel<P> {
     fn probe(&self) -> BoxFuture<'_, bool> {
         Box::pin(async move {
             match self.session() {
-                Some(session) => session
-                    .send(Method::GET, "models", Bytes::new(), Vec::new())
-                    .await
-                    .is_ok(),
+                Some(session) => session.can_be_asked().await,
                 None => false,
             }
         })
@@ -142,9 +140,25 @@ impl<P: Provider> CoreDriver for RemoteModel<P> {
     }
 }
 
-fn classify(failure: &Failure) -> DriverError {
+fn private_address(base_url: &str) -> DriverError {
+    let url = base_url.parse::<Uri>().unwrap_or_default();
+    let host = url.host().unwrap_or_default();
+    let default_port = if url.scheme() == Some(&Scheme::HTTPS) {
+        443
+    } else {
+        80
+    };
+    let port = url.port_u16().unwrap_or(default_port);
+    permanent(format!(
+        "the address of {host} is private and the node does not allow it; if it is the right \
+         one, add network = [\"{host}:{port}/private\"] to the node; if not, check the DNS of \
+         this machine"
+    ))
+}
+
+fn classify(failure: &Failure, base_url: &str) -> DriverError {
     if cause(&**failure) == Some(&EgressError::Refused(Refusal::Private)) {
-        return DriverError::Unavailable;
+        return private_address(base_url);
     }
     match trouble(&**failure) {
         Trouble::Permanent => permanent(failure.to_string()),
@@ -280,7 +294,15 @@ impl<P: Provider> Session<P> {
         self.client
             .request(request)
             .await
-            .map_err(|failure| classify(&failure))
+            .map_err(|failure| classify(&failure, &self.base_url))
+    }
+
+    async fn can_be_asked(&self) -> bool {
+        let sent = self.send(Method::GET, "models", Bytes::new(), Vec::new());
+        match sent.await {
+            Ok(_) => true,
+            Err(error) => error == private_address(&self.base_url),
+        }
     }
 
     async fn accepted(&self, request: &CpuRequest) -> Result<Response<Incoming>, DriverError> {

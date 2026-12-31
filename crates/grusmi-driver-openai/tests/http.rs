@@ -327,11 +327,6 @@ async fn a_destination_out_of_the_list_is_permanent_and_one_out_of_reach_is_not(
             refused("not listed"),
         ),
         (
-            fake().answering(&["10.0.0.1"]),
-            "model.test:80",
-            DriverError::Unavailable,
-        ),
-        (
             fake().answering(&[PUBLIC]),
             "model.test:80",
             DriverError::Unavailable,
@@ -497,4 +492,31 @@ async fn an_unknown_field_for_the_limit_does_not_configure() {
             "the setting `max_tokens_field` must be max_tokens or max_completion_tokens"
         ))
     );
+}
+
+fn private(host_and_port: &str) -> DriverError {
+    let host = host_and_port.rsplit_once(':').unwrap().0;
+    permanent(&format!(
+        "the address of {host} is private and the node does not allow it; if it is the right \
+         one, add network = [\"{host_and_port}/private\"] to the node; if not, check the DNS of \
+         this machine"
+    ))
+}
+
+#[tokio::test]
+async fn a_private_address_says_which_line_to_add() {
+    for (url, rule, expected) in [
+        ("http://model.test/v1", "model.test:80", "model.test:80"),
+        ("https://model.test/v1", "model.test", "model.test:443"),
+        (
+            "http://model.test:11434/v1",
+            "model.test:11434",
+            "model.test:11434",
+        ),
+    ] {
+        let network = FakeNetwork::to("127.0.0.1:9".parse().unwrap()).answering(&["10.0.0.1"]);
+        let (driver, _proxy) = towards(network, &[rule], url).await;
+        assert_eq!(invoke(&driver).await, Err(private(expected)), "{url}");
+        assert!(driver.probe().await, "the job must reach the reason: {url}");
+    }
 }

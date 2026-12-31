@@ -75,4 +75,4 @@ Only the driver gets the key. The model and the program never see it.
 
 <Terminal from="first-run/node" />
 
-The network of a driver goes through the daemon, which only lets it reach the addresses of its node. Here they come from `base_url`. A server in your local network has to be declared, for example `network = ["models.lan:11434/private"]`. `%ctl% doctor` gives you the exact line when it is missing.
+The network of a driver goes through the daemon, which only lets it reach the addresses of its node. Here they come from `base_url`. A server in your local network has to be declared, for example `network = ["models.lan:11434/private"]`. Without that line the step fails and says which one to add, and `%ctl% doctor` gives it too.
