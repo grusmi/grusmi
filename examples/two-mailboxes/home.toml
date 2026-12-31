@@ -1,0 +1,10 @@
+name = "home"
+driver = "mail"
+class = "device"
+max_confidentiality = "public"
+secrets = ["home-mail"]
+
+[settings]
+server = "smtp.example.org:465"
+from = "me@example.org"
+to = "ana@example.com"

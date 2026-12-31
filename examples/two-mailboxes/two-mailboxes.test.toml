@@ -1,0 +1,59 @@
+[nodes.work]
+confidential = false
+
+[[nodes.work.ops]]
+name = "send"
+class = "emit"
+mode = "send"
+exports = true
+destinations = ["to"]
+phrases = ["Send {text} to {to} about {subject}"]
+
+[nodes.home]
+confidential = false
+
+[[nodes.home.ops]]
+name = "send"
+class = "emit"
+mode = "send"
+exports = true
+destinations = ["to"]
+phrases = ["Send {text} to {to} about {subject}"]
+
+[[case]]
+name = "each message leaves from its account"
+inputs = { forecast = "rain from ten to six" }
+
+[[case.reply]]
+step = "Write one line for the shop"
+result = "Deliveries leave at nine today."
+
+[[case.answer]]
+op = "work.send"
+text = "sent 32 bytes to team@example.com"
+
+[[case.answer]]
+op = "home.send"
+text = "sent 17 bytes to ana@example.com"
+
+[case.expect]
+calls = ["work.send", "home.send"]
+told = []
+
+[[case]]
+name = "a message that may not have arrived stops before the next one"
+inputs = { forecast = "rain from ten to six" }
+
+[[case.reply]]
+step = "Write one line for the shop"
+result = "Deliveries leave at nine today."
+
+[[case.answer]]
+op = "work.send"
+error = "EINTR: the server did not confirm the message; it may have taken effect"
+
+[case.expect]
+status = "failed"
+failure_contains = "it may have taken effect"
+calls = ["work.send"]
+skipped = ["Send \"Take an umbrella.\""]

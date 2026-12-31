@@ -1,0 +1,7 @@
+Program two-mailboxes
+Goal: tell the shop and the family about the rain
+Input forecast (public): the forecast of today
+
+Write one line for the shop about what changes with {forecast}, into notice
+Send {notice} to team@example.com about "Rain", using work
+Send "Take an umbrella." to ana@example.com about "Rain", using home

@@ -1,0 +1,10 @@
+name = "work"
+driver = "mail"
+class = "device"
+max_confidentiality = "public"
+secrets = ["work-mail"]
+
+[settings]
+server = "smtp.example.com:465"
+from = "shop@example.com"
+to = "team@example.com"

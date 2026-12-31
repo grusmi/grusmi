@@ -9,9 +9,11 @@ mod provider;
 mod support;
 
 use std::fs;
+use std::path::Path;
 
 use grusmi_abi::control::{Access, Call, Client, Installed, JobStatus, JobSummary, RpcError};
 use grusmi_abi::inbox::InboxItem;
+use grusmi_abi::review::Through;
 use grusmi_abi::{JobId, NodeManifest};
 use grusmid::{ApiError, Handle, Started};
 use nodes::{add_node, ask, core, entry, launch, stopped};
@@ -264,6 +266,61 @@ async fn an_agent_with_one_account_never_sends_from_the_other() {
         let refused = format!("EPERM: tool `{op}` is not granted");
         assert!(answers.contains(&refused), "{op}: {answers}");
     }
+    stopped(office.daemon).await;
+}
+
+fn example(file: &str) -> String {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/two-mailboxes");
+    fs::read_to_string(folder.join(file)).unwrap()
+}
+
+fn account_of(file: &str, postbox: &Postbox) -> NodeManifest {
+    let mut node: NodeManifest = toml::from_str(&example(file)).unwrap();
+    let settings = [
+        ("server", postbox.address.to_string()),
+        ("ca_file", postbox.root()),
+    ];
+    let named = settings.map(|(name, value)| (name.to_owned(), value));
+    node.settings.extend(named);
+    node.paths = vec![postbox.root()];
+    node.secrets = vec!["smtp".to_owned()];
+    node
+}
+
+#[tokio::test]
+async fn the_example_with_two_mailboxes_sends_from_each_one() {
+    let provider = Provider::start([Turn::Exit("Deliveries leave at nine.")]).await;
+    let office = Office::with(&core("local", provider.port)).await;
+    let handle = office.handle();
+    install_driver(handle, openai()).await;
+    add_node(handle, &account_of("work.toml", &office.work)).await;
+    add_node(handle, &account_of("home.toml", &office.home)).await;
+    let installed = install_program(handle, &example("two-mailboxes.grus")).await;
+    let review = installed.review.unwrap();
+    let accounts: Vec<String> = review.nodes.iter().map(Through::label).collect();
+    assert!(
+        accounts[0].starts_with("home (mail, ca_file "),
+        "{accounts:?}"
+    );
+    assert!(accounts[0].contains("from me@example.org"), "{accounts:?}");
+    assert!(
+        accounts[1].contains("from shop@example.com"),
+        "{accounts:?}"
+    );
+
+    let run = Call::RunProgram {
+        name: "two-mailboxes".to_owned(),
+        digest: None,
+        arguments: [("forecast".to_owned(), "rain".to_owned())].into(),
+        confidential: Vec::new(),
+        request_id: None,
+    };
+    let job = from_value(ask(handle, run).await["job"].clone()).unwrap();
+
+    assert_eq!(ended(handle, job).await.status, JobStatus::Done);
+    let (work, home) = (office.work.only().data, office.home.only().data);
+    assert!(work.contains("Deliveries leave at nine."), "{work}");
+    assert!(home.contains("Take an umbrella."), "{home}");
     stopped(office.daemon).await;
 }
 
