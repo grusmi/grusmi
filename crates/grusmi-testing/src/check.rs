@@ -3,9 +3,10 @@ use std::path::Path;
 
 use grusmi_abi::command::{Command, RUN_NODE, command_of, operation};
 use grusmi_abi::copies::COPY_NODE;
-use grusmi_abi::device::OpSpec;
+use grusmi_abi::device::{OpSpec, name_in};
 use grusmi_abi::exe::{is_file_op, valid_file_prefix};
 use grusmi_abi::flows::{leaks, node_of};
+use grusmi_abi::network::HTTP_DRIVER;
 use grusmi_abi::{Executable, SYS_EXIT, SYS_REQUEST_HUMAN, SYSCALL_PAIRS, is_syscall};
 use grusmi_core::ending::{Ending, Exit, MAX_REPAIRS, judge};
 use grusmi_devices::{
@@ -19,10 +20,10 @@ use crate::casefile::{
 };
 use crate::commands::resolved;
 use crate::images::check_images;
-use crate::simulated::manifest;
+use crate::simulated::{check_name, manifest};
 use crate::steps::{Detail, StepRef, details, find_step};
 
-pub(crate) const HTTP_GET: &str = "http.get";
+const HTTP_GET: &str = "http.get";
 pub(crate) const DAEMON_PREFIXES: [&str; 4] = ["files", "openai", RUN_NODE, COPY_NODE];
 
 pub(crate) type Nodes = BTreeMap<String, NodeSection>;
@@ -76,6 +77,27 @@ pub(crate) fn commands(file: Option<&CaseFile>) -> BTreeMap<String, Command> {
         .unwrap_or_default()
 }
 
+pub(crate) fn sites(nodes: &Nodes) -> Vec<&str> {
+    let named = nodes.iter().filter(|(_, section)| section.reaches_sites());
+    let named: Vec<&str> = named.map(|(name, _)| name.as_str()).collect();
+    if named.is_empty() {
+        vec![HTTP_DRIVER]
+    } else {
+        named
+    }
+}
+
+fn site_ops(nodes: &Nodes) -> Result<Vec<OpSpec>, String> {
+    let mut ops = Vec::new();
+    for node in sites(nodes) {
+        if node != HTTP_DRIVER {
+            check_name(node)?;
+        }
+        ops.extend(http_manifest().in_node(node)?.ops);
+    }
+    Ok(ops)
+}
+
 pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
     let mut nodes: BTreeSet<&str> = BTreeSet::new();
     let mut simulated: Vec<OpSpec> = Vec::new();
@@ -94,6 +116,8 @@ pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
         if section.is_simulated() {
             nodes.remove(node.as_str());
             simulated.extend(manifest(node, section)?.ops);
+        } else if section.reaches_sites() {
+            nodes.remove(node.as_str());
         }
     }
     nodes.retain(|node| valid_file_prefix(node) && !DAEMON_PREFIXES.contains(node));
@@ -106,12 +130,9 @@ pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
             let section = file.and_then(|file| file.nodes.get(node));
             prefixed_files_manifest(node, section.is_none_or(|section| section.confidential))
         })
-        .chain([
-            http_manifest(),
-            commands_manifest(&commands(file)),
-            copies_manifest(),
-        ])
+        .chain([commands_manifest(&commands(file)), copies_manifest()])
         .flat_map(|manifest| manifest.ops)
+        .chain(site_ops(file.map_or(&Nodes::new(), |file| &file.nodes))?)
         .chain(simulated)
         .collect();
     let level_of = |op: &str| {
@@ -167,7 +188,7 @@ fn check_program(executable: &Executable, nodes: &Nodes) -> Vec<Problem> {
             Problem::of_program(
                 None,
                 format!(
-                    "no node of a case offers `{}`; a case has file nodes, `{HTTP_GET}` and the operations written in [[nodes.<name>.ops]]",
+                    "no node of a case offers `{}`; a case has file nodes, `{HTTP_GET}`, the nodes with driver = \"http\" and the operations written in [[nodes.<name>.ops]]",
                     capability.op
                 ),
             )
@@ -240,6 +261,11 @@ fn simulates(nodes: &Nodes, op: &str) -> bool {
     })
 }
 
+fn reaches_a_site(nodes: &Nodes, op: &str) -> bool {
+    let mut sites = sites(nodes).into_iter();
+    sites.any(|node| name_in(node, HTTP_GET) == op)
+}
+
 fn offered(executable: &Executable, nodes: &Nodes, op: &str) -> bool {
     let of_a_node = is_file_op(op)
         && op
@@ -248,7 +274,7 @@ fn offered(executable: &Executable, nodes: &Nodes, op: &str) -> bool {
     let of_the_kernel = is_syscall(op) && may_call(executable, op);
     let of_the_operator = command_of(op).is_some() && declares(executable, op);
     let of_a_copy = node_of(op) == COPY_NODE && declares(executable, op);
-    op == HTTP_GET
+    reaches_a_site(nodes, op)
         || simulates(nodes, op)
         || of_a_node
         || of_the_kernel
@@ -278,11 +304,11 @@ fn unused_node(prefix: &str) -> String {
 
 fn unused_nodes(executable: &Executable, nodes: &Nodes) -> Vec<String> {
     let used: BTreeSet<&str> = used_nodes(executable).collect();
-    let (simulated, files): (Vec<_>, Vec<_>) = nodes
+    let (others, files): (Vec<_>, Vec<_>) = nodes
         .iter()
-        .partition(|(_, section)| section.is_simulated());
+        .partition(|(_, section)| section.is_simulated() || section.reaches_sites());
     let of_files = unused_files(executable, nodes, files.into_iter().map(|(name, _)| name));
-    simulated
+    others
         .into_iter()
         .filter(|(name, _)| !used.contains(name.as_str()))
         .map(|(name, _)| format!("the program uses no node `{name}`"))

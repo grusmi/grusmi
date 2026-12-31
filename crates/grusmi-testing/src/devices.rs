@@ -7,21 +7,19 @@ use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::exe::Scope;
 use grusmi_abi::{Confidentiality, Executable};
 use grusmi_devices::{
-    CommandDriver, Copies, CopyDriver, DeviceTable, Fetch, Fetched, FileDriver, HttpDriver,
+    CommandDriver, Copies, CopyDriver, DeviceTable, Fetch, Fetched, FileDriver, HttpDriver, InNode,
     RUN_DRIVER,
 };
-use grusmi_hal::{BoxFuture, DriverError};
+use grusmi_hal::{BoxFuture, DeviceDriver, DriverError};
 use grusmi_runtime::CopiesFile;
 use tempfile::TempDir;
 use url::Url;
 
-use crate::casefile::{Case, HttpAnswer};
-use crate::check::{Nodes, file_prefixes, is_inside, web_url};
+use crate::casefile::{Case, HttpAnswer, NodeSection};
+use crate::check::{Nodes, file_prefixes, is_inside, sites, web_url};
 use crate::commands::Answers as CommandAnswers;
 use crate::images::decode;
 use crate::simulated::{Simulated, manifest};
-
-const HTTP_DRIVER: &str = "http";
 
 pub struct Bench {
     pub table: DeviceTable,
@@ -142,7 +140,13 @@ impl Bench {
             simulated.push(driver);
         }
         let (http, answers) = http_driver(executable, &case.http)?;
-        table.register_as(HTTP_DRIVER, Arc::new(http), Confidentiality::Public)?;
+        let http: Arc<dyn DeviceDriver> = Arc::new(http);
+        for node in sites(nodes) {
+            let section = nodes.get(node).filter(|section| section.reaches_sites());
+            let ceiling = section.map_or(Confidentiality::Public, NodeSection::confidentiality);
+            let driver = InNode::new(node, Arc::clone(&http))?;
+            table.register_as(node, Arc::new(driver), ceiling)?;
+        }
         let commands = Arc::new(CommandAnswers::new(&executable.commands, &case.commands));
         if !executable.commands.is_empty() {
             let driver = CommandDriver::new(executable.commands.clone(), commands.clone())

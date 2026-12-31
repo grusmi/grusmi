@@ -59,6 +59,9 @@ A case also says what a site, a command and a person answer, only if its program
   url = \"https://api.example.com/\"
   body = \"hello\"
 
+  [nodes.metrics]                          # once, if the node of the site is not `http`
+  driver = \"http\"
+
   [[case.command]]                         # what a command answers, in order
   name = \"compare\"                         # declared once with [commands.compare]
   output = \"orders fell\"                   # also: errors, and code when it is not 0

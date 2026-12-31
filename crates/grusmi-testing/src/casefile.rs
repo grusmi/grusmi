@@ -45,9 +45,17 @@ fn located(text: &str, error: &toml::de::Error) -> String {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CaseDriver {
+    Http,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, expecting = "a [nodes.<prefix>] section")]
 pub struct NodeSection {
+    #[serde(default)]
+    pub driver: Option<CaseDriver>,
     #[serde(default = "confidential")]
     pub confidential: bool,
     #[serde(default)]
@@ -57,6 +65,10 @@ pub struct NodeSection {
 impl NodeSection {
     pub(crate) fn is_simulated(&self) -> bool {
         !self.ops.is_empty()
+    }
+
+    pub(crate) fn reaches_sites(&self) -> bool {
+        self.driver == Some(CaseDriver::Http)
     }
 
     pub(crate) fn confidentiality(&self) -> Confidentiality {
@@ -99,6 +111,7 @@ fn confidential() -> bool {
 impl Default for NodeSection {
     fn default() -> NodeSection {
         NodeSection {
+            driver: None,
             confidential: confidential(),
             ops: Vec::new(),
         }

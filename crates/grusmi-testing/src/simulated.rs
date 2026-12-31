@@ -57,9 +57,19 @@ fn spec_of(node: &str, op: &NodeOp, confidentiality: Confidentiality) -> OpSpec 
     }
 }
 
+pub(crate) fn check_name(node: &str) -> Result<(), String> {
+    if valid_file_prefix(node) && !DAEMON_PREFIXES.contains(&node) {
+        return Ok(());
+    }
+    Err(format!("a node of a case cannot be named `{node}`"))
+}
+
 pub(crate) fn manifest(node: &str, section: &NodeSection) -> Result<Manifest, String> {
-    if !valid_file_prefix(node) || DAEMON_PREFIXES.contains(&node) {
-        return Err(format!("a node of a case cannot be named `{node}`"));
+    check_name(node)?;
+    if section.reaches_sites() {
+        return Err(format!(
+            "the node `{node}` has the driver http, whose operations are known: remove [[nodes.{node}.ops]]"
+        ));
     }
     let ops: Vec<OpSpec> = section
         .ops
