@@ -1,4 +1,6 @@
-use std::io::BufRead;
+use std::collections::BTreeMap;
+use std::io::{BufRead, Write};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -9,13 +11,33 @@ use rustix::net::{AddressFamily, SocketAddrUnix, SocketFlags, SocketType, connec
 
 use crate::cli::{Command, DaemonCommand};
 use crate::error::{ErrorCode, Failure};
+use crate::fitting::ScreenLine;
 use crate::locations::find_daemon;
+use crate::output::written;
 use crate::prompt::Answers;
 use crate::screen::Size;
 
 const SYSTEM_UNIT: &str = "/etc/systemd/system/grusmid.service";
+const DOWNLOAD_PATIENCE: Duration = Duration::from_secs(30);
 const QUEUE_PATIENCE: Duration = Duration::from_secs(1);
 const QUEUE_PAUSE: Duration = Duration::from_millis(20);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Downloads {
+    pub certificates: Option<PathBuf>,
+    pub addresses: BTreeMap<String, SocketAddr>,
+    pub patience: Duration,
+}
+
+impl Default for Downloads {
+    fn default() -> Downloads {
+        Downloads {
+            certificates: None,
+            addresses: BTreeMap::new(),
+            patience: DOWNLOAD_PATIENCE,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Environment {
@@ -27,6 +49,8 @@ pub struct Environment {
     pub daemon: Option<PathBuf>,
     pub system_socket: Option<PathBuf>,
     pub system_unit: Option<PathBuf>,
+    pub folder: Option<PathBuf>,
+    pub downloads: Downloads,
 }
 
 fn variable(name: &str) -> Option<PathBuf> {
@@ -49,6 +73,8 @@ impl Environment {
             ),
             system_socket: Some(PathBuf::from(SYSTEM_SOCKET)),
             system_unit: Some(PathBuf::from(SYSTEM_UNIT)),
+            folder: None,
+            downloads: Downloads::default(),
         }
     }
 
@@ -133,6 +159,7 @@ pub fn socket_for(
         command,
         Command::AgentBrief
             | Command::Mcp { .. }
+            | Command::Pack { .. }
             | Command::Test { .. }
             | Command::Daemon {
                 command: DaemonCommand::SystemFiles { .. }
@@ -150,7 +177,12 @@ pub fn socket_for(
     let named = flag.is_some() || environment.socket.is_some();
     if named || !own {
         let found = discover(flag, environment, reachable);
-        if found.is_ok() || !matches!(command, Command::Daemon { .. } | Command::Doctor) {
+        if found.is_ok()
+            || !matches!(
+                command,
+                Command::Daemon { .. } | Command::Doctor | Command::Add { .. }
+            )
+        {
             return found;
         }
     }
@@ -192,6 +224,10 @@ impl Display {
     }
 }
 
+fn says_yes(answer: &str) -> bool {
+    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
+}
+
 pub struct Context<'a> {
     pub environment: Environment,
     pub socket: PathBuf,
@@ -205,6 +241,17 @@ pub struct Context<'a> {
 impl Context<'_> {
     pub(crate) fn width(&self) -> Option<usize> {
         (self.terminal || self.display.terminal).then_some(self.display.size.width)
+    }
+
+    pub(crate) fn asks(&mut self, question: &str, out: &mut impl Write) -> Result<bool, Failure> {
+        let question = ScreenLine::own(format!("{question} [y/N] "));
+        let question = question.fitted(self.width()).join("\n");
+        written(write!(out, "{question}").and_then(|()| out.flush()))?;
+        let mut answer = String::new();
+        self.input
+            .read_line(&mut answer)
+            .map_err(|error| Failure::daemon(format!("cannot read the answer: {error}")))?;
+        Ok(says_yes(&answer))
     }
 
     pub fn interactive(&self) -> bool {

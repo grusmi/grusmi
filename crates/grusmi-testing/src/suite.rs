@@ -1,4 +1,4 @@
-use grusmi_lang::{Compiler, Parts, Phrases, compile, compile_part};
+use grusmi_lang::{Compiler, PartFacts, Parts, Phrases, compile, compile_part, describe_part};
 
 use crate::casefile::CaseFile;
 use crate::check::{Compile, Origin, Problem, check_sources, commands, phrases};
@@ -74,6 +74,12 @@ pub fn test_part(
         cases,
         filter,
     )
+}
+
+pub fn part_facts(name: &str, source: &str, cases: &str) -> Result<PartFacts, String> {
+    let file = CaseFile::parse(cases)?;
+    let phrases = phrases(Some(&file))?;
+    describe_part(name, source, &phrases).map_err(|error| error.to_string())
 }
 
 fn test_sources(compile: Compile<'_>, cases: Option<&str>, filter: Option<&str>) -> ProgramReport {

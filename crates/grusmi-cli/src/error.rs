@@ -17,11 +17,12 @@ pub enum ErrorCode {
     SocketDenied,
     Usage,
     NotFound,
+    Package,
     Daemon,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 9] = [
+    pub const ALL: [ErrorCode; 10] = [
         ErrorCode::Scope,
         ErrorCode::Blocked,
         ErrorCode::NoNode,
@@ -30,6 +31,7 @@ impl ErrorCode {
         ErrorCode::SocketDenied,
         ErrorCode::Usage,
         ErrorCode::NotFound,
+        ErrorCode::Package,
         ErrorCode::Daemon,
     ];
 
@@ -45,6 +47,7 @@ impl ErrorCode {
             ErrorCode::NotFound => {
                 "there is no job, program, schedule, node, note or inbox entry with that name"
             }
+            ErrorCode::Package => "a package cannot be downloaded or is not valid",
             ErrorCode::Daemon => "the program or the daemon failed",
         }
     }
@@ -59,13 +62,14 @@ impl ErrorCode {
             ErrorCode::SocketDenied => "E_SOCKET_DENIED",
             ErrorCode::Usage => "E_USAGE",
             ErrorCode::NotFound => "E_NOT_FOUND",
+            ErrorCode::Package => "E_PACKAGE",
             ErrorCode::Daemon => "E_DAEMON",
         }
     }
 
     pub fn exit(self) -> u8 {
         match self {
-            ErrorCode::Daemon | ErrorCode::NotFound | ErrorCode::NoNode => 1,
+            ErrorCode::Daemon | ErrorCode::NotFound | ErrorCode::NoNode | ErrorCode::Package => 1,
             ErrorCode::Usage => 2,
             ErrorCode::Scope
             | ErrorCode::Blocked
@@ -100,6 +104,10 @@ impl Failure {
 
     pub fn daemon(message: impl Into<String>) -> Failure {
         Failure::new(ErrorCode::Daemon, message)
+    }
+
+    pub fn package(message: impl Into<String>) -> Failure {
+        Failure::new(ErrorCode::Package, message)
     }
 
     pub fn with_hint(mut self, hint: impl Into<String>) -> Failure {

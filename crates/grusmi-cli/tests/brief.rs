@@ -199,6 +199,7 @@ fn the_brief_says_what_to_show_before_an_approval() {
         "`review`",
         "every line that is missing, ready to copy: do not add them unless the person agrees",
         "`(not declared)`",
+        "never add a package unless the person agrees",
     ] {
         assert!(brief.contains(told), "{told} is missing: {brief}");
     }
@@ -207,7 +208,7 @@ fn the_brief_says_what_to_show_before_an_approval() {
 #[test]
 fn the_brief_is_short() {
     let brief = agent_brief(&Cli::command());
-    assert!(brief.lines().count() <= 125, "{}", brief.lines().count());
+    assert!(brief.lines().count() <= 130, "{}", brief.lines().count());
 }
 
 async fn printed(args: &[&str]) -> String {

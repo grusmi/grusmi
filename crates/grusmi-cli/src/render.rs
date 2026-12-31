@@ -1133,7 +1133,7 @@ pub fn node_approval_view(entry: &NodeEntry, request: &Request) -> String {
     page(&lines)
 }
 
-fn operation_lines(op: &OpSpec) -> Vec<String> {
+pub(crate) fn operation_lines(op: &OpSpec) -> Vec<String> {
     let effects = if op.effects { "effects" } else { "no effects" };
     let exports = if op.exports { ", exports" } else { "" };
     let destinations = if op.destinations.is_empty() {

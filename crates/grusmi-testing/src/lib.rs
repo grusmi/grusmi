@@ -20,6 +20,7 @@ pub use devices::Bench;
 pub use harness::{Outcome, StepBlock, run_case};
 pub use steps::{StepRef, find_step, steps};
 pub use suite::{
-    CaseReport, Finding, ProgramReport, test_folder, test_part, test_program, test_program_with,
+    CaseReport, Finding, ProgramReport, part_facts, test_folder, test_part, test_program,
+    test_program_with,
 };
 pub use verdict::{Mismatch, judge};

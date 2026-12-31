@@ -74,6 +74,32 @@ impl Part {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartFacts {
+    pub phrase: String,
+    pub returns: bool,
+    pub allows: Vec<String>,
+}
+
+pub fn describe_part(
+    name: &str,
+    source: &str,
+    phrases: &Phrases,
+) -> Result<PartFacts, CompileError> {
+    let part = read_part(name, source, phrases)?;
+    let mut allows: Vec<String> = Vec::new();
+    for asked in part.asked {
+        if !allows.contains(&asked.allow) {
+            allows.push(asked.allow);
+        }
+    }
+    Ok(PartFacts {
+        phrase: part.shown,
+        returns: part.returned.is_some(),
+        allows,
+    })
+}
+
 fn capitalized(phrase: &str) -> String {
     let mut letters = phrase.chars();
     letters.next().map_or_else(String::new, |first| {
