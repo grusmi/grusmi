@@ -4,8 +4,9 @@ use grusmi_abi::device::OpSpec;
 use grusmi_abi::exe::{Capability, Limits};
 use grusmi_abi::flows::{Sink, Source};
 use grusmi_abi::gained::{Fact, Grant, Leaving, gained as told_as_gained, granted};
+use grusmi_abi::operations::Offer;
 use grusmi_abi::review::{AgentTerms, ModelStep, Resource, Review, review};
-use grusmi_abi::{Executable, Step};
+use grusmi_abi::{Executable, NodeIdentity, Step};
 use grusmi_lang::{Phrases, compile};
 use support::{game, wide_world, world};
 
@@ -735,4 +736,71 @@ fn a_flow_gains_when_it_becomes_confidential_or_untrusted() {
         assert_eq!(gains(leaving(false, false), fact.clone()), gained);
         assert_eq!(gains(fact, leaving(false, false)), 0);
     }
+}
+
+fn behind(driver: &str, name: &str, value: &str) -> NodeIdentity {
+    NodeIdentity {
+        driver: driver.to_owned(),
+        settings: [(name.to_owned(), value.to_owned())].into(),
+        secrets: [].into(),
+    }
+}
+
+fn approved_on(from: &str, root: &str) -> Executable {
+    let ops = everything();
+    let (mail, files) = (behind("mail", "from", from), behind("files", "root", root));
+    let mut executable = program(BRIEF);
+    executable.pin_operations(&|op| {
+        let spec = ops.iter().find(|spec| spec.name == op)?;
+        let node = match spec.node() {
+            "mail" => Some(&mail),
+            "fs" => Some(&files),
+            _ => None,
+        };
+        Some(Offer { spec, node })
+    });
+    executable
+}
+
+#[test]
+fn the_account_behind_a_node_that_sends_is_told_and_a_folder_only_when_it_changes() {
+    let approved = of(&approved_on("work", "/a"));
+    let accounts = approved.nodes.iter().filter(|node| node.is_an_account());
+    let accounts: Vec<String> = accounts.map(|node| node.label()).collect();
+    assert_eq!(accounts, ["mail (mail, from work)"]);
+    assert_eq!(
+        of(&approved_on("home", "/a")).changes_since(&approved),
+        [
+            "+ through: mail (mail, from home)",
+            "- through: mail (mail, from work)"
+        ]
+    );
+    assert_eq!(
+        of(&approved_on("work", "/b")).changes_since(&approved),
+        [
+            "+ through: fs (files, root /b)",
+            "- through: fs (files, root /a)"
+        ]
+    );
+    assert!(of(&program(BRIEF)).nodes.is_empty());
+    let empty = NodeIdentity {
+        settings: [].into(),
+        ..behind("http", "", "")
+    };
+    let mut bare = approved.nodes[1].clone();
+    bare.identity = empty;
+    assert!(!bare.is_an_account());
+}
+
+#[test]
+fn another_account_is_more_than_what_was_accepted() {
+    let grants = |executable: &Executable| granted(executable, &known(&everything()));
+    let accepted = facts(grants(&approved_on("work", "/a")));
+    let same = grants(&approved_on("work", "/a"));
+    assert!(told_as_gained(&same, &accepted).is_empty());
+    let other = grants(&approved_on("home", "/a"));
+    assert_eq!(
+        told_as_gained(&other, &accepted),
+        ["through: mail (mail, from home)"]
+    );
 }

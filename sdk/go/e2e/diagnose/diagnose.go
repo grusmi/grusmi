@@ -12,7 +12,7 @@ import (
 
 const Program = "diagnose"
 
-const Digest = "8197b1ee50f179e0d5a36f39a0014abaca49704df0a400e779485f2e533125e8"
+const Digest = "181dbf9866e582c7fa5a13e7203e0e75ff71bf754ef9245de0adaddf4a6c4a3b"
 
 type Input struct {
 	Ticket   string

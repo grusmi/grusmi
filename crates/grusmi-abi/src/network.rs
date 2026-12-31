@@ -5,6 +5,7 @@ use std::str::FromStr;
 use crate::{LLM_DRIVERS, NodeManifest};
 
 pub const MAIL_DRIVER: &str = "mail";
+pub const HTTP_DRIVER: &str = "http";
 
 const LOCALHOST: &str = "localhost";
 const PRIVATE: &str = "/private";
@@ -395,7 +396,7 @@ fn declared(node: &NodeManifest) -> Result<Vec<NetworkRule>, String> {
 fn resolve(node: &NodeManifest) -> Result<Network, String> {
     let declared = declared(node)?;
     let (needed, setting) = match node.driver.as_str() {
-        "http" => (from_hosts(node)?, "hosts"),
+        HTTP_DRIVER => (from_hosts(node)?, "hosts"),
         MAIL_DRIVER => (from_server(node)?, "server"),
         driver if LLM_DRIVERS.contains(&driver) => (from_base_url(node)?, "base_url"),
         _ => (Vec::new(), ""),

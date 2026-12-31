@@ -15,7 +15,7 @@ use crate::needs::permissions_of;
 use crate::places::Places;
 use crate::quota::at_most;
 use crate::wording::{Foreign, Reworded, Written, by_others, instructions, rewritten};
-use crate::{is_syscall, join_with};
+use crate::{NodeIdentity, is_syscall, join_with};
 
 const ANYWHERE: &str = "any destination";
 const KERNEL: &str = "kernel";
@@ -220,6 +220,47 @@ impl fmt::Display for CopyTerms {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Through {
+    pub node: String,
+    pub identity: NodeIdentity,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sends: bool,
+}
+
+impl Through {
+    pub fn is_an_account(&self) -> bool {
+        let NodeIdentity {
+            settings, secrets, ..
+        } = &self.identity;
+        self.sends && !(settings.is_empty() && secrets.is_empty())
+    }
+
+    pub fn label(&self) -> String {
+        format!("{} ({})", self.node, self.identity)
+    }
+}
+
+fn nodes_behind(executable: &Executable) -> Vec<Through> {
+    let mut nodes: BTreeMap<&str, Through> = BTreeMap::new();
+    for (op, approved) in &executable.operations {
+        let Some(approved) = approved else {
+            continue;
+        };
+        let Some(identity) = &approved.node else {
+            continue;
+        };
+        let name = node_of(op);
+        let known = nodes.entry(name).or_insert_with(|| Through {
+            node: name.to_owned(),
+            identity: identity.clone(),
+            sends: false,
+        });
+        known.sends |= approved.exports || approved.class.reaches_outside();
+    }
+    nodes.into_values().collect()
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Review {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -229,6 +270,8 @@ pub struct Review {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unused_shares: Vec<String>,
     pub models: Vec<ModelStep>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nodes: Vec<Through>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<CopyTerms>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -363,7 +406,13 @@ impl Review {
         repeats.map(|repeated| repeated.what.clone()).collect()
     }
 
-    fn statements(&self) -> Vec<String> {
+    fn is_told_next_to(&self, through: &Through, other: &Review) -> bool {
+        let mut others = other.nodes.iter();
+        through.is_an_account()
+            || others.any(|known| known.node == through.node && known.identity != through.identity)
+    }
+
+    fn statements(&self, other: &Review) -> Vec<String> {
         let reads = self
             .public_inputs
             .iter()
@@ -372,6 +421,11 @@ impl Review {
             .actions
             .iter()
             .map(|action| format!("does: {}", action.label()));
+        let through = self
+            .nodes
+            .iter()
+            .filter(|through| self.is_told_next_to(through, other))
+            .map(|through| format!("through: {}", through.label()));
         let runs = self
             .commands
             .iter()
@@ -407,6 +461,7 @@ impl Review {
             .map(|total| format!("in one run: {}", total.label()));
         reads
             .chain(does)
+            .chain(through)
             .chain(copies)
             .chain(runs)
             .chain(boxes)
@@ -429,7 +484,7 @@ impl Review {
     }
 
     pub fn changes_since(&self, before: &Review) -> Vec<String> {
-        let (now, old) = (self.statements(), before.statements());
+        let (now, old) = (self.statements(before), before.statements(self));
         let (repeats, repeated) = (self.repeated_deeds(), before.repeated_deeds());
         let told = |sign: &'static str, what: &'static str, missing: Vec<String>| {
             let missing = missing.into_iter();
@@ -1045,6 +1100,11 @@ impl<'o, F: Fn(&str) -> Option<&'o OpSpec>> Reviewer<'_, F> {
             };
             grants.add_once(Fact::Copies(origin.clone()), format!("copies: {copy}"));
         }
+        for through in nodes_behind(executable) {
+            let told = format!("through: {}", through.label());
+            let Through { node, identity, .. } = through;
+            grants.add_once(Fact::Goes { node, identity }, told);
+        }
         for (name, command) in &executable.commands {
             let fact = Fact::Runs {
                 op: operation(name),
@@ -1159,6 +1219,7 @@ pub(crate) fn inspect<'o>(
             })
             .collect(),
         models: reviewer.models,
+        nodes: nodes_behind(executable),
         copies,
         repeats: reviewer.repeats,
         totals,

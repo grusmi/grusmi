@@ -278,6 +278,43 @@ async fn a_node_that_becomes_confidential_pauses_the_schedule_that_would_leak() 
 }
 
 #[tokio::test]
+async fn a_node_with_another_account_pauses_the_schedules_that_use_it_until_they_are_resumed() {
+    let desk = Desk::at("2026-12-29T05:59:00Z");
+    let daemon = desk.start().await;
+    let handle = &daemon.handle;
+    install_program(handle, SENDS).await;
+    ask(handle, adding("rain", "day 06:00", &[("city", "lima")]))
+        .await
+        .unwrap();
+    let other = format!(
+        "{}from = \"home@example.com\"\n",
+        mail_node("confidential", &[])
+    );
+    let node = support::parse_file(&other).nodes.remove(0);
+    let approve = Some(node.digest());
+    let manifest = Box::new(node);
+    ask(handle, Call::NodeAdd { manifest, approve })
+        .await
+        .unwrap();
+
+    let why = until_paused(handle, "rain").await;
+    assert!(
+        why.contains("from was not set and is home@example.com"),
+        "{why}"
+    );
+
+    install_program(handle, SENDS).await;
+    let told = ask(handle, resuming("rain")).await.unwrap_err().message;
+    assert!(
+        told.contains("mail (mail, from home@example.com)"),
+        "{told}"
+    );
+    ask(handle, resuming("rain")).await.unwrap();
+    desk.clock.set("2026-12-29T06:00:00Z");
+    assert_eq!(settled(handle, "rain").await.runs[0].state, RunState::Done);
+}
+
+#[tokio::test]
 async fn a_run_sixty_seconds_late_does_not_lose_the_next_one() {
     let desk = Desk::at("2026-12-29T09:59:00Z");
     let daemon = desk.start().await;

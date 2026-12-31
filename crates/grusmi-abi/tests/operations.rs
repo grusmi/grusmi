@@ -1,9 +1,10 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU64;
 
 use grusmi_abi::command::{Command, CommandOn, CommandResult};
 use grusmi_abi::device::{OpClass, OpSpec};
-use grusmi_abi::{Confidentiality, EXE_FORMAT, Executable, Schema};
+use grusmi_abi::operations::{Offer, Worsening};
+use grusmi_abi::{Confidentiality, EXE_FORMAT, Executable, NodeIdentity, Schema};
 use serde_json::json;
 
 fn spec() -> OpSpec {
@@ -38,14 +39,20 @@ fn program(can: &[&str]) -> Executable {
     }
 }
 
+fn offered(spec: &OpSpec) -> Offer<'_> {
+    Offer { spec, node: None }
+}
+
 fn approved_with(spec: Option<&OpSpec>) -> Executable {
     let mut executable = program(&["docs.look", "sys_mem_read", "run.compare"]);
-    executable.pin_operations(&|op| spec.filter(|spec| spec.name == op));
+    executable.pin_operations(&|op| spec.filter(|spec| spec.name == op).map(offered));
     executable
 }
 
 fn since(approved: Option<&OpSpec>, now: Option<&OpSpec>) -> Option<String> {
-    approved_with(approved).worse_operation(&|op| now.filter(|spec| spec.name == op))
+    approved_with(approved)
+        .worse_operation(&|op| now.filter(|spec| spec.name == op).map(offered))
+        .map(|worse| worse.to_string())
 }
 
 #[test]
@@ -88,7 +95,7 @@ fn only_what_gets_worse_needs_another_approval() {
             since(Some(&spec()), Some(&now)).unwrap(),
             format!("`docs.look` {told} since the program was approved")
         );
-        assert!(!approved_with(Some(&spec())).has_the_operations(&|_| Some(&now)));
+        assert!(!approved_with(Some(&spec())).has_the_operations(&|_| Some(offered(&now))));
     }
     let worse = with(|op| {
         op.class = OpClass::Commit;
@@ -109,9 +116,48 @@ fn an_unknown_operation_that_appears_needs_another_approval_and_one_that_leaves_
     let unpinned = program(&["docs.look"]);
     let now = spec();
     assert_eq!(
-        unpinned.worse_operation(&|_| Some(&now)).as_deref(),
-        Some(told)
+        unpinned.worse_operation(&|_| Some(offered(&now))),
+        Some(Worsening {
+            told: told.to_owned(),
+            values: None
+        })
     );
+}
+
+#[test]
+fn an_approval_keeps_the_node_behind_each_operation() {
+    let spec = spec();
+    let node = |from: &str| NodeIdentity {
+        driver: "mail".to_owned(),
+        settings: BTreeMap::from([("from".to_owned(), from.to_owned())]),
+        secrets: BTreeSet::new(),
+    };
+    let (work, home) = (node("work"), node("home"));
+    let through = |node| Offer { spec: &spec, node };
+    let mut approved = program(&["docs.look"]);
+    approved.pin_operations(&|_| Some(through(Some(&work))));
+    let text = serde_json::to_string(&approved).unwrap();
+    assert_eq!(serde_json::from_str::<Executable>(&text).unwrap(), approved);
+    assert_eq!(
+        approved.worse_operation(&|_| Some(through(Some(&work)))),
+        None
+    );
+    assert_eq!(approved.worse_operation(&|_| None), None);
+
+    let mut other = approved.clone();
+    other.pin_operations(&|_| Some(through(Some(&home))));
+    assert_ne!(other.digest(), approved.digest());
+    let worse = approved
+        .worse_operation(&|_| Some(through(Some(&home))))
+        .unwrap();
+    let told = "`docs.look` goes through a node that changed since the program was approved";
+    assert_eq!(worse.told, told);
+    assert_eq!(
+        worse.to_string(),
+        format!("{told}: from was work and is home")
+    );
+    let unknown = approved.worse_operation(&|_| Some(through(None))).unwrap();
+    assert_eq!(unknown.to_string(), told);
 }
 
 fn command(free: bool) -> Command {

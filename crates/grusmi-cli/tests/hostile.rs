@@ -9,10 +9,10 @@ use grusmi_abi::control::{
 use grusmi_abi::device::OpClass;
 use grusmi_abi::review::{
     Action, AgentTerms, CommandTerms, CopyTerms, DataFlow, ModelStep, Repeated, Resource, Review,
-    Sending, Total,
+    Sending, Through, Total,
 };
 use grusmi_abi::wording::{Foreign, Written};
-use grusmi_abi::{Block, BlockCause, JobBlock, JobId, Pid, misleads_a_terminal};
+use grusmi_abi::{Block, BlockCause, JobBlock, JobId, NodeIdentity, Pid, misleads_a_terminal};
 use grusmi_cli::{Cli, Context, Display, ErrorCode, Failure, execute, print_json};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -303,6 +303,15 @@ fn what_a_program_would_send_never_adds_controls_or_lines_to_an_approval() {
                 sends_to: hostile(),
             }),
         }],
+        nodes: vec![Through {
+            node: HOSTILE.to_owned(),
+            identity: NodeIdentity {
+                driver: HOSTILE.to_owned(),
+                settings: [(HOSTILE.to_owned(), HOSTILE.to_owned())].into(),
+                secrets: [HOSTILE.to_owned()].into(),
+            },
+            sends: true,
+        }],
         copies: vec![CopyTerms {
             name: HOSTILE.to_owned(),
             folder: HOSTILE.to_owned(),
@@ -346,5 +355,5 @@ fn what_a_program_would_send_never_adds_controls_or_lines_to_an_approval() {
         None,
     );
     assert!(clean(&view), "{view:?}");
-    assert_eq!(view.lines().count(), 41, "{view}");
+    assert_eq!(view.lines().count(), 44, "{view}");
 }

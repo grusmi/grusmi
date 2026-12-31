@@ -118,7 +118,7 @@ fn a_program_without_parts_has_no_table_and_keeps_its_hash() {
     assert_eq!(alone, beside);
     assert_eq!(
         alone.digest(),
-        "1f311671288cff43e0ffc6492d1247202c0986e62b948a773419a2ea6fc6e4a1"
+        "56d2216514ae35c33906e0604a8cb0d56e878495e227164da81f95b051dc10de"
     );
 }
 

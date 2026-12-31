@@ -3,6 +3,7 @@ use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
+use crate::NodeIdentity;
 use crate::command::Command;
 use crate::device::{OpClass, OpSpec};
 use crate::exe::{Capability, Executable, Limits, Piece, Share};
@@ -57,6 +58,10 @@ pub struct Working {
 pub enum Fact {
     Does(Deed),
     Copies(Origin),
+    Goes {
+        node: String,
+        identity: NodeIdentity,
+    },
     Runs {
         op: String,
         command: Command,
@@ -216,6 +221,7 @@ impl Fact {
         match (self, now) {
             (Fact::Does(before), Fact::Does(now)) => before.covers(now),
             (Fact::Copies(before), Fact::Copies(now)) => before == now,
+            (Fact::Goes { .. }, Fact::Goes { .. }) => self == now,
             (
                 Fact::Runs {
                     op: before,

@@ -10,9 +10,9 @@ use grusmi_abi::control::{
     Access, Call, Client, DIGEST_MISMATCH, Installed, NO_NODE, NOT_FOUND, NoteRow, ProgramRow,
     ProgramState, REJECTED, Request, Response, RpcError,
 };
-use grusmi_abi::review::{CommandTerms, CopyTerms, Review, review};
+use grusmi_abi::review::{CommandTerms, CopyTerms, Review, Through, review};
 use grusmi_abi::schedule::Pausing;
-use grusmi_abi::{JobId, Permission, Pid};
+use grusmi_abi::{JobId, NodeIdentity, Permission, Pid};
 use grusmi_cli::{Cli, Context, ErrorCode, Failure, execute};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -1248,6 +1248,49 @@ fn an_approval_tells_what_it_does_what_leaves_and_which_models_work() {
             "| 5  Summarize {inbox}, into summary",
             "| 6  Send {summary} to team@example.com",
             "| 7  Return summary",
+        ]
+    );
+}
+
+#[test]
+fn an_approval_shows_the_account_behind_each_node_before_and_now() {
+    let through = |node: &str, from: &str| Through {
+        node: node.to_owned(),
+        identity: NodeIdentity {
+            driver: "mail".to_owned(),
+            settings: [("from".to_owned(), from.to_owned())].into(),
+            secrets: ["smtp".to_owned()].into(),
+        },
+        sends: true,
+    };
+    let shown = |from: &str| {
+        let folder = Through {
+            sends: false,
+            ..through("fs", "x")
+        };
+        Some(Review {
+            nodes: vec![folder, through("home", from), through("shop", "c")],
+            ..reviewed("Program quiet\n\nReturn \"x\"\n")
+        })
+    };
+    let asked = Installed {
+        review: shown("b"),
+        previous_review: shown("a"),
+        ..installed(ProgramState::Pending)
+    };
+    let text = grusmi_cli::program_approval_view(&asked, None);
+    assert_eq!(
+        text.lines().skip(2).collect::<Vec<_>>(),
+        [
+            "  does: nothing outside the program",
+            "  through:",
+            "    home  mail, from b, secret smtp",
+            "    shop  mail, from c, secret smtp",
+            "  data that leaves: none",
+            "  models: none",
+            "changes since the approved version:",
+            "  + through: home (mail, from b, secret smtp)",
+            "  - through: home (mail, from a, secret smtp)",
         ]
     );
 }

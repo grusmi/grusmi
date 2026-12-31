@@ -10,7 +10,7 @@ import (
 
 const Program = "hello"
 
-const Digest = "b0f43793879faa6d73bfb6c25fa8a774cb60b3c64bc5ee22b7c08f3b0dfd9322"
+const Digest = "307d4ff9263c821be1f4519df1a93d6c8630d30883684225b24a28c802574502"
 
 type Input struct {
 	Who string

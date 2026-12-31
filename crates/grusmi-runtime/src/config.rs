@@ -9,6 +9,7 @@ use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::destinations::{email, is_address};
 use grusmi_abi::device::{Manifest, OpClass};
 use grusmi_abi::exe::{Scope, valid_file_prefix};
+pub use grusmi_abi::network::HTTP_DRIVER;
 use grusmi_abi::network::{MAIL_DRIVER, network_rules};
 use grusmi_abi::{
     CLI_USER, ClassSpec, Confidentiality, CoreSpec, DomainId, DriverClass, Dur, Feature, Grant,
@@ -188,7 +189,6 @@ impl Default for KernelParams {
 }
 
 pub const OPENAI_DRIVER: &str = "openai";
-pub const HTTP_DRIVER: &str = "http";
 pub const FILES_NODE: &str = "files";
 
 pub fn setting<'a>(node: &'a NodeManifest, key: &str) -> Option<&'a str> {
@@ -514,6 +514,7 @@ pub fn build_devices(nodes: &[NodeManifest], external: &External) -> Result<Devi
                 table.register_as(&node.name, Arc::clone(driver), ceiling)?;
             }
         }
+        table.identify(node);
         table.let_commit(&node.name, &node.commit)?;
         table.limit_destinations(&node.name, &node.settings);
     }

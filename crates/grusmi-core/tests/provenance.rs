@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use grusmi_abi::device::{OpClass, OpSpec};
 use grusmi_abi::flows::{Mark, Source, Taint};
+use grusmi_abi::operations::Offer;
 use grusmi_abi::{
     Action, Block, BlockCause, Confidentiality, CoreId, Dur, Executable, ExternalEvent, FailReason,
     Input, JobId, JobSpec, Mode, Note, Pid, Policy, ProcessState, Rule, SYS_MEM_READ,
@@ -285,7 +286,10 @@ fn an_operation_that_was_missing_counts_when_its_node_appears() {
     let mut shared = compiled(SHARES);
     assert!(refused_by(no_way_out(), shared.clone()).is_some());
     let known = ops();
-    shared.pin_operations(&|op| known.iter().find(|spec| spec.name == op));
+    shared.pin_operations(&|op| {
+        let spec = known.iter().find(|spec| spec.name == op)?;
+        Some(Offer { spec, node: None })
+    });
     assert_eq!(refused_by(no_way_out(), shared), None);
 }
 

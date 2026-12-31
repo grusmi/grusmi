@@ -16,7 +16,7 @@ use crate::fitting::{ScreenLine, fitted};
 use crate::inbox::{approval_command, of_item, question_command};
 use crate::live::printable;
 use grusmi_abi::network::network_rules;
-use grusmi_abi::review::{ModelStep, Review};
+use grusmi_abi::review::{ModelStep, Review, Through};
 use grusmi_abi::{Confidentiality, CoreProperties, CoreSize, FileFence, NodeManifest};
 use serde::Serialize;
 
@@ -644,6 +644,26 @@ pub(crate) fn action_lines(review: &Review) -> Vec<String> {
     let totals = review.totals.iter();
     lines.extend(totals.map(|total| format!("    in one run: {}", printable(&total.label()))));
     lines
+}
+
+pub(crate) fn through_lines(review: &Review) -> Vec<String> {
+    let accounts: Vec<&Through> = review
+        .nodes
+        .iter()
+        .filter(|through| through.is_an_account())
+        .collect();
+    if accounts.is_empty() {
+        return Vec::new();
+    }
+    let widest = accounts.iter().map(|through| through.node.len()).max();
+    let widest = widest.unwrap_or(0);
+    let rows = accounts.iter().map(|through| {
+        let identity = printable(&through.identity.to_string());
+        format!("    {:<widest$}  {identity}", printable(&through.node))
+    });
+    std::iter::once("  through:".to_owned())
+        .chain(rows)
+        .collect()
 }
 
 pub(crate) fn copy_lines(review: &Review) -> Vec<String> {

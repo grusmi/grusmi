@@ -24,13 +24,14 @@ use grusmi_abi::device::OpSpec;
 use grusmi_abi::flows::{OpFacts, node_of, refusal};
 use grusmi_abi::gained::{Grant, granted};
 use grusmi_abi::inbox::{InboxItem, approval_id, question_text};
+use grusmi_abi::operations::{Offer, Worsening};
 use grusmi_abi::registry::{Channel, Origin, RegistryView, RequestKind, Status as RegistryStatus};
 use grusmi_abi::review::{Review, review};
 use grusmi_abi::{
     BlockReason, CLI_USER, Confidentiality, CoreId, CoreSpec, DriverClass, Executable, Input,
-    JobId, JobSpec, LineTable, LockMode, LogLine, NodeManifest, Note, Pid, ProcessState, RunPhase,
-    SYS_MEM_READ, SYS_MEM_WRITE, Schema, TraceEvent, Ts, canonical_json, job_events,
-    operation_label, text_reads_as,
+    JobId, JobSpec, LineTable, LockMode, LogLine, NodeIdentity, NodeManifest, Note, Pid,
+    ProcessState, RunPhase, SYS_MEM_READ, SYS_MEM_WRITE, Schema, TraceEvent, Ts, canonical_json,
+    job_events, operation_label, text_reads_as,
 };
 use grusmi_core::process::{Life, ProcessInfo};
 use grusmi_core::{Registry, ToolInfo};
@@ -592,19 +593,25 @@ pub struct Described {
 #[derive(PartialEq)]
 enum Duty {
     Core(Box<CoreSpec>),
-    Device(Vec<ToolInfo>),
+    Device {
+        tools: Vec<ToolInfo>,
+        identity: Option<Box<NodeIdentity>>,
+    },
 }
 
 fn duty(node: &NodeManifest, external: &External) -> Result<Duty, String> {
     if node.class == DriverClass::Core {
         return node.core_spec().map(Box::new).map(Duty::Core);
     }
-    build_devices(std::slice::from_ref(node), external)
-        .map(|table| Duty::Device(table.tool_infos()))
+    build_devices(std::slice::from_ref(node), external).map(|table| Duty::Device {
+        tools: table.tool_infos(),
+        identity: table.identity_of(&node.name).cloned().map(Box::new),
+    })
 }
 
 fn turned_confidential(before: &Duty, after: &Duty) -> BTreeSet<String> {
-    let (Duty::Device(before), Duty::Device(after)) = (before, after) else {
+    let (Duty::Device { tools: before, .. }, Duty::Device { tools: after, .. }) = (before, after)
+    else {
         return BTreeSet::new();
     };
     let is_open = |info: &ToolInfo| info.confidentiality == Confidentiality::Public;
@@ -1508,7 +1515,7 @@ impl Daemon {
                 "program `{program}` at digest {digest} is revoked; install and approve a new version to run it"
             )));
         }
-        if let Some(problem) = self.outdated(executable) {
+        if let Some(problem) = self.outdated_as(executable, |worse| worse.told) {
             return Err(ApiError::FailedPrecondition(problem));
         }
         Ok(executable.clone())
@@ -2305,7 +2312,7 @@ impl Daemon {
         .and_then(|executable| self.check_leave(&executable).map(|()| executable))
         .map_err(program_error)?;
         executable.pin_commands(&self.commands());
-        executable.pin_operations(&|op| self.offered(op));
+        executable.pin_operations(&|op| self.offer(op));
         let digest = executable.digest();
         if let Some(approve) = approve {
             mismatch(&digest, approve, "program", &executable.name, NOT_APPROVED)?;
@@ -2359,8 +2366,12 @@ impl Daemon {
         Ok(())
     }
 
+    fn offer(&self, op: &str) -> Option<Offer<'_>> {
+        self.engine.devices().offer_of(op)
+    }
+
     fn offered(&self, op: &str) -> Option<&OpSpec> {
-        self.engine.devices().specs().find(|spec| spec.name == op)
+        self.offer(op).map(|offer| offer.spec)
     }
 
     fn phrases(&self) -> Result<Phrases, RpcError> {
@@ -2461,12 +2472,12 @@ impl Daemon {
 
     fn is_as_shown(&self, executable: &Executable) -> bool {
         executable.outdated_command(&self.commands()).is_none()
-            && executable.has_the_operations(&|op| self.offered(op))
+            && executable.has_the_operations(&|op| self.offer(op))
     }
 
     fn renewed(&self, executable: &Executable) -> Option<Executable> {
         let mut renewed = executable.with_current_commands(&self.commands())?;
-        renewed.pin_operations(&|op| self.offered(op));
+        renewed.pin_operations(&|op| self.offer(op));
         self.check_program(&renewed).ok()?;
         Some(renewed)
     }
@@ -2544,10 +2555,11 @@ impl Daemon {
             .unwrap_or_default()
     }
 
-    fn changed_since(&self, executable: &Executable) -> Option<String> {
+    fn changed_since(&self, executable: &Executable) -> Option<Worsening> {
         executable
             .outdated_command(&self.commands())
-            .or_else(|| executable.worse_operation(&|op| self.offered(op)))
+            .map(|told| Worsening { told, values: None })
+            .or_else(|| executable.worse_operation(&|op| self.offer(op)))
     }
 
     fn forbidden(&self, executable: &Executable) -> Option<String> {
@@ -2559,14 +2571,20 @@ impl Daemon {
     }
 
     fn outdated(&self, executable: &Executable) -> Option<String> {
+        self.outdated_as(executable, |worse| worse.to_string())
+    }
+
+    fn outdated_as(
+        &self,
+        executable: &Executable,
+        told: impl Fn(Worsening) -> String,
+    ) -> Option<String> {
         let name = &executable.name;
-        let command = executable.outdated_command(&self.commands());
-        if command.is_none()
-            && let Some(problem) = self.forbidden(executable)
-        {
+        let is_command = executable.outdated_command(&self.commands()).is_some();
+        if !is_command && let Some(problem) = self.forbidden(executable) {
             return Some(format!("program `{name}`: {problem}"));
         }
-        let problem = command.or_else(|| self.changed_since(executable))?;
+        let problem = told(self.changed_since(executable)?);
         let remedy = if self.programs.staged(name).is_some() {
             "see the change and approve it in grusmi inbox"
         } else {

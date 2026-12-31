@@ -16,7 +16,7 @@ use crate::{
     has_syscall_prefix, is_syscall, join_with, normalize_word, valid_class_name, valid_variable,
 };
 
-pub const EXE_FORMAT: u32 = 12;
+pub const EXE_FORMAT: u32 = 13;
 
 const FILE_ACTIONS: [&str; 5] = ["read", "write", "list", COPY, COMPARE];
 const COPY: &str = "copy";

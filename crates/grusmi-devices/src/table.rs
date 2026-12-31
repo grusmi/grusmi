@@ -5,7 +5,11 @@ use std::time::Duration;
 use grusmi_abi::destinations::{admits, is_address, listed};
 use grusmi_abi::device::{OpClass, OpSpec};
 use grusmi_abi::exe::lists_a_folder;
-use grusmi_abi::{Confidentiality, CpuError, FILES_DRIVER, JobId, normalize_path, operation_label};
+use grusmi_abi::operations::Offer;
+use grusmi_abi::{
+    Confidentiality, CpuError, FILES_DRIVER, JobId, NodeIdentity, NodeManifest, normalize_path,
+    operation_label,
+};
 use grusmi_core::{ToolInfo, clean_target, framed_result, refused_target};
 use grusmi_hal::{DeviceCall, DeviceDriver, DriverError, IMAGES_FLAG, RESOLVE_FLAG};
 use serde_json::{Value, json};
@@ -47,6 +51,7 @@ pub struct JobDevices<'t> {
 pub struct DeviceTable {
     ops: BTreeMap<String, Entry>,
     digests: BTreeMap<String, String>,
+    identities: BTreeMap<String, NodeIdentity>,
 }
 
 impl DeviceTable {
@@ -105,6 +110,23 @@ impl DeviceTable {
             );
         }
         Ok(())
+    }
+
+    pub fn identify(&mut self, node: &NodeManifest) {
+        let identity = node.identity(&self.specs_of(&node.name));
+        self.identities.insert(node.name.clone(), identity);
+    }
+
+    pub fn identity_of(&self, node: &str) -> Option<&NodeIdentity> {
+        self.identities.get(node)
+    }
+
+    pub fn offer_of(&self, op: &str) -> Option<Offer<'_>> {
+        let entry = self.ops.get(op)?;
+        Some(Offer {
+            spec: &entry.spec,
+            node: self.identity_of(&entry.node),
+        })
     }
 
     pub fn let_commit(&mut self, node: &str, ops: &[String]) -> Result<(), String> {

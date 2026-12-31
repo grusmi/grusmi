@@ -12,7 +12,7 @@ use crate::fitting::{ScreenLine, fitted};
 use crate::live::printable;
 use crate::render::{
     action_lines, allow_lines, command_lines, copy_lines, flow_lines, input_lines, model_lines,
-    permission_block, what_goes_through,
+    permission_block, through_lines, what_goes_through,
 };
 
 const WAITING: &str = "pending approval";
@@ -240,6 +240,7 @@ fn seen(subject: &Subject<'_>) -> Seen {
     let is_new = subject.previous.is_none() && !subject.is_approved;
     let does = [
         action_lines(review),
+        through_lines(review),
         command_lines(review),
         input_lines(review),
     ];

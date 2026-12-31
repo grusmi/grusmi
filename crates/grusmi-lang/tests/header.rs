@@ -4,7 +4,7 @@ use grusmi_abi::{Range, Schema};
 use support::compile;
 
 const HELLO: &str = include_str!("../../../sdk/go/e2e/testdata/hello.grus");
-const HELLO_DIGEST: &str = "b0f43793879faa6d73bfb6c25fa8a774cb60b3c64bc5ee22b7c08f3b0dfd9322";
+const HELLO_DIGEST: &str = "307d4ff9263c821be1f4519df1a93d6c8630d30883684225b24a28c802574502";
 
 #[test]
 fn a_minimal_program_compiles() {
