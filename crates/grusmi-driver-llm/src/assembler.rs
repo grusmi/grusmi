@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
-use grusmi_abi::{CpuError, Finish, Usage};
+use grusmi_abi::{CpuError, Finish, ToolCall, Usage};
 use grusmi_driver::redact::Redactor;
 use grusmi_hal::{CALLS_LIMIT, CoreEvent, DriverError, too_large, within_arguments};
 use serde_json::{Map, Value, json};
 
 use crate::completions::Dialect;
 use crate::echo::Origin;
+use crate::names::Names;
 use crate::wire::{classify_status, finish_of, parse_tool_call, usage_of};
 use crate::{Answer, permanent_driver};
 
@@ -87,6 +88,7 @@ type Slot = (u64, usize);
 
 pub struct Assembler<D> {
     origin: Origin,
+    names: Names,
     dialect: PhantomData<D>,
     redactor: Redactor,
     calls: BTreeMap<Slot, PartialCall>,
@@ -99,7 +101,13 @@ fn status_named(name: &str) -> Option<u16> {
     Some(match name {
         "invalid_request_error" => 400,
         "authentication_error" | "invalid_api_key" => 401,
-        "billing_error" | "insufficient_quota" => 402,
+        "billing_error"
+        | "insufficient_quota"
+        | "credit_balance_exhausted"
+        | "organization_spend_limit_exceeded"
+        | "project_spend_limit_exceeded"
+        | "api_key_spend_limit_exceeded"
+        | "organization_usage_limit_exceeded" => 402,
         "permission_error" => 403,
         "not_found_error" | "model_not_found" => 404,
         "context_length_exceeded" => 413,
@@ -147,6 +155,7 @@ impl<D: Dialect> Assembler<D> {
     pub fn new(origin: Origin, redactor: Redactor) -> Assembler<D> {
         Assembler {
             origin,
+            names: Names::verbatim(),
             dialect: PhantomData,
             redactor,
             calls: BTreeMap::new(),
@@ -154,6 +163,11 @@ impl<D: Dialect> Assembler<D> {
             reason: None,
             done: false,
         }
+    }
+
+    pub fn naming(mut self, names: Names) -> Assembler<D> {
+        self.names = names;
+        self
     }
 
     fn within_limits(&self) -> Result<(), DriverError> {
@@ -206,10 +220,10 @@ impl<D: Dialect> Answer for Assembler<D> {
             self.calls.entry(slot).or_default().join::<D>(piece);
             self.within_limits()?;
         }
-        let text = delta
-            .and_then(|delta| delta.get("content"))
-            .and_then(Value::as_str)
-            .filter(|text| !text.is_empty());
+        let text = ["content", "refusal"]
+            .iter()
+            .filter_map(|field| delta?.get(field)?.as_str())
+            .find(|text| !text.is_empty());
         Ok(text
             .map(|text| CoreEvent::Text(text.to_owned()))
             .into_iter()
@@ -260,7 +274,10 @@ impl<D: Dialect> Answer for Assembler<D> {
             if let Some(data) = call.kept {
                 kept.insert(parsed.id.clone(), data);
             }
-            events.push(CoreEvent::ToolCall(parsed));
+            events.push(CoreEvent::ToolCall(ToolCall {
+                name: self.names.ours(&parsed.name),
+                ..parsed
+            }));
         }
         if !kept.is_empty() {
             events.push(CoreEvent::Echo(self.origin.seal(&Value::Object(kept))));

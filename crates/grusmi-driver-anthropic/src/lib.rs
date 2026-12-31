@@ -1,5 +1,4 @@
 mod answer;
-mod names;
 mod wire;
 
 use grusmi_abi::{CpuError, CpuRequest};
@@ -8,8 +7,10 @@ use grusmi_driver_llm::echo::Origin;
 use grusmi_driver_llm::{Outgoing, RemoteModel, Settings};
 use http::{HeaderName, HeaderValue};
 
+const LONGEST_NAME: usize = 128;
+
 pub use answer::Reply;
-pub use names::Names;
+pub use grusmi_driver_llm::names::Names;
 pub use wire::request_body;
 
 const API_KEY: HeaderName = HeaderName::from_static("x-api-key");
@@ -58,7 +59,7 @@ impl grusmi_driver_llm::Provider for Messages {
     fn answer(&self, request: &CpuRequest, redactor: &Redactor) -> Reply {
         Reply::new(
             self.origin.clone(),
-            Names::of(&request.tools),
+            Names::of(&request.tools, LONGEST_NAME),
             redactor.clone(),
         )
     }

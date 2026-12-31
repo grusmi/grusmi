@@ -78,3 +78,9 @@ fn the_package_is_named_after_the_provider() {
     assert_eq!(GeminiDialect::NAME, "gemini");
     assert_eq!(Gemini::manifest().driver, "gemini");
 }
+
+#[test]
+fn gemini_reads_the_names_of_the_tools_as_they_are() {
+    let calls = calls_sent(MODEL, answered());
+    assert_eq!(calls[0]["function"]["name"], "fs.read");
+}

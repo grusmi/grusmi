@@ -1,5 +1,5 @@
 ---
-source: 'af91b9355b2c'
+source: 'cd20fd5e1549'
 title: Modelos y nodos
 description: Cómo conectar modelos y dispositivos, qué declara un nodo y qué drivers existen.
 ---
@@ -52,6 +52,14 @@ concurrency = 1
 - `max_confidentiality` dice hasta dónde confías tus datos a ese servidor. No tiene valor por defecto: tienes que decidirlo.
 - `context_window` tiene que ser la ventana real de tu servidor. El daemon la usa para saber qué cabe.
 - `[nodes.core]` es obligatorio, aunque esté vacío.
+
+### Con la propia OpenAI
+
+Con `base_url = "https://api.openai.com/v1"`, el driver se adapta a lo que pide esa API:
+
+- Envía el límite de una respuesta como `max_completion_tokens`. El ajuste `max_tokens_field` lo cambia.
+- Algunos modelos no llaman herramientas mientras razonan. Cuando el servidor lo dice, el driver repite la petición con `reasoning_effort` en `none`, y lo mantiene en los pasos con herramientas de ese nodo. Esos agentes se ejecutan sin razonamiento. Un modelo que no acepta `none` no puede ejecutar agentes.
+- Un límite de peticiones se reintenta después de la espera que pide el servidor. La falta de créditos o un tope de gasto, no: el paso falla y dice qué revisar.
 
 ## Claves
 

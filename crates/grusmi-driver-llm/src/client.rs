@@ -23,7 +23,7 @@ use tokio::sync::mpsc;
 
 use crate::sse::Decoder;
 use crate::wire::classify_status;
-use crate::{Answer, Outgoing, Provider, permanent_driver as permanent};
+use crate::{Answer, Outgoing, Provider, Refused, permanent_driver as permanent};
 
 const ANSWER_LIMIT: usize = 2 * (TEXT_LIMIT + ARGUMENTS_LIMIT);
 const LAST_EVENT: &str = "[DONE]";
@@ -283,26 +283,42 @@ impl<P: Provider> Session<P> {
             .map_err(|failure| classify(&failure))
     }
 
+    async fn accepted(&self, request: &CpuRequest) -> Result<Response<Incoming>, DriverError> {
+        let mut can_adapt = true;
+        loop {
+            let Outgoing { body, headers } = self.provider.request(request)?;
+            let response = self
+                .send(Method::POST, P::ROUTE, body.to_string().into(), headers)
+                .await?;
+            if response.status().is_success() {
+                return Ok(response);
+            }
+            let (head, answer) = response.into_parts();
+            let text = whole(answer).await.unwrap_or_default();
+            let refused = Refused {
+                status: head.status.as_u16(),
+                body: String::from_utf8_lossy(&text).into_owned(),
+            };
+            if can_adapt && self.provider.adapts(&refused, &body) {
+                can_adapt = false;
+                continue;
+            }
+            return Err(classify_status(
+                refused.status,
+                header(&head.headers, &RETRY_AFTER),
+                &refused.body,
+                &self.redactor,
+            )
+            .into());
+        }
+    }
+
     async fn generate(
         &self,
         request: &CpuRequest,
         sender: &mpsc::Sender<Produced>,
     ) -> Result<(), DriverError> {
-        let Outgoing { body, headers } = self.provider.request(request)?;
-        let response = self
-            .send(Method::POST, P::ROUTE, body.to_string().into(), headers)
-            .await?;
-        let (head, body) = response.into_parts();
-        if !head.status.is_success() {
-            let text = whole(body).await.unwrap_or_default();
-            return Err(classify_status(
-                head.status.as_u16(),
-                header(&head.headers, &RETRY_AFTER),
-                &String::from_utf8_lossy(&text),
-                &self.redactor,
-            )
-            .into());
-        }
+        let (head, body) = self.accepted(request).await?.into_parts();
         let kind = header(&head.headers, &CONTENT_TYPE).unwrap_or_default();
         let mut answer = self.provider.answer(request, &self.redactor);
         if is_event_stream(kind) {

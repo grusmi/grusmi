@@ -207,7 +207,7 @@ fn a_request_follows_the_messages_shape() {
 
 #[test]
 fn tool_names_are_translated_without_mixing_two_of_them() {
-    let names = Names::of(&[tool("fs.read"), tool("fs_read"), tool("sys_exit")]);
+    let names = Names::of(&[tool("fs.read"), tool("fs_read"), tool("sys_exit")], 128);
     let theirs = ["fs.read", "fs_read", "sys_exit"].map(|name| names.theirs(name));
     assert_eq!(theirs, ["fs_read", "fs_read_2", "sys_exit"]);
     for name in ["fs.read", "fs_read", "sys_exit"] {

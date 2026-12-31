@@ -2,10 +2,11 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use grusmi_abi::{CpuError, CpuRequest, Message, MessagePart, Role, ToolCall};
 use grusmi_driver_llm::echo::Origin;
+use grusmi_driver_llm::names::Names;
 use grusmi_driver_llm::permanent;
 use serde_json::{Map, Value, json};
 
-use crate::names::Names;
+use crate::LONGEST_NAME;
 
 const LONGEST_ANSWER: u32 = 32_000;
 const MOST_MARKS: usize = 4;
@@ -149,7 +150,7 @@ fn is_thought(message: &Value) -> bool {
 }
 
 pub fn request_body(origin: &Origin, request: &CpuRequest) -> Result<Value, CpuError> {
-    let names = Names::of(&request.tools);
+    let names = Names::of(&request.tools, LONGEST_NAME);
     let mut conversation = Conversation::default();
     let spare = request.cache_hints.len().saturating_sub(MOST_MARKS);
     let hints = &request.cache_hints[spare..];

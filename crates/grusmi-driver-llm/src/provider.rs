@@ -24,6 +24,18 @@ impl From<Value> for Outgoing {
     }
 }
 
+pub struct Refused {
+    pub status: u16,
+    pub body: String,
+}
+
+impl Refused {
+    pub fn param(&self) -> Option<String> {
+        let body: Value = serde_json::from_str(&self.body).ok()?;
+        body["error"]["param"].as_str().map(str::to_owned)
+    }
+}
+
 pub fn permanent(reason: impl Into<String>) -> CpuError {
     CpuError::Permanent {
         reason: reason.into(),
@@ -51,6 +63,10 @@ pub trait Provider: Sized + Send + Sync + 'static {
     }
 
     fn request(&self, request: &CpuRequest) -> Result<Outgoing, CpuError>;
+
+    fn adapts(&self, _refused: &Refused, _sent: &Value) -> bool {
+        false
+    }
 
     fn answer(&self, request: &CpuRequest, redactor: &Redactor) -> Self::Answer;
 

@@ -8,6 +8,8 @@ pub struct OpenAiDialect;
 
 impl Dialect for OpenAiDialect {
     const NAME: &'static str = "openai";
+    const LONGEST_NAME: Option<usize> = Some(64);
+    const TOOLS_CAN_TURN_REASONING_OFF: bool = true;
 
     fn limit_field(base_url: &str) -> LimitField {
         let is_openai = base_url

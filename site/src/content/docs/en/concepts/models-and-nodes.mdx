@@ -52,6 +52,14 @@ concurrency = 1
 - `context_window` has to be the real one of your server. The daemon uses it to know what fits.
 - `[nodes.core]` is required, even if it is empty.
 
+### With OpenAI itself
+
+With `base_url = "https://api.openai.com/v1"`, the driver adapts to what that API asks:
+
+- It sends the limit of an answer as `max_completion_tokens`. The setting `max_tokens_field` changes it.
+- Some models do not call tools while they reason. When the server says so, the driver repeats the request with `reasoning_effort` set to `none`, and keeps it for the steps with tools of that node. Those agents run without reasoning. A model that does not accept `none` cannot run agents.
+- A limit of requests is tried again after the wait that the server asks for. A lack of credits or a spending limit is not: the step fails and says what to check.
+
 ## Keys
 
 A key is never written in a node or in a program. The node names a secret, and the secret says where to read it:

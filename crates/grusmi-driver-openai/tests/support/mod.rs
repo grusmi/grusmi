@@ -2,6 +2,7 @@
 
 #[path = "../../../grusmi-egress/tests/support/mod.rs"]
 pub mod egress;
+pub mod strict;
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
