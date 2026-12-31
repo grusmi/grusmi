@@ -308,6 +308,28 @@ async fn the_node_takes_a_free_name_and_no_file_is_overwritten() {
 }
 
 #[tokio::test]
+async fn the_person_says_to_whom_a_driver_may_send() {
+    let world = World::new().await;
+    let ops = [("slack.send", "emit"), ("slack.upload", "emit")];
+    let node = NODE.replace("commit = [\"slack.delete\"]\n", "");
+    world.publish(1, &ops, &node, V1).await;
+    let said = world.add(V1, "y\ny\nn\n\n").await;
+    let failure = said.failure();
+    assert!(
+        failure.message.contains("needs the setting `channel`"),
+        "{}",
+        failure.message
+    );
+    fs::remove_file(world.path("shop/slack.toml")).unwrap();
+    let said = world.add(V1, "y\nn\n orders, news \ny\n").await;
+    let question = "to whom may slack.send and slack.upload send? channel, with commas";
+    assert!(said.done().contains(question), "{}", said.out);
+    let view = world.view().await;
+    let node = view.nodes.iter().find(|node| node.manifest.name == "slack");
+    assert_eq!(node.unwrap().manifest.settings["channel"], "orders, news");
+}
+
+#[tokio::test]
 async fn a_secret_that_is_missing_leaves_the_driver_and_says_how_to_go_on() {
     let world = World::new().await;
     let node = NODE.replace("commit =", "secrets = [\"slack_token\"]\ncommit =");

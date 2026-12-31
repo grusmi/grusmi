@@ -4,7 +4,7 @@ mod pack;
 mod project;
 mod release;
 
-pub use content::{Body, DriverBody, PartBody, read_body, read_suggestion};
+pub use content::{Body, DriverBody, PartBody, addressees, read_body, read_suggestion};
 pub use gzip::{compress, expand};
 pub use pack::{Folder, Packed, pack};
 pub use project::Project;

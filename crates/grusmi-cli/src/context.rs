@@ -244,14 +244,23 @@ impl Context<'_> {
     }
 
     pub(crate) fn asks(&mut self, question: &str, out: &mut impl Write) -> Result<bool, Failure> {
-        let question = ScreenLine::own(format!("{question} [y/N] "));
+        self.reads(&format!("{question} [y/N] "), out)
+            .map(|answer| says_yes(&answer))
+    }
+
+    pub(crate) fn reads(
+        &mut self,
+        question: &str,
+        out: &mut impl Write,
+    ) -> Result<String, Failure> {
+        let question = ScreenLine::own(question);
         let question = question.fitted(self.width()).join("\n");
         written(write!(out, "{question}").and_then(|()| out.flush()))?;
         let mut answer = String::new();
         self.input
             .read_line(&mut answer)
             .map_err(|error| Failure::daemon(format!("cannot read the answer: {error}")))?;
-        Ok(says_yes(&answer))
+        Ok(answer.trim().to_owned())
     }
 
     pub fn interactive(&self) -> bool {

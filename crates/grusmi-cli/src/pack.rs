@@ -8,7 +8,7 @@ use grusmi_abi::device::Manifest;
 use grusmi_abi::{NodeManifest, PackageContents};
 use grusmi_package::{
     ANY, ARCHITECTURES, Body, Folder, Kind, LICENSE, PROJECT_FILE, Packed, Project, README,
-    RELEASE_FILE, SUGGESTED_NODE, pack, part_files, read_body, read_suggestion,
+    RELEASE_FILE, SUGGESTED_NODE, addressees, pack, part_files, read_body, read_suggestion,
 };
 use grusmi_testing::{part_facts, test_part};
 use rustix::fs::{AtFlags, Mode, OFlags, open, openat, statat};
@@ -139,6 +139,11 @@ fn driver_lines(manifest: &Manifest, node: Option<&NodeManifest>) -> Vec<String>
         .iter()
         .flat_map(|(kind, list)| list.iter().map(move |one| format!("    {kind} {one}")))
         .collect();
+    let sends = addressees(manifest);
+    let sends = sends
+        .keys()
+        .map(|name| format!("    to whom it may send: {name}"));
+    let asked: Vec<String> = asked.into_iter().chain(sends).collect();
     let name = &node.name;
     lines.push(if asked.is_empty() {
         format!("  suggested node `{name}`: it asks for nothing")

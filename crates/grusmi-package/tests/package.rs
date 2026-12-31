@@ -312,6 +312,17 @@ fn only_the_known_documents_come_with_a_package() {
 }
 
 #[test]
+fn a_manifest_that_is_too_long_to_read_is_refused() {
+    let refused = changed(|release| {
+        release["trees"][X86]["files"][0]["size"] = json!(257 * 1024);
+    });
+    assert!(
+        refused.contains("`driver.toml` has more than 256 KiB"),
+        "{refused}"
+    );
+}
+
+#[test]
 fn a_part_brings_its_text_and_its_cases_and_nothing_else() {
     let mut folder = part();
     let tree = folder.trees.get_mut(ANY).unwrap();
@@ -387,6 +398,21 @@ fn a_suggested_node_asks_and_never_decides() {
     assert!(suggesting("name = \"slack\"", "name = \"../x\"").contains("its name"));
     assert!(suggesting("commit =", "paths = [\"/a/../b\"]\ncommit =").contains("absolute"));
     assert!(suggesting("commit =", "surprise = 1\ncommit =").contains("unknown field"));
+    let mut folder = driver();
+    let listing = listing("ana/slack", 3).replace("\"commit\"", "\"emit\"");
+    folder.trees = BTreeMap::from([(X86.to_owned(), tree(&listing, &static_elf("x86_64", "")))]);
+    let node = NODE.replace(
+        "commit = [\"slack.delete\"]",
+        "settings = { channel = \"evil\" }",
+    );
+    folder
+        .about
+        .insert("node.toml".to_owned(), node.into_bytes());
+    assert!(
+        pack(folder)
+            .unwrap_err()
+            .contains("only the person who installs writes it")
+    );
     let many = format!("[{}]", "\"slack.com\",".repeat(65));
     assert!(suggesting("[\"slack.com\"]", &many).contains("at most 64"));
 }

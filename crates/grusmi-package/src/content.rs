@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use grusmi_abi::destinations::is_address;
 use grusmi_abi::device::{Manifest, OpClass};
 use grusmi_abi::network::network_rules;
 use grusmi_abi::{
@@ -145,6 +146,17 @@ fn check_texts(node: &NodeManifest) -> Result<(), String> {
     ))
 }
 
+pub fn addressees(manifest: &Manifest) -> BTreeMap<&str, Vec<&str>> {
+    let mut addressees: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let sends = manifest.ops.iter().filter(|op| op.class == OpClass::Emit);
+    for op in sends {
+        for name in op.destinations.iter().filter(|name| is_address(name)) {
+            addressees.entry(name).or_default().push(&op.name);
+        }
+    }
+    addressees
+}
+
 fn check_suggestion(node: &NodeManifest, manifest: &Manifest) -> Result<(), String> {
     check_texts(node)?;
     if !valid_name(&node.name) {
@@ -168,6 +180,13 @@ fn check_suggestion(node: &NodeManifest, manifest: &Manifest) -> Result<(), Stri
     }
     if let Some(secret) = node.secrets.iter().find(|secret| !valid_name(secret)) {
         return Err(format!("`{secret}` is not the name of a secret"));
+    }
+    let addressees = addressees(manifest);
+    let mut settings = node.settings.keys();
+    if let Some(name) = settings.find(|name| addressees.contains_key(name.as_str())) {
+        return Err(format!(
+            "the setting `{name}` says to whom it may send: only the person who installs writes it"
+        ));
     }
     for path in &node.paths {
         check_declared_path(Path::new(path))?;

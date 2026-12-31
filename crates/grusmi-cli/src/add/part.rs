@@ -155,7 +155,7 @@ fn how_to_use(name: &str, facts: &PartFacts) -> Vec<ScreenLine> {
         return lines;
     }
     lines.push(ScreenLine::own(
-        "It asks for more than thinking. With the nodes of its cases, the header of your program would need the lines below; without them it does not compile, and the error has the ones for your nodes:",
+        "It does more than think, so your program needs these lines in its header. They are for the nodes of its cases: if yours have other names, the compiler tells you the right ones.",
     ));
     let allows = facts.allows.iter();
     lines.extend(allows.map(|allow| ScreenLine::own(format!("  {allow}"))));

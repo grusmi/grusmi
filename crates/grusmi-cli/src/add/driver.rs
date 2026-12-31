@@ -110,7 +110,7 @@ pub(crate) async fn add(
         match &incoming.suggestion {
             Some(suggestion) if asks && *consent == Consent::Asked => {
                 print_text(out, &text.join("\n"))?;
-                text = offer(suggestion, &view, place, context, out).await?;
+                text = offer(suggestion, &body.manifest, &view, place, context, out).await?;
             }
             suggestion => {
                 text.push(

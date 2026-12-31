@@ -27,6 +27,7 @@ const SCHEMA: u32 = 1;
 const KIB: u64 = 1024;
 const LARGEST_TEXT: u64 = 64 * KIB;
 const LARGEST_NODE: u64 = 16 * KIB;
+const LARGEST_MANIFEST: u64 = 256 * KIB;
 const LARGEST_CASES: u64 = 256 * KIB;
 const LARGEST_COMPRESSED_TREE: u64 = 16 * KIB * KIB;
 const LONGEST_PATH: usize = 200;
@@ -314,6 +315,7 @@ impl Release {
             let manifest = tree
                 .file(PACKAGE_MANIFEST)
                 .ok_or_else(|| format!("{architecture} does not bring `{PACKAGE_MANIFEST}`"))?;
+            check_size(manifest, LARGEST_MANIFEST)?;
             manifests.insert(&manifest.sha256);
         }
         match manifests.len() {

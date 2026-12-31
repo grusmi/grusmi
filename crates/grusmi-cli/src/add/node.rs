@@ -2,8 +2,11 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use grusmi_abi::NodeManifest;
+use grusmi_abi::device::Manifest;
 use grusmi_abi::network::NetworkRule;
 use grusmi_abi::registry::RegistryView;
+
+use grusmi_package::addressees;
 
 use super::files::Place;
 use crate::context::Context;
@@ -46,6 +49,7 @@ fn accepted(
 
 pub(crate) async fn offer(
     suggestion: &NodeManifest,
+    manifest: &Manifest,
     view: &RegistryView,
     place: &Place,
     context: &mut Context<'_>,
@@ -65,7 +69,8 @@ pub(crate) async fn offer(
         &suggestion.paths,
         &suggestion.commit,
     ];
-    let end = if asked.iter().all(|list| list.is_empty()) {
+    let addressees = addressees(manifest);
+    let end = if addressees.is_empty() && asked.iter().all(|list| list.is_empty()) {
         "It asks for nothing."
     } else {
         "Allow each thing:"
@@ -87,6 +92,16 @@ pub(crate) async fn offer(
     node.paths = accepted(node.paths, to_open, context, out)?;
     let to_commit = |op: &str| format!("use {op}, which cannot be undone?");
     node.commit = accepted(node.commit, to_commit, context, out)?;
+    for (setting, ops) in &addressees {
+        let question = format!(
+            "  to whom may {} send? {setting}, with commas between them: ",
+            ops.join(" and ")
+        );
+        let answer = context.reads(&question, out)?;
+        if !answer.is_empty() {
+            node.settings.insert((*setting).to_owned(), answer);
+        }
+    }
     let written = toml::to_string(&node)
         .map_err(|error| Failure::usage(format!("cannot write {file}: {error}")))?;
     place.write(&file, written.as_bytes())?;
