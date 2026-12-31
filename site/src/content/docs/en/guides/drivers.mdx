@@ -20,6 +20,8 @@ Each operation has a name, a class, its parameters and the phrases that programs
 
 <Program src="examples/tictactoe/src/lib.rs" />
 
+Programs do not see `game` because the driver says it, but because the node is called `game`: in a node called `table`, the operation is `table.place`.
+
 The class decides how it is treated:
 
 | Class | For | Example |

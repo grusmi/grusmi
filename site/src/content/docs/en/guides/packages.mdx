@@ -23,6 +23,8 @@ You see its whole text, and every line of it starts with `|`. If you accept, the
 
 Copying gives no permission. The program that uses the part needs an `Allow` line for each thing it does besides thinking, and you approve the whole program, as always.
 
+If the part uses a node, its author does not know the name of yours. The lines that you see have the name in its cases: write yours, and [that chooses the node](/guides/parts/#parts-by-others). If the text of the part names a node, the command says so: then you need one with that name.
+
 ## A driver
 
 <Terminal from="packages/driver" />
@@ -31,7 +33,9 @@ There are two approvals: the driver and its node. A driver without a node does n
 
 Nothing in the package runs while you add it. The driver starts the first time a program uses it, already [isolated](/security/#how-a-driver-is-isolated).
 
-If you already have a node for that driver, it is not changed.
+The name of the node starts its operations: `slack.send` in a node called `slack`. If you already have a node with that name for something else, the new one is `slack_2`, and its operation is `slack_2.send`.
+
+If you already have a node for that driver, it is not changed. For a second account, copy its file with another name and add it with `%ctl% node add`.
 
 ## What to look at
 

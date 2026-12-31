@@ -7,7 +7,7 @@ This is a starting point for a driver that lives in its own repository. It has o
 1. Copy this folder to a new repository. Its owner on GitHub must be the owner in the name of the driver: `ana/slack` is published from `github.com/ana/…`.
 2. Change `your-name/words` in `package.toml`, `node.toml` and `src/lib.rs`. A test checks that they agree.
 3. Write your operations in `src/lib.rs`. If you rename the binary, change it in `Cargo.toml`, `src/main.rs` and `build.sh`.
-4. In `node.toml`, ask only for the network, secrets and paths that it needs. It is a suggestion: whoever installs the driver accepts each one.
+4. In `node.toml`, ask only for the network, secrets and paths that it needs. It is a suggestion: whoever installs the driver accepts each one. The `name` of the node starts the operations, so it has no hyphens. In `commit`, write the operations with that name, such as `words.erase`.
 5. Run `cargo test` and commit the `Cargo.lock` that it writes.
 
 ## Try it on your machine

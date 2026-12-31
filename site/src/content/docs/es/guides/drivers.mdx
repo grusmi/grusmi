@@ -1,5 +1,5 @@
 ---
-source: '4c91cc9c322f'
+source: '46586beefe31'
 title: Escribir un driver
 description: Enseñarle líneas nuevas al daemon con un proceso aparte en Rust, con un juego pequeño de ejemplo.
 ---
@@ -20,6 +20,8 @@ Los drivers se escriben en Rust. Las bibliotecas no están en crates.io: un driv
 Cada operación tiene un nombre, una clase, sus parámetros y las frases que usarán los programas. Este es el archivo completo:
 
 <Program src="examples/tictactoe/src/lib.rs" />
+
+Los programas no ven `game` porque lo diga el driver, sino porque el nodo se llama `game`: en un nodo llamado `table`, la operación es `table.place`.
 
 La clase decide cómo se trata:
 

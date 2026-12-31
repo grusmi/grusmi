@@ -1,5 +1,5 @@
 ---
-source: '5c7eccf733ba'
+source: '1993bc262c17'
 title: Publicar un driver o una parte
 description: Prepara un paquete, compruébalo en tu máquina y publícalo en una versión de GitHub para que otros lo agreguen.
 ---
@@ -47,6 +47,8 @@ network = ["slack.com"]
 commit = ["slack.delete"]
 ```
 
+Se escribe como cualquier otro nodo. Su `name` no lleva guiones, porque es el comienzo de las operaciones, y `commit` usa ese nombre: `slack.delete` en el nodo `slack`. Si el nodo termina con otro nombre, `%ctl% add` lo cambia también en `commit`.
+
 Quien lo instala acepta cada cosa por separado, así que pide solo lo que uses. `max_confidentiality` es siempre `public`: subirlo lo decide quien instala. Esa persona también escribe a quién puede enviar el driver, así que `node.toml` no puede decirlo.
 
 ## Empaquétalo
@@ -64,6 +66,10 @@ LC_ALL=C sha256sum driver.toml slack | sha256sum
 ```
 
 Prueba el paquete antes de publicarlo, con `%ctl% add` y la carpeta.
+
+## Una parte para otros
+
+No nombres un nodo en su texto: escribe `Send {reply} to team@example.com`, sin `, using mail`. Así, el programa de cada persona elige el nodo. Un agente que usa un nodo siempre lo nombra, así que di en el `README.md` qué nombre necesita. `%ctl% pack` te avisa en los dos casos.
 
 ## Publícalo
 

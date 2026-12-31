@@ -46,6 +46,8 @@ network = ["slack.com"]
 commit = ["slack.delete"]
 ```
 
+It is written like any other node. Its `name` has no hyphens, because it starts the operations, and `commit` uses that name: `slack.delete` in the node `slack`. If the node ends up with another name, `%ctl% add` changes it in `commit` too.
+
 Whoever installs it accepts each thing separately, so ask only for what you use. `max_confidentiality` is always `public`: only the person who installs it can raise it. That person also writes to whom the driver may send, so `node.toml` cannot say it.
 
 ## Pack it
@@ -63,6 +65,10 @@ LC_ALL=C sha256sum driver.toml slack | sha256sum
 ```
 
 Try the package before publishing it, with `%ctl% add` and the folder.
+
+## A part for others
+
+Do not name a node in its text: write `Send {reply} to team@example.com`, without `, using mail`. That way, the program of each person chooses the node. An agent that uses a node always names it, so say in the `README.md` which name it needs. `%ctl% pack` warns you about both.
 
 ## Publish it
 

@@ -1,5 +1,5 @@
 ---
-source: '892851a1da91'
+source: '6d869208d5c8'
 title: Agregar lo que escribieron otros
 description: Cómo agregar un driver o una parte desde su dirección, qué leer antes de aceptar y qué se comprueba.
 ---
@@ -24,6 +24,8 @@ Ves su texto entero, y cada una de sus líneas empieza con `|`. Si aceptas, la p
 
 Copiar no da ningún permiso. El programa que usa la parte necesita una línea `Allow` por cada cosa que ella hace además de pensar, y apruebas el programa entero, como siempre.
 
+Si la parte usa un nodo, su autor no conoce el nombre del tuyo. Las líneas que ves llevan el nombre de sus casos: escribe el tuyo, y [eso elige el nodo](/es/guides/parts/#partes-de-otras-personas). Si el texto de la parte nombra un nodo, el comando lo dice: entonces necesitas uno con ese nombre.
+
 ## Un driver
 
 <Terminal from="packages/driver" />
@@ -32,7 +34,9 @@ Son dos aprobaciones: el driver y su nodo. Un driver sin nodo no hace nada. Su a
 
 Nada del paquete se ejecuta al agregarlo. El driver arranca la primera vez que un programa lo usa, ya [aislado](/es/security/#cómo-se-aísla-un-driver).
 
-Si ya tienes un nodo de ese driver, no cambia.
+El nombre del nodo es el comienzo de sus operaciones: `slack.send` en un nodo llamado `slack`. Si ya tienes un nodo con ese nombre para otra cosa, el nuevo es `slack_2`, y su operación es `slack_2.send`.
+
+Si ya tienes un nodo de ese driver, no cambia. Para una segunda cuenta, copia su archivo con otro nombre y agrégalo con `%ctl% node add`.
 
 ## En qué fijarte
 
