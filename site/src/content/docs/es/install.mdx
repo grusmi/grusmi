@@ -1,44 +1,52 @@
 ---
-source: '301c9f71b48a'
+source: 'ce44772d5332'
 title: Instalación
-description: Compila el daemon, su comando y sus drivers desde el código, y comprueba el resultado.
+description: Descarga el daemon, su comando y sus drivers, o compílalos desde el código, y comprueba el resultado.
 ---
 
 import Terminal from '../../../components/Terminal.astro';
 import Facts from '../../../components/Facts.astro';
 
-Todavía no hay paquetes. Se compila desde el código fuente.
+Descárgalo listo para usar o compílalo desde el código fuente.
 
 <Facts />
 
 ## Qué necesitas
 
 - Linux en x86-64. Se ha probado en Fedora 44, en una sola máquina.
-- Rust 1.98.1 con `rustup`. El repositorio fija esa versión y `rustup` la descarga.
 - Un servidor de modelos, para trabajar de verdad: uno compatible con la API de OpenAI, Gemini o Anthropic. El [primer programa](/es/first-program/) no necesita ninguno.
 - Podman, solo si tus programas ejecutan [comandos en contenedores](/es/guides/commands/).
 
-## Compilar
+## Descargar
+
+```sh
+curl -LO %repository%/releases/download/v%version%/%crate%-%version%-x86_64-linux.tar.gz
+curl -LO %repository%/releases/download/v%version%/%crate%-%version%-x86_64-linux.tar.gz.sha256
+sha256sum -c %crate%-%version%-x86_64-linux.tar.gz.sha256
+tar -xzf %crate%-%version%-x86_64-linux.tar.gz
+mkdir -p ~/.local/bin ~/drivers
+cp %crate%-%version%-x86_64-linux/bin/* ~/.local/bin/
+cp -r %crate%-%version%-x86_64-linux/drivers/. ~/drivers/
+```
+
+Comprueba que `~/.local/bin` está en tu `PATH`.
+
+- **Qué trae:** el daemon, su comando, los drivers, `%launcher%`, el programa pequeño que aísla cada driver antes de arrancarlo, y `%fakeModel%`, que ocupa el lugar de un modelo en el [primer programa](/es/first-program/).
+- **Los cuatro binarios van juntos:** el daemon no busca el lanzador en `PATH`.
+- **De dónde sale:** GitHub construye y firma el archivo a partir del código público. Si tienes su comando `gh`, compruébalo con `gh attestation verify %crate%-%version%-x86_64-linux.tar.gz --owner %crate%`.
+
+## O compilarlo
+
+Necesitas Rust 1.98.1 con `rustup`. El repositorio fija esa versión y `rustup` la descarga.
 
 ```sh
 git clone %repository%
 cd %crate%
 cargo build --release -p %crate%-cli -p %daemon% -p %fakeModel%
 contrib/package-drivers.sh ~/drivers --release
-```
-
-El primer comando compila el daemon, su comando y `%fakeModel%`, que ocupa el lugar de un modelo en el [primer programa](/es/first-program/). El segundo compila los drivers y `%launcher%`, el programa pequeño que aísla cada driver antes de arrancarlo.
-
-## Colocar los archivos
-
-Los cuatro binarios van en la misma carpeta: el daemon no busca el lanzador en `PATH`.
-
-```sh
 mkdir -p ~/.local/bin
 cp target/release/%ctl% target/release/%daemon% target/release/%fakeModel% ~/drivers/%launcher% ~/.local/bin/
 ```
-
-Comprueba que `~/.local/bin` está en tu `PATH`.
 
 ## Arrancar y comprobar
 

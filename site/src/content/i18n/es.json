@@ -141,7 +141,7 @@
   "home.interrupted.more": "Qué pasa con cada tipo de paso",
   "home.end.title": "Ponla de guardia",
   "home.end.models": "Funciona con Claude, Gemini, las API compatibles con OpenAI y modelos en tu máquina.",
-  "home.end.early": "Proyecto temprano, para Linux: se compila desde el código, se ha probado en una sola máquina y no tiene auditoría externa.",
+  "home.end.early": "Proyecto temprano, para Linux: se ha probado en una sola máquina y no tiene auditoría externa.",
   "home.end.what": "Qué es y qué no es",
   "home.end.install": "Instalación",
   "home.end.limits": "Los límites de su seguridad",

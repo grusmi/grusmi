@@ -1,43 +1,51 @@
 ---
 title: Install
-description: Build the daemon, its command and its drivers from source, and check the result.
+description: Download the daemon, its command and its drivers, or build them from source, and check the result.
 ---
 
 import Terminal from '../../../components/Terminal.astro';
 import Facts from '../../../components/Facts.astro';
 
-There are no packages yet. You build it from its source code.
+Download it ready to use, or build it from its source code.
 
 <Facts />
 
 ## What you need
 
 - Linux on x86-64. It has been tested on Fedora 44, on one machine.
-- Rust 1.98.1 with `rustup`. The repository pins that version and `rustup` fetches it.
 - A model server, for real work: one compatible with the OpenAI API, Gemini or Anthropic. The [first program](/first-program/) does not need any.
 - Podman, only if your programs run [commands in containers](/guides/commands/).
 
-## Build
+## Download
+
+```sh
+curl -LO %repository%/releases/download/v%version%/%crate%-%version%-x86_64-linux.tar.gz
+curl -LO %repository%/releases/download/v%version%/%crate%-%version%-x86_64-linux.tar.gz.sha256
+sha256sum -c %crate%-%version%-x86_64-linux.tar.gz.sha256
+tar -xzf %crate%-%version%-x86_64-linux.tar.gz
+mkdir -p ~/.local/bin ~/drivers
+cp %crate%-%version%-x86_64-linux/bin/* ~/.local/bin/
+cp -r %crate%-%version%-x86_64-linux/drivers/. ~/drivers/
+```
+
+Check that `~/.local/bin` is in your `PATH`.
+
+- **What it brings:** the daemon, its command, the drivers, `%launcher%`, the small program that isolates each driver before it starts, and `%fakeModel%`, which takes the place of a model in the [first program](/first-program/).
+- **Keep the four binaries together:** the daemon does not look for the launcher in `PATH`.
+- **Where it comes from:** GitHub builds and signs the file from the public code. If you have its `gh` command, check it with `gh attestation verify %crate%-%version%-x86_64-linux.tar.gz --owner %crate%`.
+
+## Or build it
+
+You need Rust 1.98.1 with `rustup`. The repository pins that version and `rustup` fetches it.
 
 ```sh
 git clone %repository%
 cd %crate%
 cargo build --release -p %crate%-cli -p %daemon% -p %fakeModel%
 contrib/package-drivers.sh ~/drivers --release
-```
-
-The first command builds the daemon, its command and `%fakeModel%`, which takes the place of a model in the [first program](/first-program/). The second one builds the drivers and `%launcher%`, the small program that isolates each driver before it starts.
-
-## Put them in place
-
-The four binaries go in the same folder: the daemon does not look for the launcher in `PATH`.
-
-```sh
 mkdir -p ~/.local/bin
 cp target/release/%ctl% target/release/%daemon% target/release/%fakeModel% ~/drivers/%launcher% ~/.local/bin/
 ```
-
-Check that `~/.local/bin` is in your `PATH`.
 
 ## Start and check
 

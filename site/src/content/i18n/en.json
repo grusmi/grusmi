@@ -140,7 +140,7 @@
   "home.interrupted.more": "What happens to each kind of step",
   "home.end.title": "Put it on guard",
   "home.end.models": "It works with Claude, Gemini, the APIs compatible with OpenAI and models on your own machine.",
-  "home.end.early": "An early project, for Linux: it is built from source, has been tested on one machine and has had no external audit.",
+  "home.end.early": "An early project, for Linux: it has been tested on one machine and has had no external audit.",
   "home.end.what": "What it is and is not",
   "home.end.install": "Install",
   "home.end.limits": "The limits of its security",

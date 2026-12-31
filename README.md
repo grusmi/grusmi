@@ -32,7 +32,7 @@ It is an early project. It has been tested on one machine and nobody outside the
 
 ## Try it
 
-You need Linux on x86-64 and Rust. There are no packages yet:
+You need Linux on x86-64. [Download the latest release](https://github.com/grusmi/grusmi/releases/latest), or build it with Rust:
 
 ```sh
 cargo build --release -p grusmi-cli -p grusmid -p grusmi-fake-model
