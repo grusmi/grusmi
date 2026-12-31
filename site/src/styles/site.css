@@ -682,7 +682,8 @@ nav.sidebar a[aria-current='page']:is(:hover, :focus) {
     display: flex;
   }
 
-  :root:not([data-has-sidebar]) .header .social-icons {
+  :root:not([data-has-sidebar]) .header .social-icons:not(:has(a)),
+  :root:not([data-has-sidebar]) .header .home-links a:not(.home-code) {
     display: none;
   }
 

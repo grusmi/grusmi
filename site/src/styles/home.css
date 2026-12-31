@@ -115,7 +115,16 @@
 
 .home-links {
   display: flex;
+  align-items: center;
   gap: var(--space-5);
+}
+
+.home-links .home-code {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-inline: -0.625rem;
 }
 
 .home-links a {

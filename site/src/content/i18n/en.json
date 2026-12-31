@@ -78,6 +78,7 @@
   "home.links": "Main pages",
   "home.links.docs": "Documentation",
   "home.links.security": "Security",
+  "home.links.code": "Source code on GitHub",
   "home.title.agents": "Your agents work.",
   "home.title.kernel": "{{name}} keeps watch.",
   "home.lead": "The agent kernel: it lets through what you approved, blocks the rest and writes everything down.",
