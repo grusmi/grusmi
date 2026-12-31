@@ -25,11 +25,24 @@ jobs:
     name: Check the site
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      can-be-downloaded: ${{ steps.download.outputs.exists }}
     steps:
       - name: Checkout (v7.0.1)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: See if the version that the site offers has been released
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq --raw-output .version src/project.json)"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice::v$version has no release yet: its release publishes the site"
+          fi
       - name: Set up Node.js (v7.2.0)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -46,7 +59,7 @@ jobs:
   publish:
     name: Publish the site
     needs: check
-    if: github.repository == 'grusmi/grusmi' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'grusmi/grusmi' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.check.outputs.can-be-downloaded == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
