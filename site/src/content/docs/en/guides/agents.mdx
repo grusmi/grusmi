@@ -12,6 +12,7 @@ An agent is the only step where a model has tools. It looks, decides, acts and r
 <Program src="programs/tidy/tidy.%extension%" />
 
 - After `using` go its resources: a folder, a file, `https://` and a host, a node or a copy. Without `to`, it can only look.
+- If two nodes have that place, name one: `notes/ in vault`, or `https://api.example.com in metrics`.
 - `to change` adds what the driver groups under that name. Each driver has its own: the one for mail has `send`, and a game may have `play`.
 - `up to` is the limit: actions, minutes or hours, or both. It is required.
 - The indented lines are the objective. They have to say everything, because an agent does not receive the `Goal` of the program.

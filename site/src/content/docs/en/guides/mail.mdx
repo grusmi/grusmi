@@ -46,6 +46,18 @@ This is what arrived:
 
 <Terminal from="mail/sent" />
 
+## Two accounts
+
+Each account is a node. Give each one its own name, such as `work` and `home`, and say in the line which one sends:
+
+<Program src="examples/two-mailboxes/two-mailboxes.%extension%" />
+
+`through` shows the account behind each node before you approve:
+
+<Terminal from="two-mailboxes/run" until="Install program" />
+
+The name of the node is also the name of its operation. A limit such as `commit` or a rule about this account says `work.send`, not `mail.send`.
+
 ## What is refused
 
 An address that the node does not admit:

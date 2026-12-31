@@ -1,5 +1,5 @@
 ---
-source: 'c07abcb32515'
+source: '1c023915eb07'
 title: Enviar correo
 description: Agregar una cuenta de correo, limitar a quién se puede escribir y aprobar lo que sale.
 ---
@@ -46,6 +46,18 @@ Esta salida es la de la prueba: por eso su servidor es `localhost` y lleva su pr
 Esto es lo que llegó:
 
 <Terminal from="mail/sent" />
+
+## Dos cuentas
+
+Cada cuenta es un nodo. Dale a cada uno su nombre, como `work` y `home`, y di en la línea cuál envía:
+
+<Program src="examples/two-mailboxes/two-mailboxes.%extension%" />
+
+`through` muestra la cuenta que hay detrás de cada nodo antes de que apruebes:
+
+<Terminal from="two-mailboxes/run" until="Install program" />
+
+El nombre del nodo es también el de su operación. Un permiso en `commit` o una regla sobre esta cuenta dice `work.send`, no `mail.send`.
 
 ## Qué se rechaza
 

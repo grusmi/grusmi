@@ -68,4 +68,4 @@ hosts = "metrics.example.com"
 
 ## Several folders
 
-Each file node is one folder. The one called `files` gives the operations `fs.read`, `fs.write` and so on. Another one, such as `vault`, gives `vault.read`. Two nodes whose folders overlap must have the same level of confidentiality.
+Each file node is one folder. The one called `files` gives the operations `fs.read`, `fs.write` and so on. Another one, such as `vault`, gives `vault.read`. If two folders could have the file, the line says which one: `Read notes/{file}, using vault, into note`. Two nodes whose folders overlap must have the same level of confidentiality.

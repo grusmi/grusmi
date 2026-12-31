@@ -36,6 +36,8 @@ It has no network of its own. It goes out through a proxy in the daemon that onl
 - **Another process of yours.** If the daemon runs as you, any program that you run can approve things. To avoid it, use the [system service](/install/#as-a-system-service).
 - **Your own code.** If you take the answer of a model and execute it, that is your decision.
 - **A dishonest driver.** It can lie about what it does. That is why you also approve it. And in a site shared by several domains, the proxy sees the name of the connection, not what is asked inside.
+- **A secret that changes behind its name.** An approval keeps the name of a secret, not its value. If you put the key of another account in the same file, no program asks again. For some services the key is the account. Give the new key a new name.
+- **A new node without rules.** A rule of `[profiles]` names an operation, such as `work.send`. A node that you add later has its own names and no rule covers it: only your approval stops it.
 - **Whoever reads your disk.** The log and the files of each job have your data, unencrypted.
 - **Approving without reading.**
 

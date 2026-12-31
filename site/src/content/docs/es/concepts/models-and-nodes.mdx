@@ -1,5 +1,5 @@
 ---
-source: 'f181fac64bb1'
+source: 'f947cd6374c7'
 title: Modelos y nodos
 description: Cómo conectar modelos y dispositivos, qué declara un nodo y qué drivers existen.
 ---
@@ -25,7 +25,7 @@ Hoy hay dos clases de nodo:
 | `files` | device | Una carpeta. Es parte del daemon |
 | `run` | device | [Comandos en contenedores](/es/guides/commands/). Es parte del daemon |
 | `http` | device | `Fetch`, desde los hosts que tú listas |
-| `mail` | device | [Enviar correo](/es/guides/mail/) |
+| `mail` | device | [Enviar correo](/es/guides/mail/). Cada cuenta es un nodo |
 
 Los modelos reales probados hasta ahora están en el [estado del proyecto](/es/status/). Para cualquier otra cosa, puedes [escribir un driver](/es/guides/drivers/).
 
@@ -71,6 +71,16 @@ from_file = "%configPath%/cloud-key"
 ```
 
 Solo el driver recibe la clave. El modelo y el programa nunca la ven.
+
+## El nombre de un nodo
+
+Un dispositivo les da su nombre a sus operaciones. El driver de correo llama `mail.send` a la suya. En un nodo llamado `work`, esa operación es `work.send` para los programas, las reglas y las aprobaciones. Así puedes tener varios nodos del mismo driver: dos cuentas de correo, tres carpetas, dos grupos de sitios.
+
+- El nombre empieza con una letra minúscula y solo tiene minúsculas, números y `_`: `work_mail`, no `work-mail`. No puede ser `fs`, `copy` ni `run`.
+- Hay una excepción. La carpeta llamada `files` da `fs.read`, `fs.write`, etcétera.
+- Si dos nodos ofrecen la misma acción, la línea nombra uno: `Send {news} to team@example.com, using work`. Sin eso, el programa no compila y el error da las opciones.
+
+Un programa aprobado queda atado a sus nodos, no solo a sus nombres. Mira [cuando un nodo cambia](/es/concepts/approvals/#cuando-un-nodo-cambia).
 
 ## Un nodo dice a dónde puede llegar
 

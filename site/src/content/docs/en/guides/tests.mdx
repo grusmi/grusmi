@@ -35,6 +35,7 @@ The same happens with replies: one too few or one too many makes the case fail. 
 |---|---|
 | A website | `[[case.http]]` with `url`, `body` and `status` |
 | A command | `[commands.<name>]` once, and `[[case.command]]` for each answer |
+| A site, in a node that is not called `http` | `[nodes.<name>]` with `driver = "http"`, once |
 | A person | `[[case.operator]]` with `reply` |
 | Your own driver | `[[nodes.<name>.ops]]`, and `[[case.answer]]` for each answer |
 

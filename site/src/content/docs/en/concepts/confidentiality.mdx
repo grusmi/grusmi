@@ -43,6 +43,7 @@ It takes two keys: the `Share` line of the program, and a destination node that 
 
 ## Limits
 
+- A note that a program saves keeps its level when its node changes its name. If that node is gone, or its name now belongs to another folder or account, the note counts as confidential and no `Share` lets it out.
 - Two programs that use the same folder share what is in it. The daemon keeps where a file came from only within the job that wrote it.
 - Those who follow a job through the API see which lines ran and how many times a loop went round, even if confidential data decided it.
 - A provider in the cloud that accepts confidential data receives that data. The label does not protect it there.

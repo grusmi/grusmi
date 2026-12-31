@@ -1,5 +1,5 @@
 ---
-source: 'f3fa97ed851e'
+source: '011b33b04b7a'
 title: Configuración
 description: Cada sección de daemon.toml, con sus valores por defecto.
 ---
@@ -22,7 +22,7 @@ Este archivo pasa esa revisión. Copia solo lo que necesites: casi todo tiene un
 
 | Clave | Qué es |
 |---|---|
-| `name` | Cómo lo llaman los programas y los comandos |
+| `name` | Cómo lo llaman los programas y los comandos. En un dispositivo es también el comienzo de sus operaciones, como `work.send`: una letra minúscula y después minúsculas, números o `_`. No puede ser `fs`, `copy` ni `run` |
 | `driver` | `openai`, `gemini`, `anthropic`, `files`, `http`, `mail` o uno que hayas instalado |
 | `class` | `core` para modelos, `device` para todo lo demás |
 | `max_confidentiality` | `public` o `confidential`. Obligatorio |
@@ -30,7 +30,7 @@ Este archivo pasa esa revisión. Copia solo lo que necesites: casi todo tiene un
 | `secrets` | Nombres de los secretos que recibe |
 | `network` | Direcciones a las que puede llegar, como `host[:puerto][/private]`. Si está vacío, salen de sus ajustes |
 | `paths` | Archivos de la máquina que puede leer, como un certificado |
-| `commit` | Operaciones que no se pueden deshacer y que tú permites |
+| `commit` | Operaciones que no se pueden deshacer y que tú permites, con el nombre de este nodo: `work.erase` |
 | `isolation` | `full` por defecto. `without_filesystem` acepta una máquina que no puede aislar archivos |
 
 ### Ajustes de cada driver

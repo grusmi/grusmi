@@ -59,6 +59,8 @@ The daemon runs them, without a model.
 | `Tell the operator <text>` | Nothing |
 | `Ask the operator <question>, into <name>` | Nothing |
 
+If two nodes offer an action, the line ends with `, using <node>`, before `as` and `into`: `Read a.txt, using vault, into note`.
+
 Each driver can add its own. A line whose first word is `Read`, `Save`, `Fetch`, `Run`, `Send` or `Copy` is always an action: if it does not fit, it does not compile.
 
 ## Lines for a model
@@ -75,7 +77,7 @@ Agent using notes/ to change, up to 12 actions and 5 minutes, into done:
   Put every note about the same person in one file named after that person.
 ```
 
-`Agent using <resource> [to <mode>], …, up to <limit>[, as <type>][, into <name>]:` and, below, its objective. See [agents](/guides/agents/).
+`Agent using <resource> [to <mode>], …, up to <limit>[, as <type>][, into <name>]:` and, below, its objective. If two nodes have a folder, a file or a site, write `<resource> in <node>`. See [agents](/guides/agents/).
 
 ## Conditions
 

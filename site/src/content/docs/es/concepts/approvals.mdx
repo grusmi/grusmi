@@ -1,5 +1,5 @@
 ---
-source: 'e5eea2a2e42a'
+source: '0359daf847d2'
 title: Aprobaciones
 description: Qué apruebas, cuándo se te pregunta y qué pasa cuando algo cambia.
 ---
@@ -29,6 +29,24 @@ Una versión nueva muestra la diferencia con la que aprobaste. Aquí solo cambi�
 También muestra cada instrucción que cambió, antes y después. Una frase nueva para un modelo no da más permisos, pero puede cambiar lo que hace el programa, así que léela.
 
 `--dry-run` muestra lo mismo sin preguntar y sin dejar nada pendiente.
+
+## Cuando un nodo cambia
+
+También apruebas el nodo que hay detrás de cada operación: su driver, sus ajustes y los nombres de sus secretos. Si un programa saca datos, el resumen muestra esa cuenta en `through`.
+
+| Qué cambia en un nodo | Un programa que aprobaste |
+|---|---|
+| Su cuenta, su servidor, su carpeta, su driver o su secreto | No se ejecuta hasta que apruebes el cambio, que espera en `%ctl% inbox` |
+| Solo `to`, `hosts` o `timeout_secs` | Se sigue ejecutando, dentro de los límites nuevos |
+| Se quita o cambia de nombre | La línea que lo usa falla |
+
+Aquí la cuenta de `work` cambió después de la aprobación:
+
+<Terminal from="two-mailboxes/another-account" />
+
+Nunca pasa a otro nodo, aunque ofrezca la misma acción. Un trabajo que ya está en marcha tampoco pasa a la cuenta nueva: su línea falla.
+
+Un ajuste que el daemon no conoce, como uno de tu propio driver, cuenta como un cambio de cuenta.
 
 ## Sin terminal
 

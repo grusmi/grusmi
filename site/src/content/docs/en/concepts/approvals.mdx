@@ -29,6 +29,24 @@ It also shows every instruction that changed, before and after. A new sentence f
 
 `--dry-run` shows the same without asking and without leaving anything pending.
 
+## When a node changes
+
+You also approve the node behind each operation: its driver, its settings and the names of its secrets. If a program sends data out, the summary shows that account under `through`.
+
+| What changes in a node | A program that you approved |
+|---|---|
+| Its account, server, folder, driver or secret | Does not run until you approve the change, which waits in `%ctl% inbox` |
+| Only `to`, `hosts` or `timeout_secs` | Keeps running, inside the new limits |
+| It is removed or gets another name | The line that uses it fails |
+
+Here the account of `work` changed after the approval:
+
+<Terminal from="two-mailboxes/another-account" />
+
+It never goes through another node, even one that offers the same action. A job that is already running does not move to the new account either: its line fails.
+
+A setting that the daemon does not know, such as one of your own driver, counts as a change of account.
+
 ## Without a terminal
 
 A script has nobody to ask. The command ends with code 3 and gives the digest. The same command with `--digest <hash>` approves that content and no other.

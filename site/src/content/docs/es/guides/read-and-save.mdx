@@ -1,5 +1,5 @@
 ---
-source: 'a561a146cd84'
+source: 'cee433709de4'
 title: Leer y guardar archivos
 description: Leer, listar y guardar archivos, traer una página web y dar un tipo a lo que vuelve.
 ---
@@ -69,4 +69,4 @@ hosts = "metrics.example.com"
 
 ## Varias carpetas
 
-Cada nodo de archivos es una carpeta. El que se llama `files` da las operaciones `fs.read`, `fs.write`, etcétera. Otro, como `vault`, da `vault.read`. Dos nodos cuyas carpetas se solapan deben tener el mismo nivel de confidencialidad.
+Cada nodo de archivos es una carpeta. El que se llama `files` da las operaciones `fs.read`, `fs.write`, etcétera. Otro, como `vault`, da `vault.read`. Si dos carpetas pueden tener el archivo, la línea dice cuál: `Read notes/{file}, using vault, into note`. Dos nodos cuyas carpetas se solapan deben tener el mismo nivel de confidencialidad.

@@ -216,5 +216,10 @@
     {
       "result": "Eva asks for a refund."
     }
+  ],
+  "Write one line for the shop": [
+    {
+      "result": "Deliveries leave at nine today."
+    }
   ]
 }

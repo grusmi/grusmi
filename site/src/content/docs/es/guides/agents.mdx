@@ -1,5 +1,5 @@
 ---
-source: '1157a3483b31'
+source: '5c91847774c4'
 title: Agentes
 description: Darle herramientas a un modelo, con los recursos y el límite escritos en la línea.
 ---
@@ -13,6 +13,7 @@ Un agente es el único paso donde un modelo tiene herramientas. Mira, decide, ac
 <Program src="programs/tidy/tidy.%extension%" />
 
 - Después de `using` van sus recursos: una carpeta, un archivo, `https://` y un host, un nodo o una copia. Sin `to`, solo puede mirar.
+- Si dos nodos tienen ese lugar, nombra uno: `notes/ in vault`, o `https://api.example.com in metrics`.
 - `to change` agrega lo que el driver agrupa bajo ese nombre. Cada driver tiene los suyos: el de correo tiene `send`, y un juego puede tener `play`.
 - `up to` es el límite: acciones, minutos u horas, o ambos. Es obligatorio.
 - Las líneas con sangría son el objetivo. Tienen que decirlo todo, porque un agente no recibe el `Goal` del programa.

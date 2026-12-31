@@ -24,7 +24,7 @@ There are two classes of node today:
 | `files` | device | One folder. It is part of the daemon |
 | `run` | device | [Commands in containers](/guides/commands/). It is part of the daemon |
 | `http` | device | `Fetch`, from the hosts that you list |
-| `mail` | device | [Sending mail](/guides/mail/) |
+| `mail` | device | [Sending mail](/guides/mail/). Each account is a node |
 
 Real models tested so far are in the [project status](/status/). For anything else, you can [write a driver](/guides/drivers/).
 
@@ -70,6 +70,16 @@ from_file = "%configPath%/cloud-key"
 ```
 
 Only the driver gets the key. The model and the program never see it.
+
+## The name of a node
+
+A device gives its name to its operations. The mail driver calls its operation `mail.send`. In a node called `work`, that operation is `work.send` for programs, rules and approvals. So you can have several nodes of one driver: two mail accounts, three folders, two groups of sites.
+
+- The name starts with a lowercase letter and has only lowercase letters, digits and `_`: `work_mail`, not `work-mail`. It cannot be `fs`, `copy` or `run`.
+- There is one exception. The folder called `files` gives `fs.read`, `fs.write` and so on.
+- If two nodes offer the same action, the line names one: `Send {news} to team@example.com, using work`. Without it, the program does not compile and the error gives the options.
+
+An approved program is tied to its nodes, not only to their names. See [when a node changes](/concepts/approvals/#when-a-node-changes).
 
 ## A node says what it can reach
 

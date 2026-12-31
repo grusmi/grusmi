@@ -69,6 +69,10 @@ It can only think until you allow each other thing it does. That includes tellin
 
 A permission for one time does not cover two. An `Allow` that nothing uses does not compile either, so none is left behind.
 
+If two of your nodes offer what the part does, your `Allow` chooses one. The author does not know your nodes, and you do not edit their file. With the mail accounts `home` and `work`, `Allow ana/notify to work.send to team@example.com, up to 1 message` makes that part send from `work`. Without it, the error gives the line of each node. If you allow both for the same line, it does not compile.
+
+If you write a part for others, do not name a node in it: your names are not theirs.
+
 `Share` and `Allow` go only in the main file. A part cannot give permissions to itself.
 
 ## Approve it

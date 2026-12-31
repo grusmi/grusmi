@@ -1,0 +1,12 @@
+{
+  "run": {
+    "command": "grusmi run two-mailboxes/two-mailboxes.grus --input forecast=\"rain from ten to six\"",
+    "output": "instructions:\n|    Goal: tell the shop and the family about the rain\n|    Input forecast (public): the forecast of today\n| 5  Write one line for the shop about what changes with {forecast}, into notice\n| 6  Send {notice} to team@example.com about \"Rain\", using work\n| 7  Send \"Take an umbrella.\" to ana@example.com about \"Rain\", using home\n\nprogram two-mailboxes (pending approval)\n  digest: 604a38030e0bd68473a2ae71d3f3b1417b140608a0b93ac877b90b379e363923\n  does:\n    emit  home.send to ana@example.com   line 7\n    emit  work.send to team@example.com  line 6\n    in one run: at most 1 message to ana@example.com\n    in one run: at most 1 message to team@example.com\n  through:\n    home  mail, ca_file /home/you/.config/grusmi/ca.pem, from me@example.org, server localhost:8465, secret smtp\n    work  mail, ca_file /home/you/.config/grusmi/ca.pem, from shop@example.com, server localhost:8465, secret smtp\n  public inputs: forecast\n  data that leaves: none confidential\n    public  forecast to team@example.com, untrusted  line 6\n    public  model to team@example.com, untrusted     line 6\n    warning: what goes to team@example.com is mixed with untrusted text\n  models:\n    line 5  only thinks\n\nInstall program `two-mailboxes` at digest 604a38030e0b? [y/N] y\ntwo-mailboxes  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   Write one line for the shop about what changes with {forecast}        → \"Deliveries leave at nine today.\"    model\n  ✓ L6   Send {notice} to team@example.com about \"Rain\", using work            → \"sent 31 bytes to team@example.com\"\n  ✓ L7   Send \"Take an umbrella.\" to ana@example.com about \"Rain\", using home  → \"sent 17 bytes to ana@example.com\"\n\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "another-account": {
+    "command": "grusmi run two-mailboxes --input forecast=\"rain from ten to six\"",
+    "output": "error[E_DAEMON]: program `two-mailboxes`: `work.send` goes through a node that changed since the program was approved: from was shop@example.com and is ana@example.org; see the change and approve it in grusmi inbox",
+    "exit": 1
+  }
+}

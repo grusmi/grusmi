@@ -1,5 +1,5 @@
 ---
-source: '4e58faf3a149'
+source: '86634321a442'
 title: Dividir un programa en partes
 description: Poner pasos en archivos propios, usarlos por su nombre y decidir qué pueden hacer los de otras personas.
 ---
@@ -69,6 +69,10 @@ Solo puede pensar hasta que le permitas cada otra cosa que hace. Eso incluye avi
 | `Allow ana/brief to agent using fs.read in notes/, up to 5 actions` | Un agente, con esas herramientas y ese límite |
 
 Un permiso para una vez no cubre dos. Un `Allow` que nadie usa tampoco compila, así que no queda ninguno olvidado.
+
+Si dos de tus nodos ofrecen lo que hace la parte, tu `Allow` elige uno. Su autor no conoce tus nodos, y tú no editas su archivo. Con las cuentas de correo `home` y `work`, `Allow ana/notify to work.send to team@example.com, up to 1 message` hace que esa parte envíe desde `work`. Sin esa línea, el error da la de cada nodo. Si permites los dos para la misma línea, no compila.
+
+Si escribes una parte para otras personas, no nombres un nodo en ella: tus nombres no son los suyos.
 
 `Share` y `Allow` van solo en el archivo principal. Una parte no puede darse permisos a sí misma.
 

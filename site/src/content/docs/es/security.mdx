@@ -1,5 +1,5 @@
 ---
-source: '5056df873ea3'
+source: '7eb96991f4f8'
 title: Seguridad y sus límites
 description: Qué hace cumplir el daemon, cómo, y de qué no te protege.
 ---
@@ -37,6 +37,8 @@ No tiene red propia. Sale por un proxy del daemon que solo conecta con las direc
 - **Otro proceso tuyo.** Si el daemon se ejecuta con tu usuario, cualquier programa que lances puede aprobar cosas. Para evitarlo, usa el [servicio del sistema](/es/install/#como-servicio-del-sistema).
 - **Tu propio código.** Si tomas la respuesta de un modelo y la ejecutas, esa decisión es tuya.
 - **Un driver deshonesto.** Puede mentir sobre lo que hace. Por eso también lo apruebas. Y en un sitio que comparten varios dominios, el proxy ve el nombre de la conexión, no lo que se pide dentro.
+- **Un secreto que cambia detrás de su nombre.** La aprobación guarda el nombre de un secreto, no su valor. Si pones la clave de otra cuenta en el mismo archivo, ningún programa vuelve a preguntar. En algunos servicios, la clave es la cuenta. Ponle un nombre nuevo a la clave nueva.
+- **Un nodo nuevo sin reglas.** Una regla de `[profiles]` nombra una operación, como `work.send`. Un nodo que agregas después tiene sus propios nombres y ninguna regla lo cubre: solo lo frena tu aprobación.
 - **Quien lea tu disco.** El registro y los archivos de cada trabajo tienen tus datos, sin cifrar.
 - **Aprobar sin leer.**
 

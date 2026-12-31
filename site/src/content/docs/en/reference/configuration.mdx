@@ -21,7 +21,7 @@ This file passes that check. Copy only what you need: almost everything has a de
 
 | Key | What it is |
 |---|---|
-| `name` | How programs and commands call it |
+| `name` | How programs and commands call it. In a device it is also the start of its operations, such as `work.send`: a lowercase letter, then lowercase letters, digits or `_`. Not `fs`, `copy` or `run` |
 | `driver` | `openai`, `gemini`, `anthropic`, `files`, `http`, `mail` or one that you installed |
 | `class` | `core` for models, `device` for everything else |
 | `max_confidentiality` | `public` or `confidential`. Required |
@@ -29,7 +29,7 @@ This file passes that check. Copy only what you need: almost everything has a de
 | `secrets` | Names of the secrets that it receives |
 | `network` | Addresses it may reach, as `host[:port][/private]`. If it is empty, they come from its settings |
 | `paths` | Files of the machine that it may read, such as a certificate |
-| `commit` | Operations that cannot be undone and that you allow |
+| `commit` | Operations that cannot be undone and that you allow, with the name of this node: `work.erase` |
 | `isolation` | `full` by default. `without_filesystem` accepts a machine that cannot isolate files |
 
 ### Settings of each driver

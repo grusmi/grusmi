@@ -1,0 +1,42 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/two-mailboxes.sh",
+  "steps": [
+    {
+      "run": "%ctl% driver install ~/drivers/mail",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "run": "%ctl% node add ~/work.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "run": "%ctl% node add ~/home.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "run",
+      "run": "cd ~/examples && %ctl% run two-mailboxes/two-mailboxes.%extension% --input forecast=\"rain from ten to six\"",
+      "shown": "%ctl% run two-mailboxes/two-mailboxes.%extension% --input forecast=\"rain from ten to six\"",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "run": "sed -i 's/shop@example.com/ana@example.org/' ~/work.toml && %ctl% node add ~/work.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "another-account",
+      "run": "%ctl% run two-mailboxes --input forecast=\"rain from ten to six\"",
+      "exit": 1
+    }
+  ]
+}

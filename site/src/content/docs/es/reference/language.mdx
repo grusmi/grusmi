@@ -1,5 +1,5 @@
 ---
-source: '117795f71336'
+source: 'fda9017a8112'
 title: El lenguaje
 description: Todas las líneas que puede tener un programa, sus tipos y sus límites.
 ---
@@ -60,6 +60,8 @@ Las ejecuta el daemon, sin modelo.
 | `Tell the operator <texto>` | Nada |
 | `Ask the operator <pregunta>, into <nombre>` | Nada |
 
+Si dos nodos ofrecen una acción, la línea lleva `, using <nodo>` antes de `as` e `into`: `Read a.txt, using vault, into note`.
+
 Cada driver puede agregar las suyas. Una línea cuya primera palabra es `Read`, `Save`, `Fetch`, `Run`, `Send` o `Copy` es siempre una acción: si no encaja, no compila.
 
 ## Líneas para un modelo
@@ -76,7 +78,7 @@ Agent using notes/ to change, up to 12 actions and 5 minutes, into done:
   Put every note about the same person in one file named after that person.
 ```
 
-`Agent using <recurso> [to <modo>], …, up to <límite>[, as <tipo>][, into <nombre>]:` y, debajo, su objetivo. Mira [agentes](/es/guides/agents/).
+`Agent using <recurso> [to <modo>], …, up to <límite>[, as <tipo>][, into <nombre>]:` y, debajo, su objetivo. Si dos nodos tienen una carpeta, un archivo o un sitio, escribe `<recurso> in <nodo>`. Mira [agentes](/es/guides/agents/).
 
 ## Condiciones
 
