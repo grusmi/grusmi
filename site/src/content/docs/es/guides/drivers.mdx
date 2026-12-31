@@ -1,5 +1,5 @@
 ---
-source: '9656af678109'
+source: '4c91cc9c322f'
 title: Escribir un driver
 description: Enseñarle líneas nuevas al daemon con un proceso aparte en Rust, con un juego pequeño de ejemplo.
 ---
@@ -12,7 +12,7 @@ Un driver agrega operaciones, y las líneas para usarlas. Es un proceso aparte y
 El ejemplo es `examples/tictactoe`: un tablero de tres en raya donde puede jugar un agente. Tiene tres archivos de código: las reglas, las operaciones y el proceso.
 
 :::note
-Los drivers se escriben en Rust y dentro de este repositorio, porque sus bibliotecas no están publicadas. El contrato es gRPC, pero solo se ha probado con Rust.
+Los drivers se escriben en Rust. Las bibliotecas no están en crates.io: un driver en su propio repositorio las toma del nuestro con git, como hace [la plantilla](/es/guides/publish/#una-plantilla-para-drivers). El contrato es gRPC, pero solo se ha probado con Rust.
 :::
 
 ## 1. Declara las operaciones
@@ -66,6 +66,10 @@ cp target/x86_64-unknown-linux-musl/release/tictactoe ~/drivers/tictactoe/
 ## 6. Prueba programas sin el driver
 
 El archivo de casos declara las operaciones y lo que contestan, así que no hay que instalar nada. Agrega una prueba del driver que compare lo que declara con ese archivo, como hace `tests/cases.rs` en el ejemplo.
+
+## 7. Compártelo
+
+Ponle al driver un nombre con tu cuenta de GitHub, como `ana/tictactoe`, y [publícalo](/es/guides/publish/). Los demás lo agregan con un comando y lo aprueban igual.
 
 ## Qué no puede hacer un driver
 

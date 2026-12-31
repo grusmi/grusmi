@@ -1,0 +1,74 @@
+---
+source: '892851a1da91'
+title: Agregar lo que escribieron otros
+description: Cómo agregar un driver o una parte desde su dirección, qué leer antes de aceptar y qué se comprueba.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+Un paquete es un driver o una [parte](/es/guides/parts/) que publicó otra persona. Lo agregas con su dirección, que te da su autor:
+
+```sh
+%ctl% add https://github.com/ana/parts/releases/download/v1/release.json
+```
+
+No hay una lista de paquetes ni un buscador. Nadie los revisa, y nosotros tampoco.
+
+También puedes dar una carpeta que tenga un paquete, por ejemplo si lo descargaste para una máquina sin red. Los ejemplos de esta página lo hacen así.
+
+## Una parte
+
+<Terminal from="packages/part" />
+
+Ves su texto entero, y cada una de sus líneas empieza con `|`. Si aceptas, la parte y sus casos se copian en una carpeta con el nombre de su autor, dentro de la actual.
+
+Copiar no da ningún permiso. El programa que usa la parte necesita una línea `Allow` por cada cosa que ella hace además de pensar, y apruebas el programa entero, como siempre.
+
+## Un driver
+
+<Terminal from="packages/driver" />
+
+Son dos aprobaciones: el driver y su nodo. Un driver sin nodo no hace nada. Su autor puede sugerir un nodo, y tú aceptas cada cosa que pide. Lo que rechazas queda fuera. Si el driver envía algo a alguien, también escribes a quién puede enviárselo. El nodo empieza siempre solo con datos públicos: subir ese límite lo decides tú, en su archivo.
+
+Nada del paquete se ejecuta al agregarlo. El driver arranca la primera vez que un programa lo usa, ya [aislado](/es/security/#cómo-se-aísla-un-driver).
+
+Si ya tienes un nodo de ese driver, no cambia.
+
+## En qué fijarte
+
+- **`name`.** Dice «checked» solo cuando la dirección es de una versión publicada por la cuenta de GitHub que le da nombre al paquete: `ana/slack` desde `github.com/ana/…`. En cualquier otro caso, nada prueba quién lo escribió.
+- **`summary` y `code`** son lo que dice el autor. Nadie lo ha comprobado.
+- **Lo que pide:** operaciones, red, secretos y rutas, o las líneas `Allow` de una parte.
+
+:::caution
+Un driver declara qué hacen sus operaciones, y puede mentir. Lo que lo limita es su nodo: solo llega a las direcciones, los secretos y las rutas que aceptas.
+:::
+
+## Una versión nueva
+
+Da la dirección de la versión nueva. Antes de preguntar, dice qué pide que la anterior no pedía: operaciones nuevas, operaciones que ahora sacan datos, red o secretos. También avisa si la versión retrocede, o si el mismo número tiene ahora otro contenido.
+
+Si cambiaste una parte copiada, no se pisa: el comando se detiene y dice qué archivo es.
+
+## Sin terminal
+
+No concede nada. Termina con código 3 y da el hash, y el mismo comando con `--digest <hash>` acepta ese contenido y ningún otro:
+
+<Terminal from="packages/waiting" />
+
+## Los mismos paquetes en otra máquina
+
+Cada paquete que agregas queda en `packages.lock`, en la carpeta actual, con su versión, su dirección y su hash:
+
+<Terminal from="packages/lock" />
+
+Guarda ese archivo con tu programa. En otra máquina, `%ctl% add --locked` trae exactamente esas versiones. Si cambió el contenido de la dirección, se detiene.
+
+El archivo no es un permiso: allí los drivers se aprueban igual. Tampoco crea nodos.
+
+## Qué se comprueba
+
+- Solo se usa `https`, también cuando el sitio redirige.
+- Cada archivo tiene que tener el tamaño y el hash que dice la versión publicada. Se rechaza un paquete con archivos de menos, repetidos o sin declarar.
+- Si la descarga se corta, no cambia nada.
+- El sitio que tiene el paquete ve tu dirección, como cualquier sitio. `%ctl%` le dice su propia versión y nada más.

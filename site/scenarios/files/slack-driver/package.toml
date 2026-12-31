@@ -1,0 +1,5 @@
+name = "ana/slack"
+version = 1
+summary = "Send and delete Slack messages"
+license = "Apache-2.0"
+repository = "https://github.com/ana/slack-driver"
