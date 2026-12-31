@@ -1,6 +1,7 @@
 mod support;
 
 use grusmi_abi::device::OpSpec;
+use grusmi_abi::flows::leaks;
 use grusmi_abi::review::review;
 use grusmi_abi::{Executable, Step};
 use grusmi_lang::{CompileError, Phrases, compile, compile_part};
@@ -288,4 +289,39 @@ fn the_shown_line_keeps_the_node_that_the_program_names() {
         texts(&executable),
         ["Send {news} to team@example.com, using work"]
     );
+}
+
+#[test]
+fn an_agent_can_have_both_accounts_and_each_keeps_its_addresses() {
+    let source = "Program p\nInput news (public): what to tell\n\nAgent using work to send to team@example.com, home to send to ana@example.com, up to 6 actions and 2 messages:\n  Tell each one about {news}\nReturn \"done\"\n";
+    let executable = compile(source, &Phrases::new(&offices()).unwrap()).unwrap();
+    assert_eq!(
+        executable.can_text(),
+        [
+            "home.send to ana@example.com",
+            "work.send to team@example.com"
+        ]
+    );
+}
+
+#[test]
+fn a_share_with_an_address_of_one_node_does_not_cover_the_same_one_in_another() {
+    let phrases = Phrases::new(&offices()).unwrap();
+    let leaked = |shares: &str| {
+        let source = format!(
+            "Program p\nInput news: what to tell\n{shares}\nSend {{news}} to team@example.com, using work\nSend {{news}} to team@example.com, using home\nReturn \"done\"\n"
+        );
+        leaks(&compile(&source, &phrases).unwrap(), &|op| {
+            phrases.facts(op)
+        })
+    };
+    let work = "Share news with team@example.com in work\n";
+    let told = leaked(work);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0].contains("Share news with team@example.com in home"),
+        "{told:?}"
+    );
+    let home = work.replace("work", "home");
+    assert_eq!(leaked(&format!("{work}{home}")), Vec::<String>::new());
 }
