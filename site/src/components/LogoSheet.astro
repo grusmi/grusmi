@@ -1,0 +1,28 @@
+---
+import Symbol from './Symbol.astro';
+import Wordmark from './Wordmark.astro';
+
+const { t } = Astro.locals;
+const wrong = ['stretched', 'tilted', 'recolored', 'no-stone', 'boxed'] as const;
+---
+
+<div class="logo-sheet not-content">
+  <h3 class="sr-only">{t('logo.right')}</h3>
+  <figure class="logo-main"><Symbol label={t('logo.symbol')} /></figure>
+  <figure><Wordmark /><figcaption>{t('logo.full')}</figcaption></figure>
+  <figure><Wordmark oneColor /><figcaption>{t('logo.single')}</figcaption></figure>
+  <figure class="logo-dark"><Wordmark /><figcaption>{t('logo.on-dark')}</figcaption></figure>
+</div>
+<div class="logo-wrong not-content">
+  <h3>{t('logo.wrong')}</h3>
+  <ul>
+    {
+      wrong.map((name) => (
+        <li class={`wrong-${name}`}>
+          <Symbol stone={name !== 'no-stone'} />
+          <span>{t(`logo.wrong.${name}`)}</span>
+        </li>
+      ))
+    }
+  </ul>
+</div>

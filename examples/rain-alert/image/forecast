@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+exec awk -F, -v table="${1:-/usr/local/share/forecasts.csv}" '
+  { city = city $0 }
+  END {
+    while ((getline line < table) > 0) {
+      split(line, field, ",")
+      if (field[1] != city) continue
+      printf "{\"rain\": %d, \"wind\": %s}\n", field[2], field[3]
+      exit
+    }
+    print "there is no forecast for this city" > "/dev/stderr"
+    exit 1
+  }
+'

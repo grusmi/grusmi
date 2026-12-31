@@ -1,0 +1,43 @@
+{
+  "boxes": true,
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/boxes.sh",
+  "steps": [
+    {
+      "id": "compare",
+      "run": "cd ~/examples/metrics-watch && image/compare --days 7 < daily.csv",
+      "shown": "image/compare --days 7 < daily.csv"
+    },
+    {
+      "id": "config",
+      "run": "sed -n '/commands/,$p' ~/.config/grusmi/daemon.toml"
+    },
+    {
+      "id": "doctor",
+      "run": "%ctl% doctor"
+    },
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run watch/watch.%extension%",
+      "shown": "%ctl% run watch/watch.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    },
+    {
+      "id": "fixer",
+      "run": "cd ~/examples/fixer && %ctl% run fixer.%extension% --input \"issue=the average of a single number is wrong\"",
+      "shown": "%ctl% run fixer.%extension% --input \"issue=the average of a single number is wrong\"",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "fixer-trace",
+      "run": "%ctl% job trace 2"
+    }
+  ]
+}

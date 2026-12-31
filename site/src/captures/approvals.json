@@ -1,0 +1,52 @@
+{
+  "request": {
+    "command": "grusmi run ask/ask.grus --json",
+    "output": "{\"error\":{\"code\":\"E_PENDING_APPROVAL\",\"digest\":\"c516b096f4004a2a5c721e8cc9fc528dba879d25abb48cb1c5fbd006009e8a70\",\"hint\":\"approve with: grusmi run ask/ask.grus --digest c516b096f4004a2a5c721e8cc9fc528dba879d25abb48cb1c5fbd006009e8a70\",\"kind\":\"program\",\"message\":\"program `ask` is waiting for approval at digest c516b096f4004a2a5c721e8cc9fc528dba879d25abb48cb1c5fbd006009e8a70\",\"name\":\"ask\",\"request\":\"program-ask-c516b096f400\",\"review\":{\"actions\":[{\"can\":\"fs.read in orders/week.txt\",\"class\":\"observe\",\"destinations\":[],\"lines\":[4]},{\"can\":\"fs.write in orders/sent.txt\",\"class\":\"change\",\"destinations\":[],\"lines\":[7]},{\"can\":\"sys_request_human\",\"class\":null,\"destinations\":[],\"lines\":[5]}],\"flows\":[],\"models\":[{\"can_send\":false,\"line\":6,\"tools\":[]}],\"text\":[{\"line\":0,\"text\":\"Goal: Close the order of the week\"},{\"line\":4,\"text\":\"Read orders/week.txt, into order\"},{\"line\":5,\"text\":\"Ask the operator \\\"Which day should the order arrive?\\\", into day\"},{\"line\":6,\"text\":\"Write a one-line order from {order} for {day}, into line\"},{\"line\":7,\"text\":\"Save {line} to orders/sent.txt\"},{\"line\":8,\"text\":\"Return line\"}]},\"shown\":{\"allows\":[],\"by_others\":[],\"changes\":null,\"copies\":[],\"does\":[\"  does:\",\"    observe  fs.read in orders/week.txt   line 4\",\"    change   fs.write in orders/sent.txt  line 7\",\"    kernel   sys_request_human            line 5\"],\"instructions_never_approved\":[\"|    Goal: Close the order of the week\",\"| 4  Read orders/week.txt, into order\",\"| 5  Ask the operator \\\"Which day should the order arrive?\\\", into day\",\"| 6  Write a one-line order from {order} for {day}, into line\",\"| 7  Save {line} to orders/sent.txt\",\"| 8  Return line\"],\"instructions_that_changed\":[],\"leaves\":[\"  data that leaves: none\"],\"models\":[\"  models:\",\"    line 6  only thinks\"],\"warnings\":[]}},\"schema\":1}",
+    "exit": 3
+  },
+  "inbox": {
+    "command": "grusmi inbox",
+    "output": "ID                        WHAT\nprogram-ask-c516b096f400  install program ask: fs.read in orders/week.txt (line 4), fs.write in orders/sent.txt (line 7), sys_request_human (line 5)\n\nprogram ask (pending approval)\n  digest: c516b096f4004a2a5c721e8cc9fc528dba879d25abb48cb1c5fbd006009e8a70\n  to read: 6 lines of instructions, with:\n    grusmi program show ask\n  does:\n    observe  fs.read in orders/week.txt   line 4\n    change   fs.write in orders/sent.txt  line 7\n    kernel   sys_request_human            line 5\n  data that leaves: none\n  models:\n    line 6  only thinks\nnext: grusmi inbox answer <id>",
+    "exit": 0
+  },
+  "approve": {
+    "command": "grusmi program install ask/ask.grus",
+    "output": "instructions:\n|    Goal: Close the order of the week\n| 4  Read orders/week.txt, into order\n| 5  Ask the operator \"Which day should the order arrive?\", into day\n| 6  Write a one-line order from {order} for {day}, into line\n| 7  Save {line} to orders/sent.txt\n| 8  Return line\n\nprogram ask (pending approval)\n  digest: c516b096f4004a2a5c721e8cc9fc528dba879d25abb48cb1c5fbd006009e8a70\n  does:\n    observe  fs.read in orders/week.txt   line 4\n    change   fs.write in orders/sent.txt  line 7\n    kernel   sys_request_human            line 5\n  data that leaves: none\n  models:\n    line 6  only thinks\n\nInstall program `ask` at digest c516b096f400? [y/N] y\nprogram ask installed\ndigest c516b096f4004a2a5c721e8cc9fc528dba879d25abb48cb1c5fbd006009e8a70\ncan fs.read in orders/week.txt   line 4\ncan fs.write in orders/sent.txt  line 7\ncan sys_request_human            line 5\nnext: grusmi program allow ask --exe <path>, or --uid <uid> for a client of another user",
+    "exit": 0
+  },
+  "detach": {
+    "command": "grusmi run ask --detach",
+    "output": "job 1 started (ask at c516b096f400)\nnext: grusmi watch 1",
+    "exit": 0
+  },
+  "question": {
+    "command": "grusmi inbox",
+    "output": "ID                 WHAT\nquestion-1-b52363  job 1 (ask) asks: Which day should the order arrive?\nnext: grusmi inbox answer <id>",
+    "exit": 0
+  },
+  "answer": {
+    "command": "grusmi inbox answer question-1-b52363 Thursday",
+    "output": "job 1: replied\nnext: grusmi watch 1",
+    "exit": 0
+  },
+  "output": {
+    "command": "grusmi job output 1",
+    "output": "40 sacks of flour, Thursday\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "difference": {
+    "command": "grusmi program install v2/ask.grus",
+    "output": "instructions that changed:\n| - 7  Save {line} to orders/sent.txt\n| + 7  Save {line} to orders/week.txt\n\nprogram ask (pending approval)\n  digest: a1279c2976d2f5029e137c3386af318f71d0e88636e0993502019fac30adaf39\n  does:\n    observe  fs.read in orders/week.txt   line 4\n    change   fs.write in orders/week.txt  line 7\n    kernel   sys_request_human            line 5\n  data that leaves: none\n  models:\n    line 6  only thinks\nchanges since the approved version:\n  + does: change fs.write in orders/week.txt\n  - does: change fs.write in orders/sent.txt\n\nInstall program `ask` at digest a1279c2976d2? [y/N] n\nerror[E_PENDING_APPROVAL]: program `ask` is waiting for approval at digest a1279c2976d2f5029e137c3386af318f71d0e88636e0993502019fac30adaf39\nhint: approve with: grusmi program install v2/ask.grus --digest a1279c2976d2f5029e137c3386af318f71d0e88636e0993502019fac30adaf39",
+    "exit": 3
+  },
+  "dry-run": {
+    "command": "grusmi program install v2/ask.grus --dry-run",
+    "output": "instructions that changed:\n| - 7  Save {line} to orders/sent.txt\n| + 7  Save {line} to orders/week.txt\n\nprogram ask (dry run)\n  digest: a1279c2976d2f5029e137c3386af318f71d0e88636e0993502019fac30adaf39\n  does:\n    observe  fs.read in orders/week.txt   line 4\n    change   fs.write in orders/week.txt  line 7\n    kernel   sys_request_human            line 5\n  data that leaves: none\n  models:\n    line 6  only thinks\nchanges since the approved version:\n  + does: change fs.write in orders/week.txt\n  - does: change fs.write in orders/sent.txt\nnothing was installed\nnext: grusmi program install v2/ask.grus",
+    "exit": 0
+  },
+  "answer-help": {
+    "command": "grusmi inbox answer --help",
+    "output": "Answer one entry of the inbox; on a terminal, show it and ask\n\nUsage: grusmi inbox answer [OPTIONS] <ID> [TEXT]\n\nArguments:\n  <ID>    Entry to answer, as `grusmi inbox` prints it\n  [TEXT]  Reply to a question; it is confidential without --public\n\nOptions:\n      --public         The reply is not confidential: the program may send it out and use a public core\n      --socket <PATH>  Control socket of grusmid; without it, GRUSMI_SOCKET, then the first that answers of $XDG_RUNTIME_DIR/grusmi/grusmi.sock and /run/grusmi/grusmi.sock\n      --approve        Approve the action a job is waiting on\n      --json           Print JSON with \"schema\": 1 instead of text, and never ask a question\n      --deny           Deny the action or the install\n      --digest <HASH>  Approve the install if its content has this digest\n  -h, --help           Print help\n  -V, --version        Print version",
+    "exit": 0
+  }
+}

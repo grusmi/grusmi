@@ -1,0 +1,30 @@
+---
+title: A classic kernel and the agent kernel
+description: "The same 12 steps at once: on one side, an operating system with a processor; on the other, %name% with a model."
+template: splash
+sidebar:
+  label: See how it works
+---
+
+import HowItWorks from '../../../components/HowItWorks.astro';
+import Program from '../../../components/Program.astro';
+
+<HowItWorks />
+
+## What does not fit in the animation
+
+| In an operating system | In %name% | Where the likeness breaks |
+|---|---|---|
+| What does not fit in memory goes to disk | If the context passes three quarters of the window, the least used part becomes a reference | The process never notices. The model sees the reference and has to ask for the text |
+| A process waits for the keyboard | A process waits for a person to answer, without holding the model | The wait can last days and go on after a restart |
+| Several cores | Several models, or one that serves several requests | Cores give the same result. Two models do not know the same things |
+
+## The two programs
+
+Process A is the `Agent` line of the first program, and process B is that of the second. The animation starts when the first program has already read the message.
+
+<Program src="programs/reply/reply.%extension%" />
+
+<Program src="programs/sales/sales.%extension%" />
+
+The [first program](/first-program/) explains how to write one, approve it and run it.

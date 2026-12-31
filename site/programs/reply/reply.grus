@@ -1,0 +1,7 @@
+Program reply
+Goal: Reply to a customer
+
+Read messages/ana.txt, into message
+Agent using orders/, up to 3 actions, into reply:
+  Reply to this message: {message}
+Save {reply} to replies/ana.txt

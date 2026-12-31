@@ -1,0 +1,161 @@
+use grusmi_lang::{Compiler, Parts, Phrases, compile, compile_part};
+
+use crate::casefile::CaseFile;
+use crate::check::{Compile, Origin, Problem, check_sources, commands, phrases};
+use crate::harness::{StepBlock, run_case};
+use crate::steps::{StepRef, steps};
+use crate::verdict::{Mismatch, judge};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Finding {
+    Problem(Problem),
+    Mismatch(Mismatch),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CaseReport {
+    pub case: Option<String>,
+    pub findings: Vec<Finding>,
+    pub ran: Vec<StepRef>,
+    pub blocks: Vec<StepBlock>,
+}
+
+impl CaseReport {
+    pub fn passed(&self) -> bool {
+        self.findings.is_empty()
+    }
+
+    fn rejected(case: Option<String>, problems: Vec<Problem>) -> CaseReport {
+        CaseReport {
+            case,
+            findings: problems.into_iter().map(Finding::Problem).collect(),
+            ..CaseReport::default()
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProgramReport {
+    pub cases: Vec<CaseReport>,
+    pub wrong_file: bool,
+}
+
+pub fn test_program(source: &str, cases: Option<&str>, filter: Option<&str>) -> ProgramReport {
+    test_program_with(compile, source, cases, filter)
+}
+
+pub fn test_program_with(
+    compiler: Compiler,
+    source: &str,
+    cases: Option<&str>,
+    filter: Option<&str>,
+) -> ProgramReport {
+    test_sources(&|phrases| compiler(source, &phrases), cases, filter)
+}
+
+pub fn test_folder(
+    source: &str,
+    parts: &Parts,
+    cases: Option<&str>,
+    filter: Option<&str>,
+) -> ProgramReport {
+    let compile = |phrases: Phrases| compile(source, &phrases.with_parts(parts.clone()));
+    test_sources(&compile, cases, filter)
+}
+
+pub fn test_part(
+    name: &str,
+    source: &str,
+    cases: Option<&str>,
+    filter: Option<&str>,
+) -> ProgramReport {
+    test_sources(
+        &|phrases| compile_part(name, source, &phrases),
+        cases,
+        filter,
+    )
+}
+
+fn test_sources(compile: Compile<'_>, cases: Option<&str>, filter: Option<&str>) -> ProgramReport {
+    let file = match cases.map(CaseFile::parse).transpose() {
+        Ok(file) => file,
+        Err(message) => {
+            return ProgramReport {
+                cases: vec![CaseReport::rejected(
+                    None,
+                    vec![Problem::of_file(None, message)],
+                )],
+                wrong_file: true,
+            };
+        }
+    };
+    let (of_program, of_file): (Vec<Problem>, Vec<Problem>) = check_sources(compile, file.as_ref())
+        .into_iter()
+        .partition(|problem| problem.origin == Origin::Program);
+    if !of_program.is_empty() {
+        return ProgramReport {
+            cases: vec![CaseReport::rejected(None, of_program)],
+            wrong_file: false,
+        };
+    }
+    file.map(|file| run_file(compile, &file, of_file, filter))
+        .unwrap_or_default()
+}
+
+fn run_file(
+    compile: Compile<'_>,
+    file: &CaseFile,
+    problems: Vec<Problem>,
+    filter: Option<&str>,
+) -> ProgramReport {
+    let compiled = phrases(Some(file)).map(compile);
+    let Ok(Ok(mut executable)) = compiled else {
+        return ProgramReport {
+            cases: vec![CaseReport::rejected(None, problems)],
+            wrong_file: true,
+        };
+    };
+    executable.pin_commands(&commands(Some(file)));
+    let steps = steps(&executable);
+    let (of_cases, of_file): (Vec<Problem>, Vec<Problem>) = problems
+        .into_iter()
+        .partition(|problem| problem.case.is_some());
+    let mut report = ProgramReport::default();
+    if !of_file.is_empty() {
+        report.wrong_file = true;
+        report.cases.push(CaseReport::rejected(None, of_file));
+    }
+    let chosen = file
+        .cases
+        .iter()
+        .filter(|case| filter.is_none_or(|text| case.name.contains(text)));
+    for case in chosen {
+        let name = Some(case.name.clone());
+        let wrong: Vec<Problem> = of_cases
+            .iter()
+            .filter(|problem| problem.case == name)
+            .cloned()
+            .collect();
+        if !wrong.is_empty() {
+            report.wrong_file = true;
+            report.cases.push(CaseReport::rejected(name, wrong));
+            continue;
+        }
+        let outcome = run_case(&executable, &file.nodes, case);
+        report.cases.push(CaseReport {
+            case: name,
+            findings: judge(&case.expect, &outcome, &steps)
+                .into_iter()
+                .map(Finding::Mismatch)
+                .collect(),
+            ran: outcome
+                .ran
+                .iter()
+                .filter_map(|line| steps.iter().find(|step| step.line == *line))
+                .cloned()
+                .collect(),
+            blocks: outcome.blocks,
+        });
+    }
+    report
+}

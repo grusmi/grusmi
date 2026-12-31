@@ -1,0 +1,79 @@
+[kernel]
+max_waiting = 16
+quantum_turns = 4
+max_processes = 8
+stall_after = 3
+suspend_after = "10m"
+operator_timeout = "never"
+context_high = 0.75
+context_target = 0.5
+budget = { soft_tokens = 150000, hard_tokens = 200000 }
+
+[secrets.cloud]
+from_file = "/home/you/.config/grusmi/cloud-key"
+
+[[nodes]]
+name = "local"
+driver = "openai"
+class = "core"
+max_confidentiality = "confidential"
+
+[nodes.settings]
+base_url = "http://localhost:11434/v1"
+model = "qwen3:4b-instruct"
+
+[nodes.core]
+context_window = 32768
+concurrency = 1
+timeout = "10m"
+
+[[nodes]]
+name = "cloud"
+driver = "anthropic"
+class = "core"
+max_confidentiality = "public"
+secrets = ["cloud"]
+
+[nodes.settings]
+base_url = "https://api.anthropic.com/v1"
+model = "claude-haiku-5-5"
+
+[nodes.core]
+concurrency = 4
+size = "large"
+
+[[nodes]]
+name = "files"
+driver = "files"
+class = "device"
+max_confidentiality = "confidential"
+
+[nodes.settings]
+root = "files"
+
+[[nodes]]
+name = "http"
+driver = "http"
+class = "device"
+max_confidentiality = "public"
+
+[nodes.settings]
+hosts = "metrics.example.com"
+timeout_secs = "30"
+
+[boxes]
+podman = "podman"
+at_once = 2
+
+[copies]
+max_bytes = 1073741824
+max_files = 100000
+
+[commands.compare]
+image = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+run = ["compare", "--days", "7"]
+phrase = "Run compare on {data}"
+result = "output"
+confidential = true
+memory_mb = 256
+seconds = 60

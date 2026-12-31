@@ -1,0 +1,8 @@
+---
+interface Props {
+  name: 'done' | 'running' | 'waiting' | 'blocked' | 'failed';
+}
+const { name } = Astro.props;
+---
+
+<span class={`state state-${name}`}><span class="state-shape" aria-hidden="true"></span>{Astro.locals.t(`state.${name}`)}</span>

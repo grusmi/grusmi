@@ -1,0 +1,8 @@
+---
+interface Props extends Intl.NumberFormatOptions {
+  value: number;
+}
+const { value, ...options } = Astro.props;
+---
+
+{new Intl.NumberFormat(Astro.locals.starlightRoute.lang, options).format(value)}

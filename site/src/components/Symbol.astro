@@ -1,0 +1,28 @@
+---
+import { SHAPES } from '../lib/crane.mjs';
+
+interface Props {
+  label?: string;
+  oneColor?: boolean;
+  stone?: boolean;
+}
+const { label, oneColor = false, stone = true } = Astro.props;
+const naming = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' };
+---
+
+<svg viewBox="0 0 48 48" class="symbol" {...naming}>
+  <g transform="translate(-45 -6.6) scale(.09)">
+    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d={SHAPES.raised} stroke-width="26"></path>
+      <path d={SHAPES.standing} stroke-width="30"></path>
+      <path d="M738 318C640 330 712 175 652 140" stroke-width="44"></path>
+    </g>
+    <g fill="currentColor">
+      <path d={SHAPES.tail}></path>
+      <path d={SHAPES.body}></path>
+      <path d="M640 104L545 142L650 166Z"></path>
+      <circle cx="652" cy="135" r="33"></circle>
+    </g>
+    {stone && <circle cx="772" cy="528" r="42" fill={oneColor ? 'currentColor' : 'var(--stone)'} />}
+  </g>
+</svg>

@@ -1,0 +1,51 @@
+---
+title: Programs and permissions
+description: The three kinds of line, how permissions are worked out from them, and what counts as untrusted.
+---
+
+import Refused from '../../../../components/Refused.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+A program is a text file ending in `.%extension%`, or in `.%shortExtension%` for short. Each line is one step. You do not write permissions: they come from the lines.
+
+## Three kinds of line
+
+| Kind | How to recognize it | Who runs it | What it may touch |
+|---|---|---|---|
+| Action | It starts like a phrase of the daemon or of a driver: `Read`, `Save`, `Fetch`, `Run`, `Send`… | The daemon | Exactly what the line says |
+| Thinking | `Decide`, or any other line | A model without tools | Nothing |
+| Agent | A block that starts with `Agent using` | A model that looks, acts and repeats | What it names after `using`, up to its limit |
+
+Conditions, loops and `Return` are run by the daemon.
+
+A line that starts like an action and does not fit one does not compile. It never goes to a model by mistake:
+
+<Refused name="not-an-action" />
+
+## Permissions come from the lines
+
+When you install a program, you see what it does, in which line, and what a model decides:
+
+<Terminal from="first-run/show" />
+
+The permission belongs to the line, not to the whole program. Line 7 cannot read files, even though line 5 can.
+
+On every call, all of this must be true:
+
+1. The step has that operation, on that file, folder or host.
+2. The installed program has that permission approved.
+3. The node allows it.
+4. The [confidentiality](/concepts/confidentiality/) of the data allows it.
+5. There is limit left.
+
+## Text from outside cannot choose where things go
+
+What comes from a file, a website, a free text input or a model that read any of them is **untrusted**. It can fill the content of a file or a message. It cannot choose the path, the site, the recipient or the command.
+
+<Refused name="untrusted-path" />
+
+A variable can choose a place only if its type has few values: `one of`, `yes or no` or a number with a range. `a file name` chooses a file inside a folder that the line writes, and never leaves it.
+
+## What this does not prevent
+
+A hidden order in a text can still spoil a summary, and the daemon will save it in the approved place. It can also tip a `Decide` towards another of its options. Permissions limit the damage. They do not make a model right. See [the limits of its security](/security/).

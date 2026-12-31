@@ -1,0 +1,37 @@
+{
+  "manifest": {
+    "command": "./tictactoe --manifest",
+    "output": "binary = \"tictactoe\"\ndriver = \"example.tictactoe\"\nversion = 1\nclass = \"device\"\nabi = [1]\nflags = []\n\n[[ops]]\nname = \"game.look\"\ndescription = \"Show the board, the free cells and, when the game is over, who won\"\nconfidentiality = \"public\"\nexports = false\neffects = false\nclass = \"observe\"\nphrases = [\"Look at the board\"]\n\n[ops.parameters]\nrequired = []\ntype = \"object\"\n\n[ops.parameters.properties]\n\n[[ops]]\nname = \"game.place\"\ndescription = \"Place your X in a free cell; the rival answers with an O\"\nconfidentiality = \"public\"\nexports = false\neffects = true\nclass = \"change\"\nmode = \"play\"\nphrases = [\"Place a mark in {cell}\"]\n\n[ops.parameters]\nrequired = [\"cell\"]\ntype = \"object\"\n\n[ops.parameters.properties.cell]\ndescription = \"The number of a free cell, from 1 to 9\"\ntype = \"string\"\n\n[[ops]]\nname = \"game.start\"\ndescription = \"Clear the board and start again\"\nconfidentiality = \"public\"\nexports = false\neffects = true\nclass = \"change\"\nphrases = [\"Start a new game\"]\n\n[ops.parameters]\nrequired = []\ntype = \"object\"\n\n[ops.parameters.properties]",
+    "exit": 0
+  },
+  "driver": {
+    "command": "grusmi driver install ~/drivers/tictactoe",
+    "output": "driver example.tictactoe version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     (none)\n  operations:\n    game.look (observe, public, no effects): Show the board, the free cells and, when the game is over, who won\n      phrase: Look at the board\n    game.place (change, public, effects, mode play): Place your X in a free cell; the rival answers with an O\n      phrase: Place a mark in {cell}\n    game.start (change, public, effects): Clear the board and start again\n      phrase: Start a new game\n  binary:    tictactoe\n  files:\n    13be66f6cc91  driver.toml\n    7f5d52887ed2  tictactoe\n  digest:    9f0deef6958463de9328c2a3240a8c090ef14f8eb2c8af842683e117c7762610\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `example.tictactoe` at digest 9f0deef69584? [y/N] y\ndriver example.tictactoe approved\ndigest 9f0deef6958463de9328c2a3240a8c090ef14f8eb2c8af842683e117c7762610",
+    "exit": 0
+  },
+  "node": {
+    "command": "grusmi node add game.toml",
+    "output": "node game (pending approval)\n  driver:              example.tictactoe\n  class:               device\n  max confidentiality: public\n  settings:\n    (none)\n  secrets:             (none)\n  network:             (none)\n  paths:               (none)\n  digest:              7809f33d667bec2779caebb1dea6b8318a40b2dd55588da6e2ec875b2feab418\n  requested by:        uid 1000 running /home/you/bin/grusmi\n\nAdd node `game` at digest 7809f33d667b? [y/N] y\nnode game approved\ndigest 7809f33d667bec2779caebb1dea6b8318a40b2dd55588da6e2ec875b2feab418",
+    "exit": 0
+  },
+  "run": {
+    "command": "grusmi run tictactoe.grus",
+    "output": "instructions:\n|     Goal: win without breaking the rules\n| 4   Start a new game\n| 5   Agent using game.look and game.place, up to 20 actions and 10 minutes, as one of won, lost or draw, into result:\n|       Play tic-tac-toe as X until the game is over.\n|       Look at the board before every move.\n|       A refused move does not count: choose one of the free cells.\n| 9   Look at the board, into board\n| 10  Tell the operator {board}\n| 11  Return result\n\nprogram tictactoe (pending approval)\n  digest: 65eaf3dd857a44904659af89c163ba4bb951d2c9d72d4ba11f31e9c2562a9919\n  does:\n    observe  game.look   lines 5, 9\n    change   game.place  line 5\n    change   game.start  line 4\n    kernel   sys_tell    line 10\n  data that leaves: none\n  models:\n    line 5  agent using game to observe and play, up to 20 actions and 10 minutes\n\nInstall program `tictactoe` at digest 65eaf3dd857a? [y/N] y\ntictactoe  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L4   Start a new game\n  ✓ L5   Play tic-tac-toe as X until the game is over. Look at the board before every move. A refused move does not count: cho\n      6 actions, 14 left, 1 refused\n  ✓ L9   Look at the board\n  ✓ L10  Tell the operator {board}\n      told:  X | 2 | O\n            ---+---+---\n             O | O | 6\n            ---+---+---\n             X | X | X\n            The game is over: you won.\nwon\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "trace": {
+    "command": "grusmi job trace 1",
+    "output": "L4  ✓ Start a new game → \" 1 | 2 | 3 ---+---+---  4 | 5 | 6 ---+-…\" · 0.0 s · $0.0000 · untrusted data\n    call game.start\nL5  ✓ Play tic-tac-toe as X until the game is over. Look at the board before every move. A refused move does not count: choose one of the free cells. → \"won\" · model · 0.1 s · $0.0000 · untrusted data\n    turn 0 on model · 240 tokens · $0.0000\n    action game.look: done · 19 left\n    turn 1 on model · 240 tokens · $0.0000\n    action game.place cell 1: done · 18 left\n    turn 2 on model · 240 tokens · $0.0000\n    action game.place cell 5: refused · 17 left\n    turn 3 on model · 240 tokens · $0.0000\n    action game.place cell 9: done · 16 left\n    turn 4 on model · 240 tokens · $0.0000\n    action game.place cell 7: done · 15 left\n    turn 5 on model · 240 tokens · $0.0000\n    action game.place cell 8: done · 14 left\n    turn 6 on model · 240 tokens · $0.0000\nL9  ✓ Look at the board → \" X | 2 | O ---+---+---  O | O | 6 ---+-…\" · 0.0 s · $0.0000 · untrusted data\n    call game.look\nL10 ✓ Tell the operator {board} · 0.0 s · $0.0000 · untrusted data\n    told:  X | 2 | O\n          ---+---+---\n           O | O | 6\n          ---+---+---\n           X | X | X\n          The game is over: you won.\ntotal: done · 1680 tokens · 7 turns · 10 calls · $0.0000 → \"won\"",
+    "exit": 0
+  },
+  "list": {
+    "command": "grusmi driver list",
+    "output": "NAME               VERSION  CLASS   STATE     NODES  DIGEST\nfiles              -        -       builtin   files  2169d90c2c1d\nrun                -        -       builtin   -      cdd3335f8622\nexample.tictactoe  1        device  approved  game   9f0deef69584\nopenai             1        core    approved  model  318aa5c631c1",
+    "exit": 0
+  },
+  "test": {
+    "command": "grusmi test tictactoe",
+    "output": "✓ tictactoe/tictactoe.grus: the agent wins after a refused move\n✓ tictactoe/tictactoe.grus: an agent that is losing cannot start again\n2 passed, 0 failed",
+    "exit": 0
+  }
+}

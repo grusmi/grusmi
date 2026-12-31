@@ -1,0 +1,64 @@
+[[case]]
+name = "a complaint gets a reply without promises and is filed"
+inputs = { file = "ana.txt" }
+
+[case.files.fs]
+"inbox/ana.txt" = "The flour arrived wet."
+
+[[case.reply]]
+step = "Decide what {message} is"
+result = "complaint"
+
+[[case.reply]]
+step = "Write a short and polite reply"
+result = "We are sorry, Ana. You will get your money on Friday."
+
+[[case.reply]]
+step = "Decide whether {draft} promises"
+result = "yes"
+
+[[case.reply]]
+step = "Rewrite {draft}"
+result = "We are sorry, Ana. We will look at it today."
+
+[[case.reply]]
+step = "Write one line"
+result = "Ana wants a refund for wet flour."
+
+[case.expect]
+output = "We are sorry, Ana. We will look at it today."
+calls = ["fs.read inbox/ana.txt", "fs.write replies/ana.txt", "fs.write complaints/ana.txt"]
+told = ["I took a promise out of a reply", "Ana wants a refund for wet flour."]
+
+[case.expect.files.fs]
+"replies/ana.txt" = "We are sorry, Ana. We will look at it today."
+"complaints/ana.txt" = "Ana wants a refund for wet flour."
+
+[[case]]
+name = "a question is answered and nothing is filed"
+inputs = { file = "luis.txt" }
+
+[case.files.fs]
+"inbox/luis.txt" = "Do you open on Sunday?"
+
+[[case.reply]]
+step = "Decide what {message} is"
+result = "question"
+
+[[case.reply]]
+step = "Write a short and polite reply"
+result = "Yes, until noon."
+
+[[case.reply]]
+step = "Decide whether {draft} promises"
+result = "no"
+
+[[case.reply]]
+step = "Rewrite {draft}"
+result = "Yes, until noon."
+
+[case.expect]
+output = "Yes, until noon."
+calls = ["fs.read inbox/luis.txt", "fs.write replies/luis.txt"]
+told = []
+skipped = ["Write one line"]

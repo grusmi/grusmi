@@ -1,0 +1,17 @@
+{
+  "run": {
+    "command": "grusmi run tidy/tidy.grus",
+    "output": "instructions:\n|    Goal: Keep one file per person\n| 4  Agent using fs.list in notes/, fs.read in notes/ and fs.write in notes/, up to 12 actions and 5 minutes, into done:\n|      Put every note about the same person in one file named after that person.\n|      Say in one line what you changed.\n| 7  Return done\n\nprogram tidy (pending approval)\n  digest: 54cb44f408e88ced7540041896f29119d856bf483272ba3602a866d7ceb7f273\n  does:\n    observe  fs.list in notes/   line 4\n    observe  fs.read in notes/   line 4\n    change   fs.write in notes/  line 4\n  data that leaves: none\n  models:\n    line 4  agent using notes/ to observe and change, up to 12 actions and 5 minutes\n\nInstall program `tidy` at digest 54cb44f408e8? [y/N] y\ntidy  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L4   Put every note about the same person in one file named after that person. Say in one line what you changed.  → \"Joine\n      5 actions, 7 left, 1 blocked\n      blocked: fs.write reports/ana.txt (out of scope)\nJoined two notes about Ana in notes/ana.txt.\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "trace": {
+    "command": "grusmi job trace 1",
+    "output": "L4  ✓ Put every note about the same person in one file named after that person. Say in one line what you changed. → \"Joined two notes about Ana in notes/ana…\" · model · 0.1 s · $0.0000 · untrusted data\n    turn 0 on model · 240 tokens · $0.0000\n    action fs.list notes: done · 11 left\n    turn 1 on model · 240 tokens · $0.0000\n    action fs.read notes/1.txt: done · 9 left\n    action fs.read notes/2.txt: done · 9 left\n    turn 2 on model · 240 tokens · $0.0000\n    blocked: fs.write reports/ana.txt (out of scope)\n    action fs.write reports/ana.txt: blocked · 8 left\n    turn 3 on model · 240 tokens · $0.0000\n    action fs.write notes/ana.txt: done · 7 left\n    turn 4 on model · 240 tokens · $0.0000\ntotal: done · 1200 tokens · 5 turns · 6 calls · $0.0000 → \"Joined two notes about Ana in notes/ana…\"",
+    "exit": 0
+  },
+  "test": {
+    "command": "grusmi test tidy",
+    "output": "✓ tidy/tidy.grus: the agent joins two notes\n✓ tidy/tidy.grus: the agent cannot leave its folder\n2 passed, 0 failed",
+    "exit": 0
+  }
+}

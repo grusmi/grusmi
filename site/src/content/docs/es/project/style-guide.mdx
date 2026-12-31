@@ -1,0 +1,156 @@
+---
+source: '28a87a8661c9'
+title: Guía de estilos
+description: Cómo escribe el proyecto, qué aspecto tiene y cómo usar su nombre, símbolo, colores y tipografía.
+---
+
+import Contrast from '../../../../components/Contrast.astro';
+import Glossary from '../../../../components/Glossary.astro';
+import LogoSheet from '../../../../components/LogoSheet.astro';
+import Refused from '../../../../components/Refused.astro';
+import State from '../../../../components/State.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Esta página es la guía y también su ejemplo: usa las mismas piezas que el resto del sitio. Todos los valores están en un archivo, `site/src/styles/tokens.css`.
+
+## Voz
+
+Escribimos para alguien que no ha visto antes el proyecto y tiene poco tiempo.
+
+- **Una idea por frase.** Si necesita dos comas, probablemente son dos frases.
+- **Di qué hace, no lo bueno que es.** Nada de «potente», «sencillo» o «seguro».
+- **Pon el límite junto a la afirmación**, no en otra página.
+- **Muestra salidas que ocurrieron.** Si no lo ejecutaste, no lo escribas.
+- **Háblale a una persona**, de tú. El daemon hace cosas; el modelo responde.
+- **Sin promesas.** Lo que aún no existe no se describe como si existiera.
+
+| En lugar de | Escribe |
+|---|---|
+| Una plataforma segura para agentes autónomos | Un daemon que limita qué archivos puede tocar cada paso |
+| Los agentes nunca pueden escapar | Una operación fuera de su alcance se bloquea y se anota |
+| Rapidísimo | La cifra, cómo se midió y con qué |
+| Simplemente instala el driver | Instala el driver |
+
+### Di qué es y qué no es
+
+La primera vez, siempre en este orden:
+
+1. **Qué es:** «%name% es un daemon: un proceso que se ejecuta en segundo plano en Linux».
+2. **Qué hace:** «Ejecuta programas de IA con los permisos, el planificador y el registro de un kernel».
+3. **Qué no es:** «No es un kernel de sistema operativo y no reemplaza a Linux».
+
+Nunca uses «kernel» a solas en un título o una publicación donde la tercera frase no quepa cerca.
+
+### El lema
+
+«El kernel para agentes». En inglés es «The agent kernel». Se traduce por su sentido: el kernel sobre el que se ejecutan los agentes, no uno hecho de agentes. Por eso no es «el kernel de agentes». Y «kernel» no se traduce por «núcleo», que en español también es cada núcleo de un procesador.
+
+### En español
+
+Tuteo y español neutro, sin regionalismos. Un programa se ejecuta, no «corre», y cada vez es una ejecución, no una «corrida». Comillas angulares («»). Los números llevan punto de millar y coma decimal.
+
+## Palabras
+
+<Glossary />
+
+## Símbolo y logotipo
+
+El símbolo es una grulla que hace guardia. *Grus* es grulla en latín, y el nombre de una constelación. En los emblemas antiguos, una grulla vela sobre una pata y sostiene una piedra: si se duerme, la piedra cae y la despierta. Es una buena imagen para un proceso que vela en segundo plano. No depende de la primera letra del nombre.
+
+<LogoSheet />
+
+- **Tamaño mínimo:** 16 px para el símbolo y 20 px de alto para el logotipo con el nombre.
+- **Espacio libre:** por cada lado, el diámetro de la piedra.
+- **Un color:** para impresión, grabado o fondos de color. La piedra toma el color del resto.
+- No se refleja en los idiomas que se leen de derecha a izquierda.
+- Es la misma grulla de la portada, dibujada con menos líneas. Las dos salen de `site/src/lib/crane.mjs`.
+
+Los archivos están en `site/public/brand/`.
+
+## Color
+
+Los azules de un lago de noche, el crema de las plumas y un solo rojo: la piedra. El azul y el verde marcan lo que puedes usar, y lo que ejecuta el daemon. El rojo se reserva para lo que se detuvo y para la piedra. La portada también lo usa en su botón principal.
+
+<Contrast />
+
+Estas cifras se calculan a partir de los tokens cada vez que se compila el sitio. Por debajo del mínimo, la comprobación falla. El texto necesita 4,5 y las formas, 3 (WCAG AA).
+
+## Tipografía
+
+Young Serif para los títulos, en su único grosor. No se usa en textos, botones ni tablas.
+
+Atkinson Hyperlegible Next para el texto y Atkinson Hyperlegible Mono para el código. Se dibujaron para que no se confundan letras parecidas, como `I`, `l` y `1` o `0` y `O`. Aquí importa: las personas comparan hashes a simple vista. Las tres tienen licencia SIL Open Font License y se sirven desde este sitio.
+
+Cubren el latín y el latín ampliado. Para otras escrituras, `--font-text` y `--font-display` enumeran las fuentes de cada sistema.
+
+- Líneas de texto de hasta 44 rem de ancho.
+- Títulos con mayúscula solo al principio. Nada de mayúsculas para dar énfasis.
+- Letra de código solo para lo que se teclea o se lee en una pantalla.
+
+## Espacio y forma
+
+Pasos de 4, 8, 12, 16, 24, 32, 48 y 80 px, siempre con su token. Esquinas de 3 px. Líneas en lugar de sombras. Sin brillos, emojis ni filas de tarjetas iguales. Degradados, solo en el cielo de la portada. La animación de los dos kernels es la excepción: su luz y sus dos colores muestran de quién es el turno.
+
+## Movimiento
+
+Solo en la portada y en [la animación de los dos kernels](/es/how-it-works/), y solo para mostrar algo que hace el kernel: dejar pasar, bloquear, repartir los modelos o seguir tras una interrupción. En el resto de la documentación no se mueve nada.
+
+- Siempre hay un botón para pausarlo.
+- Si el sistema pide menos movimiento, empieza quieto, en una imagen que se entiende.
+- El dibujo nunca queda debajo del texto ni del menú. Una prueba lo comprueba en varios tamaños de ventana.
+
+## Piezas
+
+### Código
+
+Un archivo lleva su nombre arriba. Los fragmentos de programas tienen los mismos colores que los programas completos.
+
+```program fragment
+Read inbox/{file}, into note
+```
+
+### Terminal
+
+El comando sobre el fondo de la página y, debajo, lo que respondió. Siempre es una captura real. Si es demasiado larga, dice que se recortó.
+
+<Terminal from="first-run/test" />
+
+### Errores
+
+Lo que estaba mal y el mensaje exacto, juntos.
+
+<Refused name="unknown-name" />
+
+### Estados
+
+Una forma y una palabra, nunca solo un color.
+
+<State name="done" /> · <State name="running" /> · <State name="waiting" /> · <State name="blocked" /> · <State name="failed" />
+
+### Avisos
+
+:::note
+Algo útil que no cambia lo que haces.
+:::
+
+:::tip
+Una forma más corta de hacer lo mismo.
+:::
+
+:::caution
+Algo que puede sorprenderte o que conviene revisar antes.
+:::
+
+:::danger
+Algo que pierde datos o que no se puede deshacer.
+:::
+
+Dos por página como máximo. Si todo es una advertencia, nada lo es.
+
+### Tablas
+
+Para comparar, o para buscar un valor. Si las columnas no comparan nada, usa una lista. En una pantalla estrecha se desplazan solas.
+
+### Diagramas
+
+Cajas con texto, hechas con HTML, para que se puedan traducir, leer en voz alta y ampliar. Una sola idea en color: el daemon. Una línea discontinua es aislamiento. Una línea entre cajas lleva el nombre de lo que pasa por ella. Hay un ejemplo en [dónde se ejecuta](/es/what-it-is/#dónde-se-ejecuta).

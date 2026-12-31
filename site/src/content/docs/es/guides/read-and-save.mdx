@@ -1,0 +1,72 @@
+---
+source: 'a561a146cd84'
+title: Leer y guardar archivos
+description: Leer, listar y guardar archivos, traer una página web y dar un tipo a lo que vuelve.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Refused from '../../../../components/Refused.astro';
+
+Un nodo de archivos es una carpeta. Un programa solo llega a lo que hay dentro, y solo a las rutas que escriben sus líneas.
+
+## Las líneas
+
+```program fragment
+Read inbox/{file}, into note
+```
+
+```program fragment
+List the files in inbox/, as a list of file names, into files
+```
+
+```program fragment
+Save {summary} to notes/summary.txt
+```
+
+- El contenido que guardas es un texto entre comillas o una variable: `Save "done" to state.txt`.
+- `Save` reemplaza el archivo. Escribe uno nuevo aparte y lo coloca al final, para que un corte no deje medio archivo.
+- Una línea lee el archivo entero o falla. No lo recorta.
+
+## Elegir el archivo al ejecutar
+
+Una variable solo puede ser parte de una ruta si no puede salir de la carpeta. Para eso está `a file name`:
+
+<Program src="tutorial/customers.%extension%" />
+
+Con texto libre no compila:
+
+<Refused name="model-chooses" />
+
+## Clasificar y guardar en sitios distintos
+
+Este programa pide dos cosas a la vez, usa las respuestas en condiciones y guarda solo en uno de los casos:
+
+<Program src="programs/triage/triage.%extension%" />
+
+- `as a rating with urgency from 1 to 5 and reason` le pide al modelo esos campos. Si la respuesta no tiene esa forma, se le devuelve.
+- `rating urgency` usa un campo.
+- `Otherwise` va a la misma altura que su `If`.
+
+## Traer algo de la web
+
+```program fragment
+Fetch https://metrics.example.com/daily, into data
+```
+
+Necesitas un nodo con el driver `http` que liste el host. Siempre es `GET`, y el driver solo va a esos hosts:
+
+```toml
+[[nodes]]
+name = "http"
+driver = "http"
+class = "device"
+max_confidentiality = "public"
+
+[nodes.settings]
+hosts = "metrics.example.com"
+```
+
+## Varias carpetas
+
+Cada nodo de archivos es una carpeta. El que se llama `files` da las operaciones `fs.read`, `fs.write`, etcétera. Otro, como `vault`, da `vault.read`. Dos nodos cuyas carpetas se solapan deben tener el mismo nivel de confidencialidad.

@@ -1,0 +1,49 @@
+---
+source: '0c357ddaaef8'
+title: Confidencialidad
+description: Cómo se etiquetan los datos, qué modelos pueden verlos y qué debe declarar un programa antes de que salgan.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Cada valor es **público** o **confidencial**. La etiqueta viaja con él: el resumen de un informe confidencial también es confidencial.
+
+Por defecto, casi todo es confidencial:
+
+- Una entrada, salvo que el programa diga `Input city (public): …`.
+- Lo que se lee de una carpeta, salvo que su nodo diga otra cosa.
+- Lo que responde una persona, salvo que ella lo marque como público.
+
+## Un modelo solo ve lo que su nodo acepta
+
+Cada modelo declara `max_confidentiality`. Si un trabajo tiene datos confidenciales y ningún modelo los acepta, el paso falla. El daemon nunca busca un modelo menos seguro para salir del paso.
+
+Aquí el único modelo acepta datos públicos, y el mensaje es confidencial:
+
+<Terminal from="confidentiality/node" />
+<Terminal from="confidentiality/run" after="customers  ·  job 1" />
+
+Una configuración habitual es un modelo local para todo y un modelo en la nube solo para datos públicos.
+
+## Nada confidencial sale si no lo dices
+
+Si un programa puede sacar datos confidenciales, no se instala. El error te da la línea que falta:
+
+<Terminal from="mail/missing-share" />
+
+Agrégala a la cabecera solo si estás de acuerdo. Este programa la lleva:
+
+<Program src="programs/share/share.%extension%" />
+
+Y quien lo aprueba la ve primero:
+
+<Terminal from="mail/run" until="Install program" />
+
+Hacen falta dos llaves: la línea `Share` del programa y un nodo de destino que acepte datos confidenciales. Una sin la otra no basta.
+
+## Límites
+
+- Dos programas que usan la misma carpeta comparten lo que hay en ella. El daemon solo recuerda de dónde vino un archivo dentro del trabajo que lo escribió.
+- Quien sigue un trabajo por la API ve qué líneas se ejecutaron y cuántas vueltas dio un bucle, aunque lo decidiera un dato confidencial.
+- Un proveedor en la nube que acepta datos confidenciales los recibe. Allí la etiqueta no los protege.

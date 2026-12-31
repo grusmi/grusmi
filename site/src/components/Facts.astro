@@ -1,0 +1,32 @@
+---
+import { project } from '../lib/languages.mjs';
+import DateText from './DateText.astro';
+
+const { t } = Astro.locals;
+const facts = ['version', 'checkedOn', 'repository', 'license', 'site'] as const;
+const links: Record<string, string> = {
+  repository: project.repository,
+  license: `${project.repository}/blob/main/LICENSE`,
+  site: project.site,
+};
+---
+
+<table>
+  <caption>{t('facts.caption')}</caption>
+  <thead><tr><th scope="col">{t('facts.name')}</th><th scope="col">{t('facts.value')}</th></tr></thead>
+  <tbody>
+    {
+      facts.map((name) => (
+        <tr>
+          <th scope="row">{t(`fact.${name}`)}</th>
+          <td>
+            {name === 'checkedOn' && <DateText iso={project.checkedOn} />}
+            {name in links && <a href={links[name]}>{project[name]}</a>}
+            {name === 'version' && project.version}
+            {name === 'repository' && !project.repositoryIsPublic && <><br />{t('fact.private')}</>}
+          </td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

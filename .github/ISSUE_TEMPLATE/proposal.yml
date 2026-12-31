@@ -1,0 +1,17 @@
+name: Proposal
+description: A concrete change. For an open idea, use Discussions.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem you have
+      description: What you try to do and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What you would change
+    validations:
+      required: true

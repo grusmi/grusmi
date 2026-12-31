@@ -1,0 +1,11 @@
+Program customers
+Goal: Help a small shop answer its customers
+Input file: a file name
+
+Read inbox/{file}, into message
+Decide what {message} is: order, question or complaint, into kind
+Write a short and polite reply to {message}, into answer
+Save {answer} to replies/{file}
+If kind is complaint:
+  Tell the operator {message}
+Return answer

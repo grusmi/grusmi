@@ -1,0 +1,7 @@
+Program tidy
+Goal: Keep one file per person
+
+Agent using notes/ to change, up to 12 actions and 5 minutes, into done:
+  Put every note about the same person in one file named after that person.
+  Say in one line what you changed.
+Return done

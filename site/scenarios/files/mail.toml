@@ -1,0 +1,13 @@
+name = "mail"
+driver = "mail"
+class = "device"
+max_confidentiality = "confidential"
+secrets = ["smtp"]
+paths = ["/home/you/.config/grusmi/ca.pem"]
+
+[settings]
+server = "localhost:8465"
+from = "kernel@example.com"
+to = "team@example.com"
+confidential = "true"
+ca_file = "/home/you/.config/grusmi/ca.pem"

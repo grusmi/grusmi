@@ -1,0 +1,6 @@
+Program missing-share
+
+Read reports/week.txt, into report
+Sum up {report} in five lines, into summary
+Send {summary} to team@example.com
+Return summary

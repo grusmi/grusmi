@@ -1,0 +1,71 @@
+---
+title: Write a driver
+description: Teach the daemon new lines with a separate process in Rust, using a small game as an example.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+A driver adds operations, and the lines to use them. It is a separate process, isolated, with no access to files or network unless its node declares it.
+
+The example is `examples/tictactoe`: a tic-tac-toe board that an agent can play on. It has three files of code: the rules, the operations and the process.
+
+:::note
+Drivers are written in Rust and inside this repository, because its libraries are not published. The contract is gRPC, but only Rust has been tried.
+:::
+
+## 1. Declare the operations
+
+Each operation has a name, a class, its parameters and the phrases that programs will use. This is the whole file:
+
+<Program src="examples/tictactoe/src/lib.rs" />
+
+The class decides how it is treated:
+
+| Class | For | Example |
+|---|---|---|
+| `observe` | Looking | Read, see the board |
+| `change` | Changing something inside | Save, place a mark |
+| `execute` | Running something | A command |
+| `emit` | Sending to someone | Mail |
+| `commit` | What cannot be undone | Pay, delete |
+
+An operation without a class is treated as `commit`, which only works if the node names it.
+
+`mode` is the word that an agent needs after `to`. `game.start` has none: only a line of the program can use it, so an agent that is losing cannot start again.
+
+## 2. The process
+
+<Program src="examples/tictactoe/src/main.rs" />
+
+`drive_device` takes care of talking to the daemon. `--manifest` writes the description that goes in the package.
+
+## 3. Build the package
+
+The binary has to be static, because it runs without access to the libraries of the system.
+
+```sh
+cargo build --release --target x86_64-unknown-linux-musl -p tictactoe
+mkdir -p ~/drivers/tictactoe
+cp target/x86_64-unknown-linux-musl/release/tictactoe ~/drivers/tictactoe/
+~/drivers/tictactoe/tictactoe --manifest > ~/drivers/tictactoe/driver.toml
+```
+
+## 4. Install it
+
+<Terminal from="drivers/driver" />
+<Terminal from="drivers/node" />
+
+## 5. Use it
+
+<Program src="examples/tictactoe/tictactoe.%extension%" />
+
+<Terminal from="drivers/run" />
+
+## 6. Test programs without the driver
+
+The case file declares the operations and what they answer, so nothing has to be installed. Add a test of the driver that compares what it declares with that file, as `tests/cases.rs` does in the example.
+
+## What a driver cannot do
+
+Create files, open its own connections or start other processes. If it needs network, its node lists the addresses in `network` and the driver goes out through the daemon.

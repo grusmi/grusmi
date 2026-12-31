@@ -1,0 +1,18 @@
+#!/bin/sh
+failed=0
+
+check() {
+  expected="$1"
+  shift
+  answer="$(printf '%s\n' "$@" | sh average)"
+  if [ "$answer" != "$expected" ]; then
+    echo "average of $*: expected $expected, got $answer"
+    failed=1
+  fi
+}
+
+check 4.0 1 2 3 4 5 6 7
+check 10.0 10
+check 2.5 2 3
+[ "$failed" = 0 ] && echo "every average is right"
+exit "$failed"

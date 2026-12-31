@@ -1,0 +1,71 @@
+---
+title: Read and save files
+description: Read, list and save files, fetch a web page and give a type to what comes back.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Refused from '../../../../components/Refused.astro';
+
+A file node is one folder. A program can only reach what is inside it, and only the paths that its lines write.
+
+## The lines
+
+```program fragment
+Read inbox/{file}, into note
+```
+
+```program fragment
+List the files in inbox/, as a list of file names, into files
+```
+
+```program fragment
+Save {summary} to notes/summary.txt
+```
+
+- The content that you save is a text between quotes or one variable: `Save "done" to state.txt`.
+- `Save` replaces the file. It writes a new one aside and puts it in place at the end, so that a cut does not leave half a file.
+- A line reads the whole file or fails. It does not cut it.
+
+## Choose the file at run time
+
+A variable can be part of a path only if it cannot leave the folder. That is what `a file name` is for:
+
+<Program src="tutorial/customers.%extension%" />
+
+With free text it does not compile:
+
+<Refused name="model-chooses" />
+
+## Sort and save in different places
+
+This program asks for two things at once, uses the answers in conditions and saves only in one of the cases:
+
+<Program src="programs/triage/triage.%extension%" />
+
+- `as a rating with urgency from 1 to 5 and reason` asks the model for those fields. If the answer does not have that shape, it is sent back.
+- `rating urgency` uses one field.
+- `Otherwise` goes at the same level as its `If`.
+
+## Fetch from the web
+
+```program fragment
+Fetch https://metrics.example.com/daily, into data
+```
+
+You need a node with the `http` driver that lists the host. It is always `GET`, and the driver goes only to those hosts:
+
+```toml
+[[nodes]]
+name = "http"
+driver = "http"
+class = "device"
+max_confidentiality = "public"
+
+[nodes.settings]
+hosts = "metrics.example.com"
+```
+
+## Several folders
+
+Each file node is one folder. The one called `files` gives the operations `fs.read`, `fs.write` and so on. Another one, such as `vault`, gives `vault.read`. Two nodes whose folders overlap must have the same level of confidentiality.

@@ -1,0 +1,19 @@
+---
+import { Code } from '@astrojs/starlight/components';
+import { textOf } from '../lib/files';
+import { project } from '../lib/languages.mjs';
+import captures from '../captures/refused.json';
+
+interface Props {
+  name: keyof typeof captures;
+}
+const { name } = Astro.props;
+const code = textOf(`refused/${name}.${project.extension}`);
+const [first = ''] = captures[name].output.split('\n');
+const message = first.slice(first.indexOf('line '));
+---
+
+<figure class="refused" aria-label={Astro.locals.t('refused.program', { name })}>
+  <Code code={code} lang="program" frame="none" />
+  <figcaption class="not-content"><code dir="ltr" translate="no">{message}</code></figcaption>
+</figure>

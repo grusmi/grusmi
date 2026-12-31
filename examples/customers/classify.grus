@@ -1,0 +1,5 @@
+To classify {message}
+Input message: a message from a customer
+
+Decide what {message} is: order, question or complaint, into kind
+Return kind

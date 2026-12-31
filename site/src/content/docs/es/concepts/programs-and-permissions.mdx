@@ -1,0 +1,52 @@
+---
+source: 'fff30255a5c0'
+title: Programas y permisos
+description: Las tres clases de línea, cómo se deducen de ellas los permisos y qué se considera no confiable.
+---
+
+import Refused from '../../../../components/Refused.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Un programa es un archivo de texto terminado en `.%extension%`, o en `.%shortExtension%` para abreviar. Cada línea es un paso. No escribes permisos: salen de las líneas.
+
+## Tres clases de línea
+
+| Clase | Cómo reconocerla | Quién la ejecuta | Qué puede tocar |
+|---|---|---|---|
+| Acción | Empieza como una frase del daemon o de un driver: `Read`, `Save`, `Fetch`, `Run`, `Send`… | El daemon | Exactamente lo que dice la línea |
+| Pensar | `Decide`, o cualquier otra línea | Un modelo sin herramientas | Nada |
+| Agente | Un bloque que empieza por `Agent using` | Un modelo que mira, actúa y repite | Lo que nombra después de `using`, hasta su límite |
+
+Las condiciones, los bucles y `Return` los ejecuta el daemon.
+
+Una línea que empieza como una acción y no encaja en ninguna no compila. Nunca va a un modelo por error:
+
+<Refused name="not-an-action" />
+
+## Los permisos salen de las líneas
+
+Al instalar un programa ves qué hace, en qué línea, y qué decide un modelo:
+
+<Terminal from="first-run/show" />
+
+El permiso es de la línea, no de todo el programa. La línea 7 no puede leer archivos, aunque la 5 sí.
+
+En cada llamada tiene que cumplirse todo esto:
+
+1. El paso tiene esa operación, sobre ese archivo, carpeta o host.
+2. El programa instalado tiene ese permiso aprobado.
+3. El nodo lo admite.
+4. La [confidencialidad](/es/concepts/confidentiality/) de los datos lo permite.
+5. Queda límite.
+
+## El texto de fuera no elige a dónde van las cosas
+
+Lo que viene de un archivo, un sitio web, una entrada de texto libre o un modelo que leyó algo de eso es **no confiable**. Puede llenar el contenido de un archivo o de un mensaje. No puede elegir la ruta, el sitio, el destinatario ni el comando.
+
+<Refused name="untrusted-path" />
+
+Una variable solo puede elegir un lugar si su tipo tiene pocos valores: `one of`, `yes or no` o un número con rango. `a file name` elige un archivo dentro de una carpeta escrita en la línea, y nunca sale de ella.
+
+## Lo que esto no evita
+
+Una orden escondida en un texto aún puede estropear un resumen, y el daemon lo guardará en el lugar aprobado. También puede inclinar un `Decide` hacia otra de sus opciones. Los permisos limitan el daño. No hacen que un modelo acierte. Mira [los límites de su seguridad](/es/security/).

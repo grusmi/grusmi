@@ -1,0 +1,12 @@
+{
+  "node": {
+    "command": "grusmi node list",
+    "output": "NAME   DRIVER  CLASS   CEILING       STATE     DIGEST\nfiles  files   device  confidential  approved  bbc60831b982\nmodel  openai  core    public        approved  166c22cd3ddf",
+    "exit": 0
+  },
+  "run": {
+    "command": "grusmi run ../tutorial/customers.grus --input file=eva.txt",
+    "output": "instructions:\n|     Goal: Help a small shop answer its customers\n|     Input file: a file name, as a file name\n| 5   Read inbox/{file}, into message\n| 6   Decide what {message} is: order, question or complaint, into kind\n| 7   Write a short and polite reply to {message}, into answer\n| 8   Save {answer} to replies/{file}\n| 9   If kind is complaint:\n| 10    Tell the operator {message}\n| 11  Return answer\n\nprogram customers (pending approval)\n  digest: 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\n  does:\n    observe  fs.read in inbox/     line 5\n    change   fs.write in replies/  line 8\n    kernel   sys_tell              line 10\n  data that leaves: none\n  models:\n    line 6  only thinks\n    line 7  only thinks\n\nInstall program `customers` at digest 19c6959a0ed3? [y/N] y\ncustomers  ·  job 1  ·  failed  ·  0 s  ·  $0.0000\n  ✓ L5   Read inbox/{file}  → \"The bread arrived cold and late. I want…\"          0.0 s\n  ✗ L6   what {message} is  → \"blocked: generate (confidential data): …\"          0.0 s\n      blocked: generate (confidential data)\njob 1: failed\nreason: line 6: blocked: generate (confidential data): no core accepts data at this confidentiality\nblocked: generate (confidential data)\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 3
+  }
+}

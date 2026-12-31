@@ -1,0 +1,37 @@
+---
+title: Schedules
+description: Run an installed program on its own, at the times that you say.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+The time does not go in the program. You set it when it is installed, so the same program works by hand and on a schedule.
+
+<Program src="programs/greet/greet.%extension%" />
+
+<Terminal from="schedules/create" />
+<Terminal from="schedules/list" />
+
+## Times you can write
+
+`15 minutes`, `2 hours`, `hour :30`, `day 06:00`, `weekday 06:00`, `monday 06:00` and `month 1 06:00`.
+
+The time zone is that of the machine, or the one you give with `--zone`.
+
+## Pause, look and remove
+
+<Terminal from="schedules/pause" />
+<Terminal from="schedules/show" />
+<Terminal from="schedules/resume" />
+<Terminal from="schedules/remove" />
+
+Removing a schedule keeps the jobs that it launched.
+
+## How it behaves
+
+- **If the previous run is still going**, the new one is skipped, and that is written down.
+- **If the machine was off**, that run is not recovered.
+- **It runs the approved version** at that moment. If a new version can do more, the schedule pauses and says what it gained. Resuming it accepts the change.
+- **Saved inputs are not shown.** To keep one out of your shell history, use `--input-file city=path`.
+- **Only a person who can approve** can create or change schedules.

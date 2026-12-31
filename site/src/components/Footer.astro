@@ -1,0 +1,34 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+import { project, urlOf } from '../lib/languages.mjs';
+import DateText from './DateText.astro';
+
+const { lang, id } = Astro.locals.starlightRoute;
+const [before, after] = Astro.locals.t('footer.version', { version: project.version, date: '|' }).split('|');
+---
+
+<Default />
+{
+  id !== '404' && (
+    <p class="site-footer">
+      <a href={urlOf(lang, 'status')}>{Astro.locals.t('footer.status')}</a>
+      <a href={urlOf(lang, 'project/community')}>{Astro.locals.t('footer.community')}</a>
+      <span>
+        {before}
+        <DateText iso={project.checkedOn} />
+        {after}
+      </span>
+    </p>
+  )
+}
+
+<script>
+  const watcher = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const scrolls = target.scrollWidth > target.clientWidth;
+      if (scrolls) target.setAttribute('tabindex', '0');
+      else target.removeAttribute('tabindex');
+    }
+  });
+  document.querySelectorAll('main table').forEach((table) => watcher.observe(table));
+</script>

@@ -1,0 +1,51 @@
+seed = 1
+duration = "12h"
+
+[arrivals]
+process = "poisson"
+rate_per_hour = 20
+max_jobs = 20
+
+[[job_mix]]
+weight = 1.0
+behavior = "fix"
+
+[behaviors.fix]
+instructions = [
+  { tool = "fs.read", out = "100..300", repeat = "1..3" },
+  { tool = "tests.run", out = "50..150" },
+  { ask_human = 0.3, out = "20..60" },
+  { exit = true, out = "50..200" },
+]
+
+[tools."fs.read"]
+duration = { dist = "uniform", min = "200ms", max = "2s" }
+result_tokens = "100..800"
+
+[tools."tests.run"]
+duration = { dist = "lognormal", median = "2m", p90 = "6m" }
+result_tokens = "100..500"
+
+[operator]
+reply_delay = { dist = "lognormal", median = "5m", p90 = "30m" }
+
+[[cores]]
+id = "local-small"
+speed_tps = 40
+concurrency = 2
+cost = { input = 0.0, output = 0.0, cached_input = 0.0 }
+cache = { kind = "none" }
+
+[[cores]]
+id = "cloud-large"
+speed_tps = 80
+concurrency = 4
+cost = { input = 3.0, output = 15.0, cached_input = 0.3 }
+cache = { kind = "explicit", ttl = "5m" }
+
+[kernel]
+multiprogramming = 4
+counts_blocked = false
+quantum_turns = 4
+budget = { soft_tokens = 150000, hard_tokens = 200000 }
+swapper = { kind = "threshold", after = "10m" }

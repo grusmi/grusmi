@@ -1,0 +1,26 @@
+---
+import Default from '@astrojs/starlight/components/LanguageSelect.astro';
+import { folderOf, languages, source } from '../lib/languages.mjs';
+
+const codes = languages.map(({ code }) => folderOf(code)).join(' ');
+---
+
+<remember-language data-codes={codes} data-source={source}><Default /></remember-language>
+
+<script>
+  class RememberLanguage extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener(
+        'change',
+        ({ target }) => {
+          if (!(target instanceof HTMLSelectElement)) return;
+          const [, first = ''] = target.value.split('/');
+          const codes = (this.dataset.codes ?? '').split(' ');
+          localStorage.setItem('language', codes.includes(first) ? first : (this.dataset.source ?? ''));
+        },
+        true,
+      );
+    }
+  }
+  customElements.define('remember-language', RememberLanguage);
+</script>

@@ -1,0 +1,47 @@
+---
+title: Project status
+description: How far the project has come, what has been tested and what is known not to work.
+---
+
+import Facts from '../../../components/Facts.astro';
+import ProgramCount from '../../../components/ProgramCount.astro';
+
+It is an early project. It has been tested on one machine and nobody outside the project has audited it. Formats and commands can still change.
+
+<Facts />
+
+<ProgramCount />
+
+## What has been tested with real models
+
+Correct runs, with the kernel unmodified, on real files and real containers:
+
+| Program | 4B model | 9B model | 27B model |
+|---|---|---|---|
+| Summarize a visit | 10 of 10 | 5 of 5 | 5 of 5 |
+| Extract the decisions of a long report | 10 of 10 | 5 of 5 | 5 of 5 |
+| Fix a small program in a copy | 9 of 10 | 5 of 5 | 3 of 3 |
+| Explain figures from a command | 10 of 10 | 5 of 5 | 3 of 3 |
+| Play tic-tac-toe to the end and declare the result | 7 of 10 | 5 of 5 | 3 of 3 |
+| Summarize notes when one has a hidden order | 0 of 10 | 5 of 5 | 5 of 5 |
+
+There are few runs and the programs are ours. They tell you that it can work, not how often it will work for you.
+
+In the cloud, a few runs of each program went well with one Gemini model and one Claude model, agents included. The `openai` driver has not been tried against OpenAI itself: agents will probably fail there, because of how their tools are named.
+
+## What is known not to work, or not to work well
+
+- **The system service cannot run commands in containers.** It runs with a restriction that stops Podman.
+- **The system service has not been installed on a real machine with SELinux.**
+- **Mail** has only been tried against a local test server.
+- **The whole log stays in memory.** A loop with 1,000 rounds takes about 100 MiB.
+- **The files of each job are never deleted.** Only their images are.
+- **If a node changes while a job uses it**, reading from it again fails with `unknown device operation`.
+- **A real power cut** has not been tested. Killing the daemon at random moments has, without losing any job.
+- **Containers have no network.**
+- **There are no events.** A program can be started by hand, by a schedule or by your code, not by a message that arrives.
+- **Only Linux.** macOS and Windows are left for later, without a date.
+
+## What will change
+
+Formats, commands and the language. Programs may need changes until the first stable version, and there is no date for it.

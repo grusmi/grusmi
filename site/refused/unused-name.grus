@@ -1,0 +1,5 @@
+Program unused-name
+
+Read notes/today.txt, into note
+Sum up the note, into summary
+Return summary

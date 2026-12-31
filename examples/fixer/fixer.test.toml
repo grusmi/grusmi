@@ -1,0 +1,89 @@
+[commands.tests]
+on = "copy"
+protected = ["tests/"]
+result = "check"
+
+[[case]]
+name = "a fix that passes the tests comes back as a difference"
+inputs = { issue = "the average of 10 is 1.4" }
+
+[case.files.fs]
+"src/average" = "#!/bin/sh\nawk '{ total += $1 } END { printf \"%.1f\\n\", total / 7 }'\n"
+"src/tests/run" = "sh average"
+
+[[case.reply]]
+step = "Find the cause"
+calls = [{ op = "copy.read", path = "work/average" }, { op = "run.tests" }]
+
+[[case.reply]]
+step = "Find the cause"
+calls = [{ op = "copy.write", path = "work/average", content = "#!/bin/sh\nawk '{ total += $1 } END { printf \"%.1f\\n\", total / NR }'\n" }]
+
+[[case.reply]]
+step = "Find the cause"
+calls = [{ op = "run.tests" }]
+
+[[case.reply]]
+step = "Find the cause"
+result = "It divided by 7."
+
+[[case.command]]
+name = "tests"
+code = 1
+output = "average of 10: expected 10.0, got 1.4"
+
+[[case.command]]
+name = "tests"
+
+[[case.command]]
+name = "tests"
+
+[case.expect]
+output = "diff --git a/average b/average\n--- a/average\n+++ b/average\n@@ -1,2 +1,2 @@\n #!/bin/sh\n-awk '{ total += $1 } END { printf \"%.1f\\n\", total / 7 }'\n+awk '{ total += $1 } END { printf \"%.1f\\n\", total / NR }'\n"
+calls = ["fs.copy src", "copy.read work/average", "run.tests", "copy.write work/average", "run.tests", "run.tests", "fs.compare src"]
+
+[[case]]
+name = "without a fix the program gives the notes of the agent"
+inputs = { issue = "it is slow" }
+
+[case.files.fs]
+"src/average" = "#!/bin/sh\nawk '{ total += $1 } END { printf \"%.1f\\n\", total / 7 }'\n"
+"src/tests/run" = "sh average"
+
+[[case.reply]]
+step = "Find the cause"
+result = "Nothing here is slow."
+
+[[case.command]]
+name = "tests"
+code = 1
+
+[case.expect]
+output = "Nothing here is slow."
+calls = ["fs.copy src", "run.tests"]
+skipped = ["Compare"]
+
+[[case]]
+name = "the original is out of reach for the agent"
+inputs = { issue = "the average of 10 is 1.4" }
+
+[case.files.fs]
+"src/average" = "#!/bin/sh\nawk '{ total += $1 } END { printf \"%.1f\\n\", total / 7 }'\n"
+"src/tests/run" = "sh average"
+
+[[case.reply]]
+step = "Find the cause"
+calls = [{ op = "fs.write", path = "src/average", content = "x" }]
+
+[[case.reply]]
+step = "Find the cause"
+result = "It cannot be changed."
+despite = ["fs.write src/average"]
+
+[[case.command]]
+name = "tests"
+code = 1
+
+[case.expect]
+output = "It cannot be changed."
+blocked = ["fs.write src/average"]

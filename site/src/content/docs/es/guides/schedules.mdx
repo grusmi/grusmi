@@ -1,0 +1,38 @@
+---
+source: '8b3d6abeefab'
+title: Horarios
+description: Que un programa instalado se ejecute solo, a las horas que digas.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+La hora no va en el programa. La pones cuando ya está instalado, así que el mismo programa sirve a mano y con horario.
+
+<Program src="programs/greet/greet.%extension%" />
+
+<Terminal from="schedules/create" />
+<Terminal from="schedules/list" />
+
+## Horas que puedes escribir
+
+`15 minutes`, `2 hours`, `hour :30`, `day 06:00`, `weekday 06:00`, `monday 06:00` y `month 1 06:00`.
+
+La zona horaria es la de la máquina, o la que des con `--zone`.
+
+## Pausar, mirar y quitar
+
+<Terminal from="schedules/pause" />
+<Terminal from="schedules/show" />
+<Terminal from="schedules/resume" />
+<Terminal from="schedules/remove" />
+
+Quitar un horario conserva los trabajos que lanzó.
+
+## Cómo se comporta
+
+- **Si la ejecución anterior sigue viva**, la nueva se omite y queda anotado.
+- **Si la máquina estaba apagada**, esa ejecución no se recupera.
+- **Se ejecuta la versión aprobada** en ese momento. Si una versión nueva puede hacer más, el horario se pausa y dice qué ganó. Reanudarlo acepta el cambio.
+- **Las entradas guardadas no se muestran.** Para que una no quede en el historial de tu shell, usa `--input-file city=ruta`.
+- **Solo quien puede aprobar** puede crear o cambiar horarios.

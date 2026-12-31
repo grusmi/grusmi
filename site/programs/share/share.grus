@@ -1,0 +1,8 @@
+Program share
+Goal: Send the weekly report to the team
+Share reports/ with team@example.com
+
+Read reports/week.txt, into report
+Sum up {report} in five lines, into summary
+Send {summary} to team@example.com about "Weekly report"
+Return summary

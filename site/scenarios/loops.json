@@ -1,0 +1,21 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run collect/collect.%extension% --input tag=orders",
+      "shown": "%ctl% run collect/collect.%extension% --input tag=orders",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    },
+    {
+      "id": "file",
+      "run": "cat ~/.local/share/grusmi/files/lists/orders.json"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[[case]]
+name = "the operator is told"
+inputs = { city = "lima" }
+
+[[case.reply]]
+step = "Write a short good morning"
+result = "Good morning, Lima."
+
+[case.expect]
+told = ["Good morning, Lima."]

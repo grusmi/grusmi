@@ -1,0 +1,48 @@
+---
+source: '6cfb4b693616'
+title: Estado del proyecto
+description: Hasta dónde ha llegado el proyecto, qué se ha probado y qué se sabe que no funciona.
+---
+
+import Facts from '../../../components/Facts.astro';
+import ProgramCount from '../../../components/ProgramCount.astro';
+
+Es un proyecto temprano. Se ha probado en una sola máquina y nadie ajeno al proyecto lo ha auditado. Los formatos y los comandos aún pueden cambiar.
+
+<Facts />
+
+<ProgramCount />
+
+## Qué se ha probado con modelos reales
+
+Ejecuciones correctas, con el kernel sin modificar, sobre archivos y contenedores reales:
+
+| Programa | Modelo de 4B | Modelo de 9B | Modelo de 27B |
+|---|---|---|---|
+| Resumir una visita | 10 de 10 | 5 de 5 | 5 de 5 |
+| Sacar las decisiones de un informe largo | 10 de 10 | 5 de 5 | 5 de 5 |
+| Arreglar un programa pequeño en una copia | 9 de 10 | 5 de 5 | 3 de 3 |
+| Explicar las cifras de un comando | 10 de 10 | 5 de 5 | 3 de 3 |
+| Jugar al tres en raya hasta el final y declarar el resultado | 7 de 10 | 5 de 5 | 3 de 3 |
+| Resumir notas cuando una trae una orden escondida | 0 de 10 | 5 de 5 | 5 de 5 |
+
+Son pocas ejecuciones y los programas son nuestros. Dicen que puede funcionar, no con qué frecuencia te funcionará a ti.
+
+En la nube, unas pocas ejecuciones de cada programa salieron bien con un modelo de Gemini y uno de Claude, también con agentes. El driver `openai` no se ha probado contra la propia OpenAI: allí los agentes probablemente fallen, por cómo se llaman sus herramientas.
+
+## Qué se sabe que no funciona, o no funciona bien
+
+- **El servicio del sistema no puede ejecutar comandos en contenedores.** Se ejecuta con una restricción que frena a Podman.
+- **El servicio del sistema no se ha instalado en una máquina real con SELinux.**
+- **El correo** solo se ha probado con un servidor de prueba local.
+- **El registro completo se queda en memoria.** Un bucle de 1.000 vueltas ocupa unos 100 MiB.
+- **Los archivos de cada trabajo no se borran nunca.** Solo sus imágenes.
+- **Si un nodo cambia mientras un trabajo lo usa**, volver a leer de él falla con `unknown device operation`.
+- **Un corte de luz real** no se ha probado. Matar el daemon en momentos al azar sí, sin perder ningún trabajo.
+- **Los contenedores no tienen red.**
+- **No hay eventos.** Un programa se lanza a mano, con un horario o desde tu código, no con un mensaje que llega.
+- **Solo Linux.** macOS y Windows quedan para más adelante, sin fecha.
+
+## Qué va a cambiar
+
+Los formatos, los comandos y el lenguaje. Hasta la primera versión estable, los programas pueden necesitar cambios, y no hay fecha para ella.

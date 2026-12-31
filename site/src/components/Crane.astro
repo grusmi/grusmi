@@ -1,0 +1,24 @@
+---
+import { SHAPES, UPRIGHT, headOf, neckOf } from '../lib/crane.mjs';
+
+const { pose = UPRIGHT } = Astro.props;
+---
+
+<g class="crane">
+  <path class="crane-leg" data-part="leg" d={SHAPES.raised} stroke-width="8"></path>
+  <path class="crane-leg" d={SHAPES.standing} stroke-width="9"></path>
+  <path class="crane-stone" data-part="stone" d={SHAPES.stone}></path>
+  <g data-part="upper">
+    <path class="crane-tail" d={SHAPES.tail}></path>
+    <path class="crane-line" data-part="neck" d={neckOf(pose)} stroke-width="27"></path>
+    <path class="crane-body" d={SHAPES.body}></path>
+    <path class="crane-shade" d={SHAPES.wing}></path>
+    <path class="crane-line" d={SHAPES.feather} stroke-width="5"></path>
+    <g data-part="head" transform={headOf(pose)}>
+      <path class="crane-beak" d={SHAPES.beak}></path>
+      <ellipse class="crane-body" rx="26" ry="20"></ellipse>
+      <path class="crane-stone" d={SHAPES.crown}></path>
+      <ellipse class="crane-eye" data-part="eye" cx="-7" cy="-2" rx="3.6" ry="3.6"></ellipse>
+    </g>
+  </g>
+</g>

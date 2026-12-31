@@ -1,0 +1,10 @@
+[[case]]
+name = "a message about wet flour is a complaint"
+inputs = { message = "The flour arrived wet." }
+
+[[case.reply]]
+step = "Decide what {message} is"
+result = "complaint"
+
+[case.expect]
+output = "complaint"

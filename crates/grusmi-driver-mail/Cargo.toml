@@ -1,0 +1,39 @@
+[package]
+name = "grusmi-driver-mail"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mail"
+path = "src/main.rs"
+
+[dependencies]
+grusmi-abi.workspace = true
+grusmi-driver.workspace = true
+grusmi-egress.workspace = true
+grusmi-hal.workspace = true
+http.workspace = true
+hyper-util.workspace = true
+lettre.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tower.workspace = true
+
+[dev-dependencies]
+grusmi-lang.workspace = true
+grusmi-testkit.workspace = true
+base64.workspace = true
+mail-parser.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

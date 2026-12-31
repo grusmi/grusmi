@@ -1,0 +1,25 @@
+[package]
+name = "grusmi-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+grusmi-abi.workspace = true
+prost.workspace = true
+prost-types.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+
+[build-dependencies]
+protoc-bin-vendored.workspace = true
+tonic-prost-build.workspace = true
+
+[dev-dependencies]
+grusmi-testkit.workspace = true
+
+[lints]
+workspace = true

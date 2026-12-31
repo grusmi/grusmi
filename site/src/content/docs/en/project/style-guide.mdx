@@ -1,0 +1,151 @@
+---
+title: Style guide
+description: How the project writes, what it looks like and how to use its name, symbol, colors and type.
+---
+
+import Contrast from '../../../../components/Contrast.astro';
+import Glossary from '../../../../components/Glossary.astro';
+import LogoSheet from '../../../../components/LogoSheet.astro';
+import Refused from '../../../../components/Refused.astro';
+import State from '../../../../components/State.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+This page is the guide and also its example: it uses the same pieces as the rest of the site. All the values are in one file, `site/src/styles/tokens.css`.
+
+## Voice
+
+We write for someone who has not seen the project before and has little time.
+
+- **One idea per sentence.** If it needs two commas, it is probably two sentences.
+- **Say what it does, not how good it is.** No “powerful”, “simple” or “secure”.
+- **Put the limit next to the claim**, not on another page.
+- **Show output that happened.** If you did not run it, do not write it.
+- **Speak to one person**, as “you”. The daemon does things; the model answers.
+- **No promises.** What does not exist yet is not described as if it did.
+
+| Instead of | Write |
+|---|---|
+| A secure platform for autonomous agents | A daemon that limits which files each step may touch |
+| Agents can never escape | An operation outside its scope is blocked and written down |
+| Blazing fast | The figure, how it was measured and on what |
+| Simply install the driver | Install the driver |
+
+### Say what it is and what it is not
+
+The first time, always in this order:
+
+1. **What it is:** “%name% is a daemon: a process that runs in the background on Linux.”
+2. **What it does:** “It runs AI programs with the permissions, scheduler and log of a kernel.”
+3. **What it is not:** “It is not an operating system kernel and does not replace Linux.”
+
+Never use “kernel” alone in a title or a post where the third sentence does not fit nearby.
+
+### The tagline
+
+“The agent kernel”. In other languages it is translated by its meaning: the kernel that agents run on, not a kernel made of agents. In Spanish it is “El kernel para agentes”, because “de agentes” would read as if it were made of them.
+
+## Words
+
+<Glossary />
+
+## Symbol and logo
+
+The symbol is a crane standing guard. *Grus* is Latin for crane, and the name of a constellation. In old emblems a crane keeps watch on one leg and holds a stone: if it falls asleep, the stone drops and wakes it. It is a good image for a process that watches in the background. It does not depend on the first letter of the name.
+
+<LogoSheet />
+
+- **Minimum size:** 16 px for the symbol, 20 px high for the logo with the name.
+- **Clear space:** on every side, the diameter of the stone.
+- **One color:** for printing, engraving or backgrounds with a color. The stone takes the color of the rest.
+- It is not mirrored in languages that read from right to left.
+- It is the same crane as on the home page, drawn with fewer lines. Both come from `site/src/lib/crane.mjs`.
+
+The files are in `site/public/brand/`.
+
+## Color
+
+The blues of a lake at night, the cream of the feathers and one red: the stone. Blue and green mark what you can use, and what the daemon runs. Red is kept for what was stopped and for the stone. The home page also uses it for its main button.
+
+<Contrast />
+
+These figures are computed from the tokens each time the site is built. Below the minimum, the check fails. Text needs 4.5 and shapes 3 (WCAG AA).
+
+## Type
+
+Young Serif for titles, in its only weight. It is not used for text, buttons or tables.
+
+Atkinson Hyperlegible Next for text and Atkinson Hyperlegible Mono for code. They were drawn so that similar letters are not confused, such as `I`, `l` and `1` or `0` and `O`. That matters here: people compare digests by eye. The three have an SIL Open Font License and are served from this site.
+
+They cover Latin and extended Latin. For other scripts, `--font-text` and `--font-display` list the fonts of each system.
+
+- Lines of text up to 44 rem wide.
+- Titles in sentence case. No capitals for emphasis.
+- Code font only for what you type or read on a screen.
+
+## Space and shape
+
+Steps of 4, 8, 12, 16, 24, 32, 48 and 80 px, always with their token. Corners of 3 px. Lines instead of shadows. No glows, emoji or rows of equal cards. Gradients only in the sky of the home page. The animation of both kernels is the exception: its light and its two colors show whose turn it is.
+
+## Motion
+
+Only on the home page and in [the animation of both kernels](/how-it-works/), and only to show something that the kernel does: let through, block, share the models or go on after an interruption. Nothing moves in the rest of the documentation.
+
+- There is always a button to pause it.
+- If the system asks for less motion, it starts still, on a frame that can be understood.
+- The drawing never goes under the text or the menu. A test checks it in several window sizes.
+
+## Pieces
+
+### Code
+
+A file has its name on top. Fragments of programs have the same colors as whole programs.
+
+```program fragment
+Read inbox/{file}, into note
+```
+
+### Terminal
+
+The command on the background of the page, and under it what it answered. It is always a real capture. If it is too long, it says that it was cut.
+
+<Terminal from="first-run/test" />
+
+### Errors
+
+What was wrong and the exact message, together.
+
+<Refused name="unknown-name" />
+
+### States
+
+A shape and a word, never only a color.
+
+<State name="done" /> · <State name="running" /> · <State name="waiting" /> · <State name="blocked" /> · <State name="failed" />
+
+### Notices
+
+:::note
+Something useful to know that does not change what you do.
+:::
+
+:::tip
+A shorter way of doing the same thing.
+:::
+
+:::caution
+Something that can surprise you or that you should check first.
+:::
+
+:::danger
+Something that loses data or that cannot be undone.
+:::
+
+At most two per page. If everything is a warning, nothing is.
+
+### Tables
+
+For comparing, or for looking up a value. If the columns do not compare anything, use a list. On a narrow screen they scroll on their own.
+
+### Diagrams
+
+Boxes with text, made with HTML, so that they can be translated, read aloud and enlarged. One idea in color: the daemon. A dashed line is isolation. A line between boxes has the name of what passes through it. There is an example in [where it runs](/what-it-is/#where-it-runs).

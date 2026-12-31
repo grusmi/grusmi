@@ -1,0 +1,55 @@
+---
+title: Commands in containers
+description: Run your own calculation or your tests inside a container without network, keys or folders.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+A program cannot run commands on your machine. It can use the ones that you define, each in a Podman container that is used once and deleted. The container has no network, no keys and none of your folders.
+
+## Define the command
+
+You need a local image with the command in it. This example is in `examples/metrics-watch` and compares the figures of the last day with those before:
+
+<Terminal from="commands/compare" />
+
+Build the image and add the command to `daemon.toml` with its id. A tag such as `latest` does not work: the id is what you approve.
+
+<Terminal from="commands/config" />
+
+After restarting the daemon, `%ctl% doctor` checks the images and starts a container to see that it works:
+
+<Terminal from="commands/doctor" after="ok    command compare" />
+
+## Use it
+
+<Program src="programs/watch/watch.%extension%" />
+
+`{data}` enters through standard input, never as an argument. What the command prints is the result. The model receives only that, and explains it.
+
+<Terminal from="commands/run" />
+
+If you later change the image, the arguments or the limits, the programs that use the command stop until you approve the change.
+
+## Check a copy
+
+A command can also run on a copy of a folder. This program lets an agent fix a project in a copy, runs the tests and gives back the difference:
+
+<Program src="examples/fixer/fixer.%extension%" />
+
+The command `tests` has `on = "copy"` and `protected = ["tests/"]`: it sees the copy in `/work`, and the tests come from the original. If the agent changes the tests, it makes no difference.
+
+<Terminal from="commands/fixer" />
+
+:::caution[Tests that pass do not prove that a fix is good]
+The code under test runs in the same container as the tests and could deceive them. Read the difference before you apply it.
+:::
+
+## Limits
+
+- `memory_mb` and `seconds` per command, 256 and 60 by default. One CPU and 128 processes.
+- Up to 1 MiB of output.
+- Two containers at once, by default. The rest wait.
+- A container cannot have network yet. To use data from a site, bring it with `Fetch` and hand it over.
+- It does not work with the [system service](/install/#as-a-system-service).

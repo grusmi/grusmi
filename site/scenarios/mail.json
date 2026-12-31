@@ -1,0 +1,45 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/mail.sh",
+  "steps": [
+    {
+      "id": "driver",
+      "run": "%ctl% driver install ~/drivers/mail",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "node",
+      "run": "%ctl% node add ~/.site/scenarios/files/mail.toml",
+      "shown": "%ctl% node add mail.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "missing-share",
+      "run": "%ctl% program install ~/.site/scenarios/files/missing-share.%extension%",
+      "shown": "%ctl% program install missing-share.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run share/share.%extension%",
+      "shown": "%ctl% run share/share.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "sent",
+      "run": "grep -v -i -E '^(message-id|date):' ~/sent.txt",
+      "shown": "cat sent.txt"
+    },
+    {
+      "id": "wrong-address",
+      "run": "sed 's/team@/eva@/g' ~/programs/share/share.%extension% > ~/eva.%extension% && %ctl% program install ~/eva.%extension%",
+      "shown": "%ctl% program install eva.%extension%",
+      "exit": 1
+    }
+  ]
+}

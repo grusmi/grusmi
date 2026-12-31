@@ -1,0 +1,35 @@
+---
+import { contrast, pairs, themes } from '../lib/tokens.mjs';
+import NumberText from './NumberText.astro';
+
+const { t } = Astro.locals;
+const modes = ['light', 'dark'] as const;
+const digits = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+---
+
+<table>
+  <caption>{t('color.caption')}</caption>
+  <thead>
+    <tr>
+      <th scope="col">{t('color.pair')}</th>
+      {modes.map((mode) => <th scope="col">{t(`color.${mode}`)}</th>)}
+      <th scope="col">{t('color.needed')}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      pairs.map(([front, back, needed]) => (
+        <tr>
+          <th scope="row"><code>{front}</code> / <code>{back}</code></th>
+          {modes.map((mode) => (
+            <td>
+              <span class="swatch" style={`--front:${themes[mode][front]};--back:${themes[mode][back]}`} aria-hidden="true" />
+              <NumberText value={Math.floor(contrast(themes[mode][front], themes[mode][back]) * 10) / 10} {...digits} />
+            </td>
+          ))}
+          <td><NumberText value={needed} {...digits} /></td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

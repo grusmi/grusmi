@@ -1,0 +1,14 @@
+Program triage
+Input ticket: the text of a support ticket
+
+Decide what {ticket} is: bug, question or feature, into kind
+If kind is question:
+  Write a short answer to {ticket}, into answer
+  Return answer
+If kind is feature:
+  Return "routed to the team"
+In parallel:
+  Open the logs related to {ticket}, into logs
+  Find the code involved in {ticket}, into code
+Diagnose the bug using {logs} and {code}, into diagnosis
+Return diagnosis

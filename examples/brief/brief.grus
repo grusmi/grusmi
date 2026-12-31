@@ -1,0 +1,9 @@
+Program brief
+Goal: Brief long reports for the team
+Input file: a file name
+
+Read reports/{file}, into report
+For each part of {report}, up to 4 at once, collecting found into decisions:
+  List the decisions in {part}, with the code and the figure of each one, as a list of text, into found
+Save {decisions} to briefs/{file}
+Return decisions

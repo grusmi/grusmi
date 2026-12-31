@@ -1,0 +1,8 @@
+Program ask
+Goal: Close the order of the week
+
+Read orders/week.txt, into order
+Ask the operator "Which day should the order arrive?", into day
+Write a one-line order from {order} for {day}, into line
+Save {line} to orders/sent.txt
+Return line

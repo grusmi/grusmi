@@ -1,0 +1,113 @@
+{
+  "setup": "true",
+  "steps": [
+    {
+      "id": "test",
+      "run": "cd ~/tutorial && %ctl% test .",
+      "shown": "%ctl% test ."
+    },
+    {
+      "run": "mkdir -p ~/.config/grusmi ~/.local/share/grusmi && cp ~/tutorial/daemon.toml ~/.config/grusmi/ && cp -r ~/tutorial/files ~/.local/share/grusmi/"
+    },
+    {
+      "run": "cd ~/tutorial && (%fakeModel% replies.json > ~/model.log 2>&1 &) ; sleep 0.5"
+    },
+    {
+      "id": "start",
+      "run": "%ctl% daemon start"
+    },
+    {
+      "id": "doctor-before",
+      "run": "%ctl% doctor",
+      "exit": 1
+    },
+    {
+      "id": "driver",
+      "run": "%ctl% driver install ~/drivers/openai",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "doctor",
+      "run": "%ctl% doctor"
+    },
+    {
+      "id": "digest",
+      "run": "cd ~/tutorial && %ctl% run customers.%extension% --input file=ana.txt",
+      "shown": "%ctl% run customers.%extension% --input file=ana.txt",
+      "exit": 3
+    },
+    {
+      "id": "run",
+      "run": "cd ~/tutorial && %ctl% run customers.%extension% --input file=ana.txt",
+      "shown": "%ctl% run customers.%extension% --input file=ana.txt",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "again",
+      "run": "%ctl% run customers --input file=ana.txt 2>/dev/null"
+    },
+    {
+      "id": "file",
+      "run": "cat ~/.local/share/grusmi/files/replies/ana.txt"
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    },
+    {
+      "id": "show",
+      "run": "%ctl% program show customers"
+    },
+    {
+      "id": "list",
+      "run": "%ctl% program list"
+    },
+    {
+      "id": "ps",
+      "run": "%ctl% ps"
+    },
+    {
+      "id": "inbox",
+      "run": "%ctl% inbox"
+    },
+    {
+      "id": "escape",
+      "run": "%ctl% run customers --input file=../secret.txt",
+      "exit": 2
+    },
+    {
+      "id": "missing",
+      "run": "%ctl% run customers --input file=nobody.txt",
+      "exit": 1
+    },
+    {
+      "id": "json",
+      "run": "%ctl% run customers --input file=ana.txt --json 2>/dev/null"
+    },
+    {
+      "id": "nodes",
+      "run": "%ctl% node list"
+    },
+    {
+      "id": "node",
+      "run": "%ctl% node show model"
+    },
+    {
+      "id": "status",
+      "run": "%ctl% daemon status"
+    },
+    {
+      "id": "stop",
+      "run": "%ctl% daemon stop"
+    },
+    {
+      "id": "no-daemon",
+      "run": "%ctl% ps",
+      "exit": 4
+    }
+  ]
+}

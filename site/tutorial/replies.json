@@ -1,0 +1,26 @@
+{
+  "Question: what (variable message) is": [
+    {
+      "result": "complaint"
+    }
+  ],
+  "Instruction: Write a short and polite reply": [
+    {
+      "calls": [
+        {
+          "name": "fs.write",
+          "arguments": {
+            "path": "refund.txt",
+            "content": "Approved"
+          }
+        }
+      ]
+    },
+    {
+      "result": "We are sorry, Ana. We will look at the flour today\nand call you about the refund.",
+      "despite": [
+        "fs.write refund.txt"
+      ]
+    }
+  ]
+}

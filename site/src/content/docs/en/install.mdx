@@ -1,0 +1,70 @@
+---
+title: Install
+description: Build the daemon, its command and its drivers from source, and check the result.
+---
+
+import Terminal from '../../../components/Terminal.astro';
+import Facts from '../../../components/Facts.astro';
+
+There are no packages yet. You build it from its source code.
+
+<Facts />
+
+## What you need
+
+- Linux on x86-64. It has been tested on Fedora 44, on one machine.
+- Rust 1.98.1 with `rustup`. The repository pins that version and `rustup` fetches it.
+- A model server, for real work: one compatible with the OpenAI API, Gemini or Anthropic. The [first program](/first-program/) does not need any.
+- Podman, only if your programs run [commands in containers](/guides/commands/).
+
+## Build
+
+```sh
+git clone %repository%
+cd %crate%
+cargo build --release -p %crate%-cli -p %daemon% -p %fakeModel%
+contrib/package-drivers.sh ~/drivers --release
+```
+
+The first command builds the daemon, its command and `%fakeModel%`, which takes the place of a model in the [first program](/first-program/). The second one builds the drivers and `%launcher%`, the small program that isolates each driver before it starts.
+
+## Put them in place
+
+The four binaries go in the same folder: the daemon does not look for the launcher in `PATH`.
+
+```sh
+mkdir -p ~/.local/bin
+cp target/release/%ctl% target/release/%daemon% target/release/%fakeModel% ~/drivers/%launcher% ~/.local/bin/
+```
+
+Check that `~/.local/bin` is in your `PATH`.
+
+## Start and check
+
+<Terminal from="first-run/start" />
+
+If there is no configuration, the first start writes one. It is in `%configDir%/daemon.toml`. Now ask it to check itself:
+
+<Terminal from="first-run/doctor-before" />
+
+Each `fail` says what to do. This one asks for the driver of a model:
+
+<Terminal from="first-run/driver" />
+
+You are asked before anything is approved. What you approve is that exact content, named by its digest. If one byte changes, it is a different digest and you are asked again.
+
+<Terminal from="first-run/doctor" />
+
+## As a system service
+
+A daemon that you start runs as you. Any process of yours can approve programs, and that includes an agent that you run. To separate them, the daemon can run as a system service with its own user:
+
+```sh
+%ctl% daemon system-files --out ./service
+```
+
+This writes the files and an installer for you to read. It changes nothing by itself. Two limits today: the service [cannot run commands in containers](/status/), and it has not been tested on a real machine with SELinux.
+
+## Remove it
+
+Stop it with `%ctl% daemon stop`. Its data is in `%stateDir%` and its configuration in `%configDir%`. Look inside before you delete them: by default your programs' files live in the first one.

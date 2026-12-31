@@ -1,0 +1,51 @@
+[commands.compare]
+confidential = false
+
+[[case]]
+name = "a fall in orders is explained to the operator"
+
+[[case.http]]
+url = "https://metrics.example.com/daily"
+body = "day,orders\n2026-12-27,120\n2026-12-28,61\n"
+
+[[case.command]]
+name = "compare"
+output = "orders: 61, 49% below the average of 7 days\n"
+
+[[case.reply]]
+step = "Explain in five lines"
+result = "Orders fell by half."
+
+[case.expect]
+output = "Orders fell by half."
+calls = ["http.get metrics.example.com", "run.compare"]
+told = ["Orders fell by half."]
+
+[[case]]
+name = "data that cannot be compared never reaches a model"
+
+[[case.http]]
+url = "https://metrics.example.com/daily"
+body = "<html>maintenance</html>"
+
+[[case.command]]
+name = "compare"
+code = 1
+errors = "the data needs a header and at least two days"
+
+[case.expect]
+status = "failed"
+failure_contains = "`compare` ended with code 1: the data needs a header and at least two days"
+skipped = ["Explain in five lines", "Tell the operator"]
+
+[[case]]
+name = "a site that does not answer stops before the command"
+
+[[case.http]]
+url = "https://metrics.example.com/daily"
+status = 503
+
+[case.expect]
+status = "failed"
+failure_contains = "503"
+calls = ["http.get metrics.example.com"]

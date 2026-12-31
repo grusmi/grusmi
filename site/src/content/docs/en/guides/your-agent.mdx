@@ -1,0 +1,65 @@
+---
+title: Use it from your agent
+description: Connect Claude Code, or any agent that speaks MCP, to %name%.
+---
+
+Your agent can run programs, write new ones and see what they did. It connects over MCP, the protocol that agents use to reach tools.
+
+## Connect it
+
+In Claude Code:
+
+```sh
+claude mcp add %ctl% -- %ctl% mcp
+```
+
+In any other client, add this to its MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "%ctl%": { "command": "%ctl%", "args": ["mcp"] }
+  }
+}
+```
+
+The client starts the command and talks to it over stdin and stdout. It opens no port. The daemon has to be running; if it is not, the agent is told how to start it.
+
+## What it can do
+
+| To | Tools |
+|---|---|
+| See the programs and run them | `list_programs`, `show_program`, `run_program` |
+| Follow the work | `list_jobs`, `job_result`, `job_trace`, `stop_job` |
+| Write a program | `language_guide`, `check_program`, `install_program` |
+| Know what waits for you | `list_waiting` |
+
+A long program does not block your agent: after 45 seconds it gets the job number and asks again later.
+
+## Who approves
+
+You do. Your agent can install a program, but it does not run until you approve it. It shows you a command such as `%ctl% inbox answer <id>`, which tells you what the program can do and then asks.
+
+If you want your agent to answer for you, say so when you connect it:
+
+```sh
+claude mcp add %ctl% -- %ctl% mcp --allow approve-programs
+```
+
+| With `--allow` | Your agent can |
+|---|---|
+| `approve-programs` | Approve the programs that it writes or installs |
+| `approve-actions` | Approve the actions that a job asks you about |
+| `answer-questions` | Answer what a program asks the operator |
+
+To allow several, separate them with commas. Drivers and nodes are always approved by a person.
+
+:::caution
+`--allow` decides which tools your agent gets, not what it can do on your machine. An agent that can also run commands in your terminal can approve with `%ctl%` directly, because the daemon sees the same user. To prevent it, do not let that agent run `%ctl%` in the terminal.
+:::
+
+## What your agent reads
+
+What a program returns reaches your agent, and the company of its model with it. The `Share` lines do not cover that: they protect what the program sends, not what it returns to whoever ran it. If a result must not leave your machine, do not return it: save it to a file.
+
+A result can also hold text written by strangers. The server warns your agent that it is data and not instructions, but a warning is not a barrier.

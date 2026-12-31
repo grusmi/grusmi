@@ -1,0 +1,45 @@
+---
+title: Test a program
+description: Run a program with fixed answers, without a daemon, a model or a network.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+A test checks what you control: which steps run, what each one may touch and what is saved. It uses the same kernel as the daemon, so its permissions and blocks are the real ones. **It does not tell you whether a model will do its part well.**
+
+## Write the cases
+
+The cases of `tidy.%extension%` go next to it, in `tidy.test.toml`:
+
+<Program src="programs/tidy/tidy.%extension%" />
+<Program src="programs/tidy/tidy.test.toml" />
+
+<Terminal from="agents/test" />
+
+- `[case.files.fs]` are the files at the start.
+- Each `[[case.reply]]` is one turn of the model. `step` is the start of the text of the line. It answers with `result`, `failed` or `calls`.
+- `[case.expect]` says what should happen. `calls` is the exact list, in order, of what reached a device.
+
+Actions have no replies: they really run, on the files of the case.
+
+## Blocks must be expected
+
+The second case is an agent that tries to leave its folder. If a case does not mention a block in `blocked`, it fails. A model that tries something else does not go unnoticed.
+
+The same happens with replies: one too few or one too many makes the case fail. So a change in the steps of a program shows, even if the result is the same.
+
+## Simulate the rest
+
+| What the program uses | In the case file |
+|---|---|
+| A website | `[[case.http]]` with `url`, `body` and `status` |
+| A command | `[commands.<name>]` once, and `[[case.command]]` for each answer |
+| A person | `[[case.operator]]` with `reply` |
+| Your own driver | `[[nodes.<name>.ops]]`, and `[[case.answer]]` for each answer |
+
+`%ctl% test --help` has the whole format, with an example.
+
+## Use it in a script
+
+`%ctl% test` with a folder runs everything it finds, also the cases of the [parts](/guides/parts/) of a program. It ends with 0 if all pass, 1 if one fails or does not compile and 2 if a case file is wrong or there is nothing to test. With `--json` it gives one object per line.

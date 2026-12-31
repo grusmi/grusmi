@@ -1,0 +1,49 @@
+---
+title: What it is and is not
+description: What the daemon does, what it does not do, and a map of where each part runs.
+---
+
+import WhereItRuns from '../../../components/WhereItRuns.astro';
+
+%name% is one Linux process, `%daemon%`, that stays in the background. You give it programs that use AI models. It decides when each one runs, what each line may touch and which model answers. It writes everything down.
+
+You control it with a command, `%ctl%`.
+
+## Why it is called a kernel
+
+A kernel sits between programs and what they want to use. Programs ask, and the kernel decides. %name% does that job for programs that use models:
+
+- **Permissions.** A line can reach only the file, folder or host written in it.
+- **A scheduler.** Models are scarce. The daemon decides which job gets one and when.
+- **A log.** Every operation is written before it happens, so that a restart does not lose the job.
+- **Drivers.** Each kind of model or device is a separate piece that you install and approve.
+
+The word describes that job. It does not mean that it runs in the place of the Linux kernel.
+
+[See both kernels side by side](/how-it-works/), step by step, in an animation.
+
+## Where it runs
+
+<WhereItRuns />
+
+Linux keeps control of the machine. The daemon has the permissions of the user who starts it, and no more.
+
+## What it is not
+
+- **Not an operating system, and not a Linux module.** It does not manage memory, disks or processors.
+- **Not a model.** It has no intelligence of its own. You connect one or more models, local or remote.
+- **Not a coding tool.** A program can read reports, watch figures, answer messages or fix code. The daemon treats them alike.
+- **Not a guarantee that the answer is right.** It limits what a model can touch. It does not make it tell the truth.
+- **Not a wall around your own code.** Its rules cover the programs that it runs, not the rest of your machine.
+
+## When it may help
+
+- You want to run a model over your files and know, before it starts, what it can change.
+- You want the same task to run every day without watching it.
+- You feed the model text that others wrote, and that text may contain orders.
+
+## When it does not
+
+- You want a chat window.
+- You use macOS or Windows. It only runs on Linux.
+- You need something with support, or proven in production. It is [too early for that](/status/).

@@ -1,0 +1,33 @@
+---
+import terms from '../data/glossary.json';
+import { catalogOf, project, source } from '../lib/languages.mjs';
+
+const { t } = Astro.locals;
+const english = catalogOf(source);
+const isSource = Astro.locals.starlightRoute.lang === source;
+const at = (id: string, part: 'term' | 'meaning') => t(`glossary.${id}.${part}` as 'glossary.kernel.term', { extension: project.extension });
+---
+
+<table>
+  <caption>{t('glossary.caption')}</caption>
+  <thead>
+    <tr>
+      <th scope="col">{t('glossary.english')}</th>
+      {!isSource && <th scope="col">{t('glossary.here')}</th>}
+      <th scope="col">{t('glossary.meaning')}</th>
+      <th scope="col">{t('glossary.translated')}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      terms.map(({ id, translate }) => (
+        <tr>
+          <th scope="row" lang={source}>{english[`glossary.${id}.term`]}</th>
+          {!isSource && <td>{at(id, 'term')}</td>}
+          <td>{at(id, 'meaning')}</td>
+          <td>{t(translate ? 'glossary.yes' : 'glossary.no')}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

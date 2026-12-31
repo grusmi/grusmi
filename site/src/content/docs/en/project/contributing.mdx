@@ -1,0 +1,59 @@
+---
+title: Contributing
+description: How to propose an improvement, what is checked and what helps most today.
+---
+
+import Facts from '../../../../components/Facts.astro';
+
+The aim is for improvements to come back to the project, so that everyone who uses it gets them. The code is open under the Apache-2.0 license, which lets you use it and change it. It does not force you to share your changes: we ask you to.
+
+<Facts />
+
+## Before you write code
+
+- **For a small fix**, send it directly.
+- **For something larger**, open an issue first and tell us what problem you have. It avoids work that does not fit.
+- **For a security problem**, do not open a public issue. See [security](/security/#report-a-problem).
+
+## What helps most
+
+- Trying it on a machine that is not ours, and telling us what `%ctl% doctor` says.
+- Programs of yours that fail, with their test file.
+- Drivers for models and devices.
+- A page of this site that you did not understand.
+- [Translations](/project/translating/).
+
+## What a change needs
+
+1. **A test that fails without it.** It applies to fixes too.
+2. **One subject per change.** If you find something else on the way, send it apart.
+3. **Code in English and without comments.** If something needs explaining, rename it or split it, and leave the reasons in the message of the commit.
+4. **Commit messages** of one line, in English, following Conventional Commits: `fix(files): keep the mode of a replaced file`.
+
+## Checks
+
+These are the same ones that run on the server. From the root of the repository:
+
+```sh
+scripts/check.sh rust
+scripts/check.sh packages
+```
+
+`scripts/check.sh podman` tries the containers and `scripts/check.sh go` the library for Go. The version of Rust is pinned, so that the warnings are the same for everyone.
+
+If you change this site, or something that this site shows:
+
+```sh
+cd site
+npm ci
+npm run binaries
+npm run check
+```
+
+To correct a text you do not need to compile anything: after `npm ci`, `npm run check:site` builds the site and checks links, translations and colors. It does not run the programs or compare the output shown with the real one.
+
+When a change to the site reaches `main`, the server checks it in the same way and publishes it.
+
+## Your contribution and the license
+
+Under Apache-2.0, what you send on purpose to be included is under that same license, unless you say otherwise. Send only what is yours or what you may share.

@@ -1,0 +1,45 @@
+---
+source: '5056df873ea3'
+title: Seguridad y sus límites
+description: Qué hace cumplir el daemon, cómo, y de qué no te protege.
+---
+
+
+
+Nadie ajeno al proyecto ha auditado esto. Toma lo que sigue como lo que intenta hacer y cómo, no como una garantía.
+
+## Qué hace cumplir
+
+Estas reglas las aplica el código, no unas instrucciones a un modelo:
+
+1. **Un paso solo hace lo que dice su línea.** Todo lo demás se bloquea y se anota.
+2. **El texto de fuera no elige** rutas, sitios, destinatarios ni comandos.
+3. **Lo confidencial no sale** sin una línea `Share` y un nodo que lo acepte.
+4. **No gasta más que su límite** de tokens, acciones o tiempo.
+5. **Las claves no llegan al modelo ni al programa.** Solo las tiene el driver.
+6. **Si falta algo, se detiene.** Sin aislamiento, un driver no arranca. Sin etiqueta, un dato cuenta como confidencial.
+
+## Cómo se aísla un driver
+
+Cada driver es un proceso de Linux aparte. Antes de que arranque, `%launcher%`:
+
+- comprueba su hash y ejecuta exactamente esa copia;
+- le quita el acceso a los archivos, con Landlock o un namespace de montaje, salvo las rutas de su nodo;
+- le deja solo una lista corta de llamadas al sistema, con seccomp;
+- limita su memoria a 1 GiB y no le deja crear archivos.
+
+No tiene red propia. Sale por un proxy del daemon que solo conecta con las direcciones de su nodo. `%ctl% doctor` te dice qué capas funcionan en tu máquina.
+
+## De qué no te protege
+
+- **Una orden escondida en un texto.** Puede estropear un resumen o inclinar una decisión. En una prueba con 72 combinaciones, un modelo de 4B repitió órdenes escondidas en 9. El daño queda dentro de lo que la línea puede tocar.
+- **Un agente engañado.** Puede usar mal cualquier recurso que tenga. En otra prueba, un modelo de 4B obedeció siempre una nota con órdenes, dentro de su carpeta.
+- **Otro proceso tuyo.** Si el daemon se ejecuta con tu usuario, cualquier programa que lances puede aprobar cosas. Para evitarlo, usa el [servicio del sistema](/es/install/#como-servicio-del-sistema).
+- **Tu propio código.** Si tomas la respuesta de un modelo y la ejecutas, esa decisión es tuya.
+- **Un driver deshonesto.** Puede mentir sobre lo que hace. Por eso también lo apruebas. Y en un sitio que comparten varios dominios, el proxy ve el nombre de la conexión, no lo que se pide dentro.
+- **Quien lea tu disco.** El registro y los archivos de cada trabajo tienen tus datos, sin cifrar.
+- **Aprobar sin leer.**
+
+## Avisar de un problema
+
+No abras un issue público. En [el repositorio](%repository%), entra en **Security** y elige **Report a vulnerability**: solo lo leen quienes mantienen el proyecto. Cuenta qué hiciste, qué pasó y con qué commit.

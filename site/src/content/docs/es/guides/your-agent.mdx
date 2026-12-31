@@ -1,0 +1,66 @@
+---
+source: '7b573b2b0e7c'
+title: Úsalo desde tu agente
+description: Conecta Claude Code, o cualquier agente que hable MCP, con %name%.
+---
+
+Tu agente puede ejecutar programas, escribir otros nuevos y ver qué hicieron. Se conecta por MCP, el protocolo con el que los agentes llegan a las herramientas.
+
+## Conéctalo
+
+En Claude Code:
+
+```sh
+claude mcp add %ctl% -- %ctl% mcp
+```
+
+En cualquier otro cliente, añade esto a su configuración de MCP:
+
+```json
+{
+  "mcpServers": {
+    "%ctl%": { "command": "%ctl%", "args": ["mcp"] }
+  }
+}
+```
+
+El cliente arranca el comando y habla con él por la entrada y la salida estándar. No abre ningún puerto. El daemon tiene que estar en marcha; si no lo está, el agente recibe cómo arrancarlo.
+
+## Qué puede hacer
+
+| Para | Herramientas |
+|---|---|
+| Ver los programas y ejecutarlos | `list_programs`, `show_program`, `run_program` |
+| Seguir el trabajo | `list_jobs`, `job_result`, `job_trace`, `stop_job` |
+| Escribir un programa | `language_guide`, `check_program`, `install_program` |
+| Saber qué te espera a ti | `list_waiting` |
+
+Un programa largo no bloquea a tu agente: a los 45 segundos recibe el número del trabajo y vuelve a preguntar después.
+
+## Quién aprueba
+
+Tú. Tu agente puede instalar un programa, pero no se ejecuta hasta que lo apruebes. Te muestra un comando como `%ctl% inbox answer <id>`, que dice qué puede hacer el programa y luego pregunta.
+
+Si quieres que tu agente responda por ti, dilo al conectarlo:
+
+```sh
+claude mcp add %ctl% -- %ctl% mcp --allow approve-programs
+```
+
+| Con `--allow` | Tu agente puede |
+|---|---|
+| `approve-programs` | Aprobar los programas que escribe o instala |
+| `approve-actions` | Aprobar las acciones que un trabajo te consulta |
+| `answer-questions` | Responder lo que un programa pregunta al operador |
+
+Para permitir varias, sepáralas con comas. Los drivers y los nodos siempre los aprueba una persona.
+
+:::caution
+`--allow` decide qué herramientas recibe tu agente, no qué puede hacer en tu máquina. Un agente que además ejecuta comandos en tu terminal puede aprobar directamente con `%ctl%`, porque el daemon ve al mismo usuario. Para evitarlo, no le permitas ejecutar `%ctl%` en la terminal.
+:::
+
+## Qué lee tu agente
+
+Lo que devuelve un programa llega a tu agente y, con él, a la empresa de su modelo. Las líneas `Share` no cubren eso: protegen lo que el programa envía, no lo que devuelve a quien lo ejecutó. Si un resultado no debe salir de tu máquina, no lo devuelvas: guárdalo en un archivo.
+
+Un resultado también puede traer texto escrito por desconocidos. El servidor avisa a tu agente de que son datos y no instrucciones, pero un aviso no es una barrera.

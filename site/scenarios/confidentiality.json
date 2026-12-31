@@ -1,0 +1,21 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "run": "sed -i '0,/confidential\"/s//public\"/' ~/.config/grusmi/daemon.toml && %ctl% daemon stop && %ctl% daemon start"
+    },
+    {
+      "id": "node",
+      "run": "%ctl% node list"
+    },
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run ../tutorial/customers.%extension% --input file=eva.txt",
+      "shown": "%ctl% run ../tutorial/customers.%extension% --input file=eva.txt",
+      "answers": [
+        "y"
+      ],
+      "exit": 3
+    }
+  ]
+}

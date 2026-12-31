@@ -1,0 +1,13 @@
+[package]
+name = "grusmi-sched"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+grusmi-abi.workspace = true
+grusmi-core.workspace = true
+
+[lints]
+workspace = true

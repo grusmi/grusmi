@@ -1,0 +1,38 @@
+{
+  "name": "docs-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "node scripts/check.mjs",
+    "check:site": "node scripts/check.mjs --without-binaries",
+    "deploy": "wrangler deploy",
+    "test": "node --test 'tests/*.test.mjs'",
+    "cli": "node scripts/cli-reference.mjs",
+    "stamp": "node scripts/translations.mjs --stamp",
+    "test:language": "node scripts/try-language.mjs",
+    "binaries": "scripts/binaries.sh"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/starlight": "0.43.4",
+    "@fontsource-variable/atkinson-hyperlegible-mono": "6.0.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.1",
+    "@fontsource/young-serif": "6.0.2",
+    "astro": "7.5.5",
+    "hast-util-from-html": "2.1.0",
+    "hast-util-select": "6.0.5",
+    "hast-util-to-mdast": "10.1.4",
+    "hast-util-to-string": "3.0.1",
+    "mdast-util-gfm": "3.1.0",
+    "mdast-util-to-markdown": "2.2.6"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

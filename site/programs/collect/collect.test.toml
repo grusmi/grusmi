@@ -1,0 +1,19 @@
+[[case]]
+name = "every note leaves a line, in order"
+inputs = { tag = "orders" }
+
+[case.files.fs]
+"inbox/ana.txt" = "Forty sacks of flour."
+"inbox/luis.txt" = "Two boxes of yeast."
+
+[[case.reply]]
+step = "Say in one line"
+result = "Ana orders flour"
+
+[[case.reply]]
+step = "Say in one line"
+result = "Luis orders yeast"
+
+[case.expect]
+output = ["Ana orders flour", "Luis orders yeast"]
+calls = ["fs.list inbox", "fs.read inbox/ana.txt", "fs.read inbox/luis.txt", "fs.write lists/orders.json"]

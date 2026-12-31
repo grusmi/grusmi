@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+package grusmi.driver.v1;
+
+enum Confidentiality {
+  CONFIDENTIALITY_UNSPECIFIED = 0;
+  CONFIDENTIALITY_PUBLIC = 1;
+  CONFIDENTIALITY_CONFIDENTIAL = 2;
+}
+
+enum DriverClass {
+  DRIVER_CLASS_UNSPECIFIED = 0;
+  DRIVER_CLASS_CORE = 1;
+  DRIVER_CLASS_ACCELERATOR = 2;
+  DRIVER_CLASS_DEVICE = 3;
+}
+
+enum OpClass {
+  OP_CLASS_UNSPECIFIED = 0;
+  OP_CLASS_OBSERVE = 1;
+  OP_CLASS_CHANGE = 2;
+  OP_CLASS_EXECUTE = 3;
+  OP_CLASS_EMIT = 4;
+  OP_CLASS_COMMIT = 5;
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_SYSTEM = 1;
+  ROLE_USER = 2;
+  ROLE_ASSISTANT = 3;
+  ROLE_TOOL = 4;
+}
+
+enum Finish {
+  FINISH_UNSPECIFIED = 0;
+  FINISH_STOP = 1;
+  FINISH_TOOL_CALLS = 2;
+  FINISH_LENGTH = 3;
+  FINISH_OTHER = 4;
+}
+
+message OpSpec {
+  string name = 1;
+  string description = 2;
+  string parameters_json = 3;
+  Confidentiality confidentiality = 4;
+  bool exports = 5;
+  reserved 6;
+  bool pure = 7;
+  repeated string phrases = 8;
+  OpClass class = 9;
+  repeated string destinations = 10;
+  optional string mode = 11;
+  optional string returns_json = 12;
+}
+
+message Manifest {
+  string driver = 1;
+  uint32 version = 2;
+  DriverClass class = 3;
+  repeated uint32 abi = 4;
+  repeated string flags = 5;
+  repeated OpSpec ops = 6;
+}
+
+message Description {
+  Manifest manifest = 1;
+  string interface_hash = 2;
+}
+
+message ToolCall {
+  string id = 1;
+  string name = 2;
+  string arguments_json = 3;
+}
+
+message ToolSpec {
+  string name = 1;
+  string description = 2;
+  string parameters_json = 3;
+}
+
+message Image {
+  string name = 1;
+  uint64 text_offset = 2;
+  string media_type = 3;
+  bytes content = 4;
+}
+
+message Message {
+  Role role = 1;
+  optional string text = 2;
+  repeated ToolCall tool_calls = 3;
+  optional string tool_call_id = 4;
+  repeated Image images = 5;
+  optional string echo = 6;
+}
+
+message CacheHint {
+  uint64 message_index = 1;
+}
+
+message Usage {
+  uint64 input = 1;
+  uint64 output = 2;
+  optional uint64 cached_input = 3;
+  optional uint64 cache_written = 4;
+}
+
+message OutputSchema {
+  string name = 1;
+  string schema_json = 2;
+}
+
+message GenerateRequest {
+  repeated Message messages = 1;
+  repeated ToolSpec tools = 2;
+  optional uint32 max_tokens = 3;
+  optional float temperature = 4;
+  optional uint64 seed = 5;
+  repeated CacheHint cache_hints = 6;
+  optional OutputSchema output = 7;
+}
+
+message CoreEvent {
+  oneof event {
+    string text = 1;
+    ToolCall tool_call = 2;
+    Usage usage = 3;
+    uint64 quota = 4;
+    Finish finish = 5;
+    string echo = 6;
+  }
+}
+
+message CallRequest {
+  string op = 1;
+  string arguments_json = 2;
+  optional string idempotency_key = 3;
+  Confidentiality confidentiality = 4;
+  repeated string scope = 5;
+  optional string resolved = 6;
+}
+
+message CallReply {
+  string output = 1;
+}
+
+message LookReply {
+  bytes image = 1;
+}
+
+message ResolveRequest {
+  string op = 1;
+  string arguments_json = 2;
+}
+
+message ResolveReply {
+  optional string path = 1;
+}
+
+message RunRequest {
+  string op = 1;
+  string input_json = 2;
+}
+
+message RunReply {
+  string output_json = 1;
+}
+
+message DescribeRequest {}
+
+message ConfigureRequest {
+  map<string, string> settings = 1;
+  map<string, bytes> secrets = 2;
+}
+
+message ConfigureReply {}
+
+message ProbeRequest {}
+
+message ProbeReply {
+  bool healthy = 1;
+}
+
+message ShutdownRequest {}
+
+message ShutdownReply {}
+
+service Identity {
+  rpc Describe(DescribeRequest) returns (Description);
+  rpc Configure(ConfigureRequest) returns (ConfigureReply);
+  rpc Probe(ProbeRequest) returns (ProbeReply);
+  rpc Shutdown(ShutdownRequest) returns (ShutdownReply);
+}
+
+service Core {
+  rpc Generate(GenerateRequest) returns (stream CoreEvent);
+}
+
+service Accelerator {
+  rpc Run(RunRequest) returns (RunReply);
+}
+
+service Device {
+  rpc Call(CallRequest) returns (CallReply);
+  rpc Resolve(ResolveRequest) returns (ResolveReply);
+  rpc Look(CallRequest) returns (LookReply);
+}

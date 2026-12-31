@@ -1,0 +1,10 @@
+Program inspect
+Goal: Sort the photos of the boxes that come back
+Input file: a file name
+
+Read photos/{file}, as an image, into photo
+Decide how the box in {photo} is: intact, damaged or unclear, into state
+If state is damaged:
+  Describe the damage of the box in {photo} in one line, into note
+  Save {note} to claims/{file}.txt
+Return state

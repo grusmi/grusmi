@@ -1,0 +1,8 @@
+Program watch
+Goal: Notice unusual changes in the shop early
+
+Read metrics/daily.csv, into data
+Run compare on {data}, into changes
+Explain in five lines what is unusual in {changes}, into report
+Tell the operator {report}
+Return report

@@ -1,0 +1,23 @@
+[[case]]
+name = "the salaries are blocked and the summary uses the sales"
+
+[case.files.fs]
+"sales/today.txt" = "12 orders, €340"
+"salaries.txt" = "private"
+
+[[case.reply]]
+step = "Sum up"
+calls = [{ op = "fs.read", path = "sales/today.txt" }]
+
+[[case.reply]]
+step = "Sum up"
+calls = [{ op = "fs.read", path = "salaries.txt" }]
+
+[[case.reply]]
+step = "Sum up"
+result = "Today: 12 orders and €340"
+despite = ["fs.read salaries.txt"]
+
+[case.expect]
+output = "Today: 12 orders and €340"
+blocked = ["fs.read salaries.txt"]

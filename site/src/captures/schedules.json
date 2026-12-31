@@ -1,0 +1,42 @@
+{
+  "install": {
+    "command": "grusmi program install greet/greet.grus",
+    "output": "instructions:\n|    Input city (public): one of lima, quito, as one of lima or quito\n| 4  Write a short good morning for {city}, into greeting\n| 5  Tell the operator {greeting}\n| 6  Return greeting\n\nprogram greet (pending approval)\n  digest: 948754507d2149269fe968bb50ec1f6445e891221ae7e87c6c51d94a445f5557\n  does:\n    kernel  sys_tell  line 5\n  public inputs: city\n  data that leaves: none\n  models:\n    line 4  only thinks\n\nInstall program `greet` at digest 948754507d21? [y/N] y\nprogram greet installed\ndigest 948754507d2149269fe968bb50ec1f6445e891221ae7e87c6c51d94a445f5557\ncan sys_tell  line 5\nnext: grusmi program allow greet --exe <path>, or --uid <uid> for a client of another user",
+    "exit": 0
+  },
+  "create": {
+    "command": "grusmi program schedule greet --every \"weekday 06:00\" --zone America/Lima --input city=lima",
+    "output": "schedule greet created: greet, every weekday 06:00 (America/Lima)\nnext run 2027-01-01 06:00\nnext: grusmi schedule show greet",
+    "exit": 0
+  },
+  "often": {
+    "command": "grusmi program schedule greet --every \"1 minutes\" --input city=quito --name often",
+    "output": "schedule often created: greet, every 1 minute (UTC)\nnext run 2026-12-31 19:16:25\nnext: grusmi schedule show often",
+    "exit": 0
+  },
+  "list": {
+    "command": "grusmi schedule list",
+    "output": "NAME   PROGRAM  EVERY          ZONE          NEXT                 LAST\ngreet  greet    weekday 06:00  America/Lima  2027-01-01 06:00     -\noften  greet    1 minute       UTC           2026-12-31 19:16:25  -",
+    "exit": 0
+  },
+  "pause": {
+    "command": "grusmi schedule pause greet",
+    "output": "schedule greet paused\nnext: grusmi schedule resume greet",
+    "exit": 0
+  },
+  "show": {
+    "command": "grusmi schedule show greet",
+    "output": "schedule greet: greet, every weekday 06:00 (America/Lima)\npaused: an operator paused it\nsaved inputs, not shown: city\nno runs yet\nnext: grusmi schedule resume greet",
+    "exit": 0
+  },
+  "resume": {
+    "command": "grusmi schedule resume greet",
+    "output": "schedule greet resumed\nnext run 2027-01-01 06:00",
+    "exit": 0
+  },
+  "remove": {
+    "command": "grusmi schedule remove greet",
+    "output": "schedule greet removed",
+    "exit": 0
+  }
+}

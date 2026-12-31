@@ -1,0 +1,17 @@
+{
+  "name": "program",
+  "scopeName": "source.program",
+  "patterns": [
+    { "match": "^(Program)\\s+(.+)$", "captures": { "1": { "name": "keyword.control.program" } } },
+    { "match": "^(Goal:)(.*)$", "captures": { "1": { "name": "keyword.control.program" } } },
+    { "match": "^(To)\\s", "captures": { "1": { "name": "keyword.control.program" } } },
+    { "match": "^(Input|Share|Allow)\\b", "name": "keyword.control.program" },
+    {
+      "match": "^\\s*(If|Otherwise|In parallel|For each|Agent using|Decide|Return|Read|List the files in|Save|Fetch|Run|Send|Copy|Compare|Tell the operator|Ask the operator)\\b",
+      "name": "keyword.control.program"
+    },
+    { "match": ",\\s(using|into|as|up to|collecting)\\b", "captures": { "1": { "name": "keyword.other.program" } } },
+    { "match": "\\{[a-z_][a-z0-9_]*\\}", "name": "variable.other.program" },
+    { "match": "\"[^\"]*\"", "name": "string.quoted.program" }
+  ]
+}

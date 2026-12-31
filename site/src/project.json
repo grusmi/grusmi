@@ -1,0 +1,23 @@
+{
+  "name": "Grusmi",
+  "ctl": "grusmi",
+  "daemon": "grusmid",
+  "launcher": "grusmi-launcher",
+  "fakeModel": "grusmi-fake-model",
+  "extension": "grus",
+  "shortExtension": "g",
+  "crate": "grusmi",
+  "configDir": "~/.config/grusmi",
+  "configPath": "/home/you/.config/grusmi",
+  "stateDir": "~/.local/share/grusmi",
+  "runtimeDir": "$XDG_RUNTIME_DIR/grusmi",
+  "systemDir": "/etc/grusmi",
+  "socketVariable": "GRUSMI_SOCKET",
+  "version": "0.1.0",
+  "site": "https://grusmi.com",
+  "repository": "https://github.com/grusmi/grusmi",
+  "contact": "hello@grusmi.com",
+  "license": "Apache-2.0",
+  "checkedOn": "2026-12-31",
+  "repositoryIsPublic": true
+}

@@ -1,0 +1,85 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, examples/**, .github/workflows/site.yml]
+  pull_request:
+    paths: [site/**, examples/**, .github/workflows/site.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: site
+
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
+  WRANGLER_SEND_METRICS: false
+
+jobs:
+  check:
+    name: Check the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js (v7.2.0)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Check
+        run: npm run check:site
+      - name: Check that it can be published
+        run: npm run deploy -- --dry-run
+
+  publish:
+    name: Publish the site
+    needs: check
+    if: github.repository == 'grusmi/grusmi' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: site
+      url: https://grusmi.com
+    concurrency:
+      group: publish-site
+      cancel-in-progress: false
+    steps:
+      - name: Checkout (v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js (v7.2.0)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+      - name: Compare what is published with what was built
+        run: |
+          page=es/how-it-works
+          for _ in {1..12}; do
+            curl --fail --silent "https://grusmi.com/$page/" | cmp --silent - "dist/$page/index.html" && exit 0
+            sleep 5
+          done
+          echo "https://grusmi.com/$page/ is not what this commit builds" >&2
+          exit 1

@@ -1,0 +1,61 @@
+---
+source: '24803d87868e'
+title: Traducir
+description: Cómo agregar un idioma o actualizar una traducción sin tocar el código del sitio.
+---
+
+
+
+El inglés es la fuente. Los demás idiomas son traducciones suyas. Para agregar uno lo declaras en un archivo y traduces archivos: no tocas plantillas, estilos ni componentes.
+
+## Agregar un idioma
+
+**1. Decláralo** en `site/src/i18n/languages.json`, con su código, su propio nombre y su dirección:
+
+```json
+{ "code": "ar", "label": "العربية", "dir": "rtl" }
+```
+
+**2. Copia el catálogo** `site/src/content/i18n/en.json` a `ar.json` y traduce los valores. Tiene los menús, la búsqueda, los diagramas y las tablas. Conserva las claves y lo que va entre dobles llaves, como `{{count}}`.
+
+Si tu idioma tiene más formas de plural, agrega sus claves: `programs.checked_few`, `programs.checked_many`. Las fechas y los números toman solos su formato.
+
+Si el código lleva región, como `pt-BR`, el catálogo la conserva tal cual, `pt-BR.json`, y la carpeta de las páginas va en minúsculas, `pt-br`.
+
+**3. Traduce las páginas.** Copia cada archivo de `site/src/content/docs/en/` al mismo lugar de `site/src/content/docs/ar/`. El nombre del archivo no cambia: es la dirección de la página.
+
+**4. Firma lo que tradujiste.** Esto guarda de qué versión del texto inglés partiste:
+
+```sh
+cd site
+npm run stamp -- ar
+```
+
+**5. Compruébalo:**
+
+```sh
+npm run check
+```
+
+No hace falta hacerlo todo de una vez. Una página que falta muestra la inglesa, con un aviso.
+
+## Cuando cambia el texto inglés
+
+`npm run check` lista las páginas y los textos desactualizados, los que faltan y los que ya no se usan. Actualízalos y fírmalos otra vez. No firmes lo que no hayas revisado.
+
+## Qué no se traduce
+
+- Los comandos y sus salidas.
+- Las palabras del lenguaje: `Read`, `Save`, `If`.
+- Las claves de configuración, los nombres de archivos y los de la API.
+- `%name%`, y lo que va entre signos de porcentaje en los archivos fuente, como <code>&#37;ctl&#37;</code>: se reemplaza al compilar el sitio.
+
+La [guía de estilos](/es/project/style-guide/#palabras) dice qué términos tienen traducción.
+
+## Enlaces
+
+En una página traducida, los enlaces empiezan por su idioma: `/ar/install/`. Si apuntan a un título, usa el de tu traducción. La comprobación encuentra los rotos.
+
+## Mira cómo queda
+
+`npm run test:language` compila el sitio con un idioma inventado que se lee de derecha a izquierda y tiene textos un 40 % más largos. No forma parte del sitio publicado. Si algo se rompe ahí, es un fallo del diseño y no de tu traducción.

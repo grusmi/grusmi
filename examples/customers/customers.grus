@@ -1,0 +1,12 @@
+Program customers
+Goal: Help a small shop answer its customers
+Input file: a file name
+Allow ana/polite-reply to sys_tell
+
+Read inbox/{file}, into message
+Classify {message}, using ./classify, into kind
+Write a polite reply to {message}, using ana/polite-reply, into answer
+Save {answer} to replies/{file}
+If kind is complaint:
+  File the complaint {message} from {file}, using ./file-complaint
+Return answer

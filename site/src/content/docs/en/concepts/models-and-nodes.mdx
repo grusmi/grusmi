@@ -1,0 +1,70 @@
+---
+title: Models and nodes
+description: How to connect models and devices, what a node declares and which drivers exist.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+A **driver** is code that knows how to talk to one kind of thing: a provider of models, a website, a mail server. A **node** is a driver with settings: this model, that folder. Programs use nodes.
+
+<Terminal from="first-run/nodes" />
+
+There are two classes of node today:
+
+- **`core`**: a model that can run steps.
+- **`device`**: everything else.
+
+## Drivers that exist
+
+| Driver | Class | For |
+|---|---|---|
+| `openai` | core | Servers compatible with the OpenAI API, such as Ollama |
+| `gemini` | core | Google's API |
+| `anthropic` | core | Anthropic's API |
+| `files` | device | One folder. It is part of the daemon |
+| `run` | device | [Commands in containers](/guides/commands/). It is part of the daemon |
+| `http` | device | `Fetch`, from the hosts that you list |
+| `mail` | device | [Sending mail](/guides/mail/) |
+
+Real models tested so far are in the [project status](/status/). For anything else, you can [write a driver](/guides/drivers/).
+
+## Add a model
+
+A node goes in `daemon.toml`, or in its own file with `%ctl% node add`. This one uses a server on the same machine:
+
+```toml
+[[nodes]]
+name = "local"
+driver = "openai"
+class = "core"
+max_confidentiality = "confidential"
+
+[nodes.settings]
+base_url = "http://localhost:11434/v1"
+model = "qwen3:4b-instruct"
+
+[nodes.core]
+context_window = 32768
+concurrency = 1
+```
+
+- `max_confidentiality` says how far you trust that server with your data. It has no default: you have to decide.
+- `context_window` has to be the real one of your server. The daemon uses it to know what fits.
+- `[nodes.core]` is required, even if it is empty.
+
+## Keys
+
+A key is never written in a node or in a program. The node names a secret, and the secret says where to read it:
+
+```toml
+[secrets.cloud]
+from_file = "%configPath%/cloud-key"
+```
+
+Only the driver gets the key. The model and the program never see it.
+
+## A node says what it can reach
+
+<Terminal from="first-run/node" />
+
+The network of a driver goes through the daemon, which only lets it reach the addresses of its node. Here they come from `base_url`. A server in your local network has to be declared, for example `network = ["models.lan:11434/private"]`. `%ctl% doctor` gives you the exact line when it is missing.

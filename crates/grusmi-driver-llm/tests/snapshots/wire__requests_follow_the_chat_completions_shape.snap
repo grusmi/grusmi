@@ -1,0 +1,62 @@
+---
+source: crates/grusmi-driver-openai/tests/wire.rs
+expression: "serde_json::to_string_pretty(&body).unwrap()"
+---
+{
+  "max_tokens": 512,
+  "messages": [
+    {
+      "content": "You are an agent.",
+      "role": "system"
+    },
+    {
+      "content": "Fix the calculator",
+      "role": "user"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"path\":\"calc.py\"}",
+            "name": "fs_read"
+          },
+          "id": "call_1",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "content": "def add(a, b):\n    return a - b\n",
+      "role": "tool",
+      "tool_call_id": "call_1"
+    }
+  ],
+  "model": "qwen3:4b-instruct",
+  "seed": 7,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "tools": [
+    {
+      "function": {
+        "description": "Read a file",
+        "name": "fs_read",
+        "parameters": {
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    }
+  ]
+}

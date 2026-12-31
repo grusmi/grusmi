@@ -1,0 +1,113 @@
+:root {
+  --font-text: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Hebrew', 'Noto Sans Devanagari', 'Noto Sans CJK SC', 'Noto Sans CJK JP', 'Noto Sans CJK KR', 'Geeza Pro', 'PingFang SC', 'Hiragino Sans', 'Malgun Gothic', sans-serif;
+  --font-code: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, 'DejaVu Sans Mono', 'Cascadia Mono', Menlo, Consolas, 'Noto Sans Mono', monospace;
+  --font-display: 'Young Serif', 'Iowan Old Style', Georgia, 'Noto Serif', 'Noto Naskh Arabic', 'Noto Serif Hebrew', 'Noto Serif Devanagari', 'Noto Serif CJK SC', 'Noto Serif CJK JP', 'Noto Serif CJK KR', serif;
+
+  --text-small: 0.875rem;
+  --text-body: 1.0625rem;
+  --text-lead: 1.25rem;
+  --text-h4: 1.0625rem;
+  --text-h3: 1.25rem;
+  --text-h2: 1.625rem;
+  --text-h1: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  --text-display: clamp(2.375rem, 1.5rem + 3.6vw, 4.25rem);
+  --line-text: 1.6;
+  --line-heading: 1.15;
+  --measure: 44rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 5rem;
+
+  --corner: 0.1875rem;
+  --line-thin: 0.0625rem;
+  --line-thick: 0.1875rem;
+}
+
+:root,
+:root[data-theme='light'] {
+  --paper: #fbfdfc;
+  --surface: #e9f2ef;
+  --ink: #0b2530;
+  --ink-soft: #3d5661;
+  --rule: #c3d5d1;
+  --rule-strong: #66808a;
+  --accent: #0d5a6e;
+  --accent-surface: #cfe6df;
+  --stone: #cf3d28;
+  --state-done: #1c6636;
+  --state-done-surface: #e2f1e6;
+  --state-waiting: #7a4f00;
+  --state-waiting-surface: #faeecf;
+  --state-stopped: #a8261c;
+  --state-stopped-surface: #fbe7e4;
+  --code-keyword: #0d5a6e;
+  --code-variable: #7a4f00;
+  --code-string: #1c6636;
+  --code-quiet: #4d6570;
+  --ink-away: #5b6f79;
+  --process-a: #0b57c9;
+  --process-a-start: #0086b3;
+  --process-a-end: #3239d8;
+  --process-b: #a3330c;
+  --process-b-start: #d8450c;
+  --process-b-end: #c07400;
+}
+
+:root[data-theme='dark'],
+.logo-dark {
+  --paper: #082531;
+  --surface: #0e3240;
+  --ink: #fbf6ea;
+  --ink-soft: #b9d0d2;
+  --rule: #1f4a5a;
+  --rule-strong: #7397a2;
+  --accent: #8fd3c8;
+  --accent-surface: #164a57;
+  --stone: #ff6a50;
+  --state-done: #8fd9a8;
+  --state-done-surface: #113f35;
+  --state-waiting: #ecc06a;
+  --state-waiting-surface: #3c3517;
+  --state-stopped: #ff9c89;
+  --state-stopped-surface: #4a2524;
+  --code-keyword: #8fd3c8;
+  --code-variable: #ecc06a;
+  --code-string: #8fd9a8;
+  --code-quiet: #9fb9bf;
+  --ink-away: #8ca8b0;
+  --process-a: #7fd4ff;
+  --process-a-start: #4fe0d2;
+  --process-a-end: #8ba2ff;
+  --process-b: #ffab84;
+  --process-b-start: #ff8a5c;
+  --process-b-end: #ffc46b;
+}
+
+:root,
+.scene-colors {
+  --night-deep: #082531;
+  --night-ink: #0b2530;
+  --night-high: #1b6070;
+  --night-hill: #0e4252;
+  --night-water: #082f3d;
+  --night-line: #2c6272;
+  --dusk: #1d5566;
+  --dawn: #f6cfa2;
+  --day: #e4efe9;
+  --morning: #a9d3dd;
+  --sun: #f2a65a;
+  --slate: #2f6271;
+  --day-soft: #46606a;
+  --foam: #fbf6ea;
+  --mist: #b9d0d2;
+  --shallow: #cfe6df;
+  --moon: #cd7336;
+  --red: #ff6a50;
+  --pass: #74d3ae;
+}

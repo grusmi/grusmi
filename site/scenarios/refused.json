@@ -1,0 +1,59 @@
+{
+  "setup": "true",
+  "steps": [
+    {
+      "id": "agent-without-limit",
+      "run": "cd ~/.site && %ctl% test refused/agent-without-limit.%extension%",
+      "shown": "%ctl% test agent-without-limit.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "decide-in-parallel",
+      "run": "cd ~/.site && %ctl% test refused/decide-in-parallel.%extension%",
+      "shown": "%ctl% test decide-in-parallel.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "model-chooses",
+      "run": "cd ~/.site && %ctl% test refused/model-chooses.%extension%",
+      "shown": "%ctl% test model-chooses.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "not-an-action",
+      "run": "cd ~/.site && %ctl% test refused/not-an-action.%extension%",
+      "shown": "%ctl% test not-an-action.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "return-in-loop",
+      "run": "cd ~/.site && %ctl% test refused/return-in-loop.%extension%",
+      "shown": "%ctl% test return-in-loop.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "unknown-name",
+      "run": "cd ~/.site && %ctl% test refused/unknown-name.%extension%",
+      "shown": "%ctl% test unknown-name.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "untrusted-path",
+      "run": "cd ~/.site && %ctl% test refused/untrusted-path.%extension%",
+      "shown": "%ctl% test untrusted-path.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "unused-name",
+      "run": "cd ~/.site && %ctl% test refused/unused-name.%extension%",
+      "shown": "%ctl% test unused-name.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "wrong-type",
+      "run": "cd ~/.site && %ctl% test refused/wrong-type.%extension%",
+      "shown": "%ctl% test wrong-type.%extension%",
+      "exit": 1
+    }
+  ]
+}

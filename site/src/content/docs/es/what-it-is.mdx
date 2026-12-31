@@ -1,0 +1,50 @@
+---
+source: '550e745847fe'
+title: Qué es y qué no es
+description: Qué hace el daemon, qué no hace y un mapa de dónde se ejecuta cada parte.
+---
+
+import WhereItRuns from '../../../components/WhereItRuns.astro';
+
+%name% es un proceso de Linux, `%daemon%`, que se queda en segundo plano. Le das programas que usan modelos de IA. Él decide cuándo se ejecuta cada uno, qué puede tocar cada línea y qué modelo responde. Y lo anota todo.
+
+Lo controlas con un comando, `%ctl%`.
+
+## Por qué se llama kernel
+
+Un kernel está entre los programas y lo que quieren usar. Los programas piden y el kernel decide. %name% hace ese trabajo para los programas que usan modelos:
+
+- **Permisos.** Una línea solo llega al archivo, la carpeta o el host que lleva escrito.
+- **Un planificador.** Los modelos son escasos. El daemon decide qué trabajo recibe uno y cuándo.
+- **Un registro.** Cada operación se anota antes de ocurrir, para que un reinicio no pierda el trabajo.
+- **Drivers.** Cada tipo de modelo o de dispositivo es una pieza aparte que instalas y apruebas.
+
+La palabra describe ese trabajo. No significa que ocupe el lugar del kernel de Linux.
+
+[Mira los dos kernels lado a lado](/es/how-it-works/), paso a paso, en una animación.
+
+## Dónde se ejecuta
+
+<WhereItRuns />
+
+Linux conserva el control de la máquina. El daemon tiene los permisos del usuario que lo arranca, y ninguno más.
+
+## Qué no es
+
+- **No es un sistema operativo ni un módulo de Linux.** No administra la memoria, los discos ni los procesadores.
+- **No es un modelo.** No tiene inteligencia propia. Tú conectas uno o varios modelos, locales o remotos.
+- **No es una herramienta para programar.** Un programa puede leer informes, vigilar cifras, contestar mensajes o arreglar código. El daemon los trata igual.
+- **No garantiza que la respuesta sea correcta.** Limita lo que un modelo puede tocar. No hace que diga la verdad.
+- **No es un muro alrededor de tu propio código.** Sus reglas cubren los programas que ejecuta, no el resto de tu máquina.
+
+## Cuándo puede servirte
+
+- Quieres pasar un modelo por tus archivos y saber, antes de empezar, qué puede cambiar.
+- Quieres que la misma tarea se ejecute cada día sin vigilarla.
+- Le das al modelo texto que escribieron otros, y ese texto puede traer órdenes.
+
+## Cuándo no
+
+- Quieres una ventana de chat.
+- Usas macOS o Windows. Solo funciona en Linux.
+- Necesitas algo con soporte o probado en producción. Es [demasiado pronto](/es/status/).

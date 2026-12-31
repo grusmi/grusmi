@@ -1,0 +1,45 @@
+[[case]]
+name = "the decisions of a report are listed and saved"
+inputs = { file = "minutes.txt" }
+
+[case.files.fs]
+"reports/minutes.txt" = "Se aprueba la decisión DEC-A17: comprar 4317 sacos de harina."
+
+[[case.reply]]
+step = "List the decisions in {part}"
+result = ["DEC-A17: 4317 sacos de harina"]
+
+[case.expect]
+output = ["DEC-A17: 4317 sacos de harina"]
+calls = ["fs.read reports/minutes.txt", "fs.write briefs/minutes.txt"]
+
+[case.expect.files.fs]
+"briefs/minutes.txt" = '["DEC-A17: 4317 sacos de harina"]'
+
+[[case]]
+name = "a report that does not exist never reaches a model"
+inputs = { file = "missing.txt" }
+
+[case.files.fs]
+"reports/minutes.txt" = "Acta"
+
+[case.expect]
+status = "failed"
+failure_contains = "line 5"
+skipped = ["List the decisions in {part}", "Save {decisions}"]
+
+[[case]]
+name = "a model that gives up saves nothing"
+inputs = { file = "minutes.txt" }
+
+[case.files.fs]
+"reports/minutes.txt" = "Acta sin decisiones."
+
+[[case.reply]]
+step = "List the decisions in {part}"
+failed = "the report cannot be read"
+
+[case.expect]
+status = "failed"
+failure_contains = "line 7, item 1 of 1: the report cannot be read"
+calls = ["fs.read reports/minutes.txt"]

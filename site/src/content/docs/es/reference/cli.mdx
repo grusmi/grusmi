@@ -1,0 +1,17 @@
+---
+source: '1865d826d409'
+title: Línea de comandos
+description: La ayuda de cada comando, tomada de los binarios.
+---
+
+import CliReference from '../../../../components/CliReference.astro';
+
+`%ctl%` es lo que usas cada día. `%daemon%` es el daemon; rara vez lo arrancas a mano.
+
+Los comandos escriben texto legible. Con `--json` escriben JSON y nunca preguntan. Los [códigos de salida](/es/concepts/jobs-and-processes/#cómo-termina-un-trabajo) son los mismos para todos.
+
+El socket de control se encuentra solo. Para elegir otro, usa `--socket` o la variable `%socketVariable%`.
+
+La ayuda sale tal como la escriben los binarios, en inglés.
+
+<CliReference />

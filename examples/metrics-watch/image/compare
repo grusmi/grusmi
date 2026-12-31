@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 2 ] || [ "$1" != --days ]; then
+  echo "usage: compare --days <number>" >&2
+  exit 2
+fi
+
+exec awk -F, -v days="$2" -v threshold=25 '
+  { sub(/\r$/, "") }
+  NF == 0 { next }
+  columns == 0 { columns = NF; for (i = 1; i <= NF; i++) name[i] = $i; next }
+  NF != columns { bad = 1; exit }
+  { rows++; for (i = 2; i <= NF; i++) value[rows, i] = $i }
+  END {
+    if (bad || columns < 2 || rows < 2) {
+      print "the data needs a header and at least two days" > "/dev/stderr"
+      exit 1
+    }
+    first = rows - days
+    if (first < 1) first = 1
+    count = rows - first
+    for (i = 2; i <= columns; i++) {
+      total = 0
+      for (row = first; row < rows; row++) total += value[row, i]
+      average = total / count
+      if (average == 0) continue
+      change = (value[rows, i] - average) * 100 / average
+      side = change < 0 ? "below" : "above"
+      size = change < 0 ? -change : change
+      if (size < threshold) continue
+      printf "%s: %s, %.0f%% %s the average of %d days\n", name[i], value[rows, i], size, side, count
+      found = 1
+    }
+    if (!found) printf "nothing changed more than %d%% against the average of %d days\n", threshold, count
+  }
+'

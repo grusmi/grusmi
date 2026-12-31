@@ -1,0 +1,39 @@
+[Unit]
+Description=Grusmi, the agent kernel
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=15
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/grusmid --config /etc/grusmi/daemon.toml --state-dir /var/lib/grusmi --socket /run/grusmi/grusmi.sock --api-socket /run/grusmi/grusmi-api.sock
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=8192
+User=grusmi
+Group=grusmi
+SupplementaryGroups=grusmi-operators
+StateDirectory=grusmi
+StateDirectoryMode=0700
+RuntimeDirectory=grusmi
+RuntimeDirectoryMode=0755
+UMask=0077
+LoadCredentialEncrypted=openai:/etc/grusmi/credentials/openai.cred
+ProtectSystem=strict
+ReadWritePaths=/srv/grusmi/files
+ProtectHome=tmpfs
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

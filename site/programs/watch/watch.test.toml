@@ -1,0 +1,20 @@
+[commands.compare]
+
+[[case]]
+name = "a fall in orders reaches the operator"
+
+[case.files.fs]
+"metrics/daily.csv" = "day,orders\n2026-12-27,120\n2026-12-28,61\n"
+
+[[case.command]]
+name = "compare"
+output = "orders: 61, 49% below the average of 7 days\n"
+
+[[case.reply]]
+step = "Explain in five lines"
+result = "Orders fell by half."
+
+[case.expect]
+output = "Orders fell by half."
+calls = ["fs.read metrics/daily.csv", "run.compare"]
+told = ["Orders fell by half."]

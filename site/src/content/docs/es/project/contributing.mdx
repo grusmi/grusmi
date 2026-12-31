@@ -1,0 +1,60 @@
+---
+source: '221825ef03f0'
+title: Contribuir
+description: Cómo proponer una mejora, qué se comprueba y qué ayuda más hoy.
+---
+
+import Facts from '../../../../components/Facts.astro';
+
+El objetivo es que las mejoras vuelvan al proyecto, para que lleguen a todos los que lo usan. El código es abierto, con la licencia Apache-2.0, que te deja usarlo y cambiarlo. No te obliga a compartir tus cambios: te pedimos que lo hagas.
+
+<Facts />
+
+## Antes de escribir código
+
+- **Si es un arreglo pequeño**, envíalo directamente.
+- **Si es algo mayor**, abre antes un issue y cuenta qué problema tienes. Evita trabajo que no encaje.
+- **Si es un problema de seguridad**, no abras un issue público. Mira [seguridad](/es/security/#avisar-de-un-problema).
+
+## Qué ayuda más
+
+- Probarlo en una máquina que no sea la nuestra y contar qué dice `%ctl% doctor`.
+- Programas tuyos que fallen, con su archivo de casos.
+- Drivers para modelos y dispositivos.
+- Una página de este sitio que no hayas entendido.
+- [Traducciones](/es/project/translating/).
+
+## Qué necesita un cambio
+
+1. **Una prueba que falle sin él.** También si es un arreglo.
+2. **Un tema por cambio.** Si encuentras otra cosa por el camino, envíala aparte.
+3. **Código en inglés y sin comentarios.** Si algo necesita explicación, renómbralo o divídelo, y deja los motivos en el mensaje del commit.
+4. **Mensajes de commit** de una línea, en inglés, según Conventional Commits: `fix(files): keep the mode of a replaced file`.
+
+## Comprobaciones
+
+Son las mismas que se ejecutan en el servidor. Desde la raíz del repositorio:
+
+```sh
+scripts/check.sh rust
+scripts/check.sh packages
+```
+
+`scripts/check.sh podman` prueba los contenedores y `scripts/check.sh go`, la biblioteca para Go. La versión de Rust está fijada, para que los avisos sean iguales para todos.
+
+Si cambias este sitio, o algo que este sitio muestra:
+
+```sh
+cd site
+npm ci
+npm run binaries
+npm run check
+```
+
+Para corregir un texto no necesitas compilar nada: después de `npm ci`, `npm run check:site` construye el sitio y comprueba los enlaces, las traducciones y los colores. No ejecuta los programas ni compara las salidas que se muestran con las reales.
+
+Cuando un cambio del sitio llega a `main`, el servidor lo comprueba de la misma forma y lo publica.
+
+## Tu contribución y la licencia
+
+Con Apache-2.0, lo que envías a propósito para que se incluya queda bajo esa misma licencia, salvo que digas otra cosa. Envía solo lo que sea tuyo o puedas compartir.

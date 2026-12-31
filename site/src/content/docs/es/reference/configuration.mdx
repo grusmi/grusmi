@@ -1,0 +1,113 @@
+---
+source: 'f3fa97ed851e'
+title: Configuración
+description: Cada sección de daemon.toml, con sus valores por defecto.
+---
+
+import Program from '../../../../components/Program.astro';
+
+El daemon lee `%configDir%/daemon.toml` al arrancar. Una clave que no conoce es un error, así que una errata no pasa inadvertida. Para revisar un archivo sin arrancar nada:
+
+```sh
+%daemon% --check-config --config daemon.toml
+```
+
+## Un ejemplo completo
+
+Este archivo pasa esa revisión. Copia solo lo que necesites: casi todo tiene un valor por defecto.
+
+<Program src="reference/daemon.toml" />
+
+## `[[nodes]]`
+
+| Clave | Qué es |
+|---|---|
+| `name` | Cómo lo llaman los programas y los comandos |
+| `driver` | `openai`, `gemini`, `anthropic`, `files`, `http`, `mail` o uno que hayas instalado |
+| `class` | `core` para modelos, `device` para todo lo demás |
+| `max_confidentiality` | `public` o `confidential`. Obligatorio |
+| `settings` | Lo que necesita el driver. Cada valor es un texto entre comillas |
+| `secrets` | Nombres de los secretos que recibe |
+| `network` | Direcciones a las que puede llegar, como `host[:puerto][/private]`. Si está vacío, salen de sus ajustes |
+| `paths` | Archivos de la máquina que puede leer, como un certificado |
+| `commit` | Operaciones que no se pueden deshacer y que tú permites |
+| `isolation` | `full` por defecto. `without_filesystem` acepta una máquina que no puede aislar archivos |
+
+### Ajustes de cada driver
+
+| Driver | Ajustes |
+|---|---|
+| `openai`, `gemini`, `anthropic` | `base_url` y `model`, obligatorios. `ca_file`. En `openai`, también `max_tokens_field` |
+| `files` | `root`, obligatorio. `confidential`, `"true"` por defecto |
+| `http` | `hosts`, con comas. `timeout_secs`. `ca_file` |
+| `mail` | `server`, `from` y `to`, obligatorios. `user`, `confidential`, `timeout_secs`, `ca_file` |
+
+## `[nodes.core]`
+
+Solo para modelos. Es obligatorio, aunque esté vacío.
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `context_window` | `32768` | Tokens que caben. Tiene que ser el valor real de tu servidor |
+| `concurrency` | `1` | Peticiones a la vez |
+| `max_output_tokens` | 10 % de la ventana, de 8.192 a 32.000 | Cuánto puede medir una respuesta |
+| `timeout` | `"120s"` | El silencio más largo, no la respuesta entera |
+| `total_timeout` | 30 minutos, o `timeout` si es mayor | La respuesta entera más larga |
+| `images` | `false` | Si el modelo acepta imágenes |
+| `features` | `["completion", "tools"]` | Agrega `structured_output` si el servidor obliga al modelo a seguir un esquema |
+| `size` | `"small"` | `small` o `large` |
+| `cost` | gratis | `input`, `output` y `cached_input`, en dólares por millón de tokens. También `cache_write`, si guardar en la caché tiene otro precio |
+| `cache` | ninguna | Cuánto recuerda el servidor lo que ya leyó: `{ kind = "implicit", ttl = "5m" }`. Con `explicit`, el daemon le pide que lo guarde, solo en los agentes |
+
+La API de Claude usa `explicit` y `"5m"`. En una prueba con Haiku 5.5, un agente que leyó ocho archivos en nueve turnos pagó un 67 % menos por lo que lee el modelo. Es una sola prueba: cuantos más turnos, más se ahorra.
+
+## `[kernel]`
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `multiprogramming` | la suma de `concurrency` más uno, 2 como mínimo | Trabajos que compiten por un modelo |
+| `max_waiting` | `16` | Procesos que esperan herramientas antes de que no entre ningún trabajo nuevo |
+| `quantum_turns` | `4` | Turnos seguidos antes de ceder el paso |
+| `budget` | `150000` y `200000` | Tokens por trabajo: `soft_tokens` y `hard_tokens` |
+| `max_processes` | `8` | Procesos por trabajo |
+| `stall_after` | `3` | Turnos iguales antes de detener un paso, o `"never"` |
+| `suspend_after` | `"10m"` | Espera antes de apartar un trabajo, o `"never"` |
+| `operator_timeout` | `"never"` | Cuánto espera una pregunta a una persona |
+| `context_high`, `context_target` | `0.75`, `0.5` | Cuándo se recorta el historial de un agente, y hasta dónde |
+
+Los tiempos se escriben como `500ms`, `30s`, `10m` o `2h`.
+
+## `[secrets.<nombre>]`
+
+Exactamente uno de estos: `from_file`, `from_env` o `from_credential`, para una credencial de systemd.
+
+## `[commands.<nombre>]`
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `image` | obligatorio | `sha256:` y los 64 dígitos de una imagen local |
+| `run` | | El comando y sus argumentos |
+| `phrase` | `Run <nombre> on {data}` | Cómo se escribe en un programa. Una variable como máximo |
+| `result` | `"output"` | `output`, o `check` para algo que pasa o falla |
+| `confidential` | `true` | Si lo es su resultado |
+| `memory_mb`, `seconds` | `256`, `60` | Sus topes |
+| `on` | `"data"` | `copy` para trabajar sobre la copia de una carpeta |
+| `protected` | | Lo que siempre viene del original |
+| `free` | `false` | Deja que un agente escriba el comando, sobre una copia |
+
+## `[boxes]` y `[copies]`
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `boxes.podman` | `"podman"` | El programa que arranca los contenedores |
+| `boxes.at_once` | `2` | Contenedores a la vez |
+| `copies.max_bytes` | `1073741824` | Tamaño de una copia |
+| `copies.max_files` | `100000` | Archivos de una copia |
+
+## `[operators]`
+
+Quién puede aprobar cuando el daemon se ejecuta como servicio: `uids`, `group` o ambos. Sin esta sección, solo el usuario del daemon y `root`.
+
+## Lo que falta aquí
+
+También existen `[users]`, `[profiles]`, `[resources]`, `[approval]` y `[registry]`. Aún no tienen guía, y la mayoría de las instalaciones no los necesita.

@@ -1,0 +1,43 @@
+---
+const { t } = Astro.locals;
+---
+
+<theme-switch>
+  <button type="button" role="switch" aria-checked="true" aria-label={t('theme.dark')} title={t('theme.dark')}>
+    <span class="theme-knob">
+      <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4A8.5 8.5 0 1 0 20 14.5Z"></path></svg>
+      <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.5"></circle>
+        <path d="M12 2.5V4.5M12 19.5V21.5M2.5 12H4.5M19.5 12H21.5M5.3 5.3L6.7 6.7M17.3 17.3L18.7 18.7M5.3 18.7L6.7 17.3M17.3 6.7L18.7 5.3"></path>
+      </svg>
+    </span>
+  </button>
+</theme-switch>
+
+<script>
+  const STORED = 'starlight-theme';
+  const light = matchMedia('(prefers-color-scheme: light)');
+  const root = document.documentElement;
+  const system = () => (light.matches ? 'light' : 'dark');
+
+  function apply(theme: string) {
+    root.dataset.theme = theme;
+    for (const button of document.querySelectorAll('theme-switch button')) button.ariaChecked = String(theme === 'dark');
+  }
+
+  light.addEventListener('change', () => {
+    if (!localStorage.getItem(STORED)) apply(system());
+  });
+
+  class ThemeSwitch extends HTMLElement {
+    connectedCallback() {
+      apply(root.dataset.theme ?? system());
+      this.querySelector('button')?.addEventListener('click', () => {
+        const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem(STORED, theme === system() ? '' : theme);
+        apply(theme);
+      });
+    }
+  }
+  customElements.define('theme-switch', ThemeSwitch);
+</script>

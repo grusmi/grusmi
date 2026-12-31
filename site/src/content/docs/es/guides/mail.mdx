@@ -1,0 +1,72 @@
+---
+source: 'c07abcb32515'
+title: Enviar correo
+description: Agregar una cuenta de correo, limitar a quién se puede escribir y aprobar lo que sale.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+:::note
+El envío se ha probado con un servidor de prueba local, todavía no con un proveedor real.
+:::
+
+Necesitas una cuenta con SMTP sobre TLS desde el primer byte, casi siempre en el puerto 465. `STARTTLS` no funciona.
+
+## 1. La clave y el nodo
+
+Guarda la clave en un archivo que solo tú puedas leer, y nómbrala en `daemon.toml`:
+
+```toml
+[secrets.smtp]
+from_file = "%configPath%/smtp-key"
+```
+
+El nodo va en su propio archivo:
+
+<Program src="examples/rain-alert/mail.toml" />
+
+`to` es la lista completa de direcciones a las que este nodo puede escribir, con comas entre ellas. Para contenido confidencial, el nodo necesita además `confidential = "true"` en sus ajustes y `max_confidentiality = "confidential"`.
+
+Instala el driver y agrega el nodo:
+
+<Terminal from="mail/driver" />
+<Terminal from="mail/node" />
+
+Esta salida es la de la prueba: por eso su servidor es `localhost` y lleva su propia autoridad de certificados.
+
+## 2. El programa
+
+<Program src="programs/share/share.%extension%" />
+
+`Send` lo ejecuta el daemon, no el modelo. La dirección está escrita en la línea: el modelo redacta el texto y no elige quién lo recibe. Sin `about`, el asunto es el nombre del programa.
+
+<Terminal from="mail/run" />
+
+Esto es lo que llegó:
+
+<Terminal from="mail/sent" />
+
+## Qué se rechaza
+
+Una dirección que el nodo no admite:
+
+<Terminal from="mail/wrong-address" />
+
+Datos confidenciales sin su línea `Share`:
+
+<Terminal from="mail/missing-share" />
+
+## Si no sabes si llegó
+
+El daemon envía una vez. Si el servidor no lo confirma, la línea falla con `it may have taken effect` y no se repite.
+
+## Un agente que escribe
+
+Un agente también puede enviar, con las direcciones y un tope de mensajes en su línea:
+
+```program fragment
+Agent using reports/, mail to send to team@example.com and ana@example.com, up to 20 actions and 2 messages, into notes:
+```
+
+Elige entre esas direcciones y ninguna otra. El tope cuenta cada intento, también los que fallan.

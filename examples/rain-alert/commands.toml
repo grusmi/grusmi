@@ -1,0 +1,7 @@
+[commands.forecast]
+image = "sha256:<image>"
+run = ["forecast"]
+phrase = "Run forecast for {city}"
+confidential = false
+memory_mb = 64
+seconds = 20

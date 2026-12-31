@@ -1,0 +1,9 @@
+Program rain-alert
+Goal: warn the team when outdoor work is at risk
+Input city (public): one of caracas, lima, madrid
+
+Run forecast for {city}, as a forecast with rain from 0 to 100 and wind (number), into forecast
+If forecast rain is 60 or more:
+  Write a short warning for the team about {forecast}, into warning
+  Send {warning} to team@example.com
+Return forecast

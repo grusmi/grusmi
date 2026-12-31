@@ -1,0 +1,16 @@
+[[case]]
+name = "the answer of a person completes the order"
+
+[case.files.fs]
+"orders/week.txt" = "40 sacks of flour"
+
+[[case.operator]]
+reply = "Thursday"
+
+[[case.reply]]
+step = "Write a one-line order"
+result = "40 sacks of flour, Thursday"
+
+[case.expect]
+output = "40 sacks of flour, Thursday"
+calls = ["fs.read orders/week.txt", "fs.write orders/sent.txt"]

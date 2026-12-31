@@ -1,0 +1,11 @@
+Program tictactoe
+Goal: win without breaking the rules
+
+Start a new game
+Agent using game to play, up to 20 actions and 10 minutes, as one of won, lost, draw, into result:
+  Play tic-tac-toe as X until the game is over.
+  Look at the board before every move.
+  A refused move does not count: choose one of the free cells.
+Look at the board, into board
+Tell the operator {board}
+Return result

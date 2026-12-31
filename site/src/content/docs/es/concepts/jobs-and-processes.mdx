@@ -1,0 +1,51 @@
+---
+source: 'c1bd780300d1'
+title: Trabajos y procesos
+description: Qué pasa entre ejecutar un programa y recibir su resultado, y qué palabras usa el comando para cada estado.
+---
+
+import State from '../../../../components/State.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Cada vez que ejecutas un programa, el daemon crea un **trabajo** con un número. El trabajo sigue sus pasos, y cada paso lo lleva a cabo un **proceso** dentro del daemon. No son procesos de Linux: no los verás en `top`.
+
+<Terminal from="scheduler/launch" />
+<Terminal from="scheduler/ps" />
+
+Cuatro ejecuciones del mismo programa con un modelo que atiende una petición a la vez. La primera está con el modelo, la segunda está lista para seguir y las demás esperan lugar.
+
+## Estados
+
+| Grupo | Qué escribe `%ctl%` | Significado |
+|---|---|---|
+| <State name="waiting" /> | `queued` | Aún no ha entrado: no hay lugar |
+| <State name="waiting" /> | `ready` | Ya entró y espera un modelo |
+| <State name="waiting" /> | `suspended` | Llegó hasta aquí y se apartó hasta que haya lugar |
+| <State name="running" /> | `calling` | Un modelo está respondiendo |
+| <State name="done" /> | `done` | Tiene un resultado |
+| <State name="failed" /> | `failed` | Falló un paso, y el motivo nombra su línea |
+| <State name="failed" /> | `killed` | Alguien lo detuvo con `%ctl% job kill` |
+
+Una operación que el kernel no permitió aparece debajo de su paso como <State name="blocked" />. Un bloqueo no siempre hace fallar el trabajo: un modelo que da su respuesta y nombra lo que se le bloqueó puede terminar bien.
+
+## Un trabajo no necesita tu terminal
+
+Si cierras la terminal, el trabajo sigue. `--detach` te da el número al momento, y pides el resultado después:
+
+<Terminal from="scheduler/output" />
+
+El resultado va a la salida estándar. El resumen va a la de errores.
+
+## Cómo termina un trabajo
+
+Un paso de un modelo solo termina cuando el modelo lo declara: hecho, con un resultado, o fallido, con un motivo. Cualquier otra respuesta se le devuelve, dos veces como máximo, y después el paso falla. Un fallo escrito como texto no cuenta como éxito.
+
+`%ctl% run` termina con un código que un script puede usar:
+
+| Código | Significado |
+|---|---|
+| 0 | Terminó bien |
+| 1 | Falló el programa o el daemon |
+| 2 | El comando se usó mal |
+| 3 | Lo detuvieron los permisos, o espera aprobación |
+| 4 | No hay daemon |

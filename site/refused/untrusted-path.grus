@@ -1,0 +1,6 @@
+Program untrusted-path
+
+Read notes/today.txt, into note
+Choose a good file name for {note}, into name
+Save {note} to notes/{name}
+Return name

@@ -1,0 +1,6 @@
+Program sales
+Goal: Sum up today's sales
+
+Agent using sales/, up to 5 actions, into summary:
+  Sum up today's sales.
+Return summary

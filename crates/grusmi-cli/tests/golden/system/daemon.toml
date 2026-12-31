@@ -1,0 +1,26 @@
+[operators]
+group = "grusmi-operators"
+
+[secrets.openai]
+from_credential = "openai"
+
+[[nodes]]
+name = "ollama-small"
+driver = "openai"
+class = "core"
+max_confidentiality = "confidential"
+
+[nodes.settings]
+base_url = "http://localhost:11434/v1"
+model = "qwen3:4b-instruct"
+
+[nodes.core]
+
+[[nodes]]
+name = "files"
+driver = "files"
+class = "device"
+max_confidentiality = "confidential"
+
+[nodes.settings]
+root = "/srv/grusmi/files"

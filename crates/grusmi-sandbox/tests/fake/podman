@@ -1,0 +1,7 @@
+#!/bin/sh
+folder=$(dirname "$0")
+{
+  printf '%s\n' "$@"
+  echo
+} >>"$folder/calls"
+[ ! -f "$folder/$1" ] || . "$folder/$1"

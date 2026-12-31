@@ -1,0 +1,46 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "id": "manifest",
+      "run": "~/drivers/tictactoe/tictactoe --manifest",
+      "shown": "./tictactoe --manifest"
+    },
+    {
+      "id": "driver",
+      "run": "%ctl% driver install ~/drivers/tictactoe",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "node",
+      "run": "cd ~/examples/tictactoe && %ctl% node add game.toml",
+      "shown": "%ctl% node add game.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "run",
+      "run": "cd ~/examples/tictactoe && %ctl% run tictactoe.%extension%",
+      "shown": "%ctl% run tictactoe.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    },
+    {
+      "id": "list",
+      "run": "%ctl% driver list"
+    },
+    {
+      "id": "test",
+      "run": "cd ~/examples && %ctl% test tictactoe",
+      "shown": "%ctl% test tictactoe"
+    }
+  ]
+}

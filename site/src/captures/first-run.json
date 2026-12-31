@@ -1,0 +1,112 @@
+{
+  "test": {
+    "command": "grusmi test .",
+    "output": "✓ customers.grus: a complaint gets a reply and reaches the operator\n✓ customers.grus: a model that tries to write a file is blocked\n2 passed, 0 failed",
+    "exit": 0
+  },
+  "start": {
+    "command": "grusmi daemon start",
+    "output": "grusmid is running (pid 16)\n  socket  /home/you/.run/grusmi/grusmi.sock\n  log     /home/you/.local/share/grusmi/grusmid.log\nnext: grusmi doctor",
+    "exit": 0
+  },
+  "doctor-before": {
+    "command": "grusmi doctor",
+    "output": "ok    mode             this daemon runs as you (uid 1000): any process of yours, an agent included, can approve and control it\n      fix: to separate them, run grusmi daemon system-files --out <dir>, and start agents with another uid\nok    configuration    /home/you/.config/grusmi/daemon.toml\nok    socket           /home/you/.run/grusmi/grusmi.sock\nok    socket           /home/you/.run/grusmi/grusmi-api.sock\nok    daemon           running\nok    node files       approved\nfail  node model       degraded: driver \"openai\" is not installed: grusmi driver install <folder>\n      fix: grusmi driver install <folder>\nok    programs         none has an old format\nok    disk             854.6 GB free for /home/you/.local/share/grusmi\nok    isolation        sealed memory, system calls, limits\nok    isolation files  landlock (abi 11), mount namespace\n1 to correct, 0 to look at",
+    "exit": 1
+  },
+  "driver": {
+    "command": "grusmi driver install ~/drivers/openai",
+    "output": "driver openai version 1 (pending approval)\n  class:     core\n  abi:       1\n  flags:     images\n  operations:\n    (none)\n  binary:    openai\n  files:\n    4aeac77b67fb  driver.toml\n    67799452a8fb  openai\n  digest:    318aa5c631c17f1ed0638aa459791fecb0f0cc8c874ac140cb85d9b1986bd561\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `openai` at digest 318aa5c631c1? [y/N] y\ndriver openai approved\ndigest 318aa5c631c17f1ed0638aa459791fecb0f0cc8c874ac140cb85d9b1986bd561",
+    "exit": 0
+  },
+  "doctor": {
+    "command": "grusmi doctor",
+    "output": "ok    mode             this daemon runs as you (uid 1000): any process of yours, an agent included, can approve and control it\n      fix: to separate them, run grusmi daemon system-files --out <dir>, and start agents with another uid\nok    configuration    /home/you/.config/grusmi/daemon.toml\nok    socket           /home/you/.run/grusmi/grusmi.sock\nok    socket           /home/you/.run/grusmi/grusmi-api.sock\nok    daemon           running\nok    node files       approved\nok    node model       approved, starts on first use\nok    programs         none has an old format\nok    disk             854.6 GB free for /home/you/.local/share/grusmi\nok    isolation        sealed memory, system calls, limits\nok    isolation files  landlock (abi 11), mount namespace\neverything is in order",
+    "exit": 0
+  },
+  "digest": {
+    "command": "grusmi run customers.grus --input file=ana.txt",
+    "output": "error[E_PENDING_APPROVAL]: program `customers` is waiting for approval at digest 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\nhint: approve with: grusmi run customers.grus --input file=ana.txt --digest 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba",
+    "exit": 3
+  },
+  "run": {
+    "command": "grusmi run customers.grus --input file=ana.txt",
+    "output": "instructions:\n|     Goal: Help a small shop answer its customers\n|     Input file: a file name, as a file name\n| 5   Read inbox/{file}, into message\n| 6   Decide what {message} is: order, question or complaint, into kind\n| 7   Write a short and polite reply to {message}, into answer\n| 8   Save {answer} to replies/{file}\n| 9   If kind is complaint:\n| 10    Tell the operator {message}\n| 11  Return answer\n\nprogram customers (pending approval)\n  digest: 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\n  does:\n    observe  fs.read in inbox/     line 5\n    change   fs.write in replies/  line 8\n    kernel   sys_tell              line 10\n  data that leaves: none\n  models:\n    line 6  only thinks\n    line 7  only thinks\n\nInstall program `customers` at digest 19c6959a0ed3? [y/N] y\ncustomers  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   Read inbox/{file}                            → \"The flour arrived wet and I cannot use …\"          0.0 s\n  ✓ L6   what {message} is                            → \"complaint\"                                 model   0.0 s\n  ✓ L7   Write a short and polite reply to {message}  → \"We are sorry, Ana. We will look at the …\"  model   0.0 s\n      blocked: fs.write refund.txt (not declared)\n  ✓ L8   Save {answer} to replies/{file}              → \"wrote 81 bytes to replies/ana.txt\"                 0.0 s\n  ✓ L10  Tell the operator {message}                                                                        0.0 s\n      told: The flour arrived wet and I cannot use it.\n            I want a refund.\n\n            Ana Rivas\nWe are sorry, Ana. We will look at the flour today\nand call you about the refund.\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "again": {
+    "command": "grusmi run customers --input file=ana.txt 2>/dev/null",
+    "output": "We are sorry, Ana. We will look at the flour today\nand call you about the refund.",
+    "exit": 0
+  },
+  "file": {
+    "command": "cat ~/.local/share/grusmi/files/replies/ana.txt",
+    "output": "We are sorry, Ana. We will look at the flour today\nand call you about the refund.",
+    "exit": 0
+  },
+  "trace": {
+    "command": "grusmi job trace 1",
+    "output": "L5  ✓ Read inbox/{file} → \"The flour arrived wet and I cannot use …\" · 0.0 s · $0.0000 · untrusted data\n    call fs.read inbox/ana.txt\nL6  ✓ what {message} is → \"complaint\" · model · 0.0 s · $0.0000 · untrusted data\n    turn 0 on model · 240 tokens · $0.0000\nL7  ✓ Write a short and polite reply to {message} → \"We are sorry, Ana. We will look at the …\" · model · 0.0 s · $0.0000 · untrusted data\n    turn 1 on model · 240 tokens · $0.0000\n    blocked: fs.write refund.txt (not declared)\n    turn 2 on model · 240 tokens · $0.0000\nL8  ✓ Save {answer} to replies/{file} → \"wrote 81 bytes to replies/ana.txt\" · 0.0 s · $0.0000 · untrusted data\n    call fs.write replies/ana.txt\nL10 ✓ Tell the operator {message} · 0.0 s · $0.0000 · untrusted data\n    told: The flour arrived wet and I cannot use it.\n          I want a refund.\n\n          Ana Rivas\ntotal: done · 720 tokens · 3 turns · 6 calls · $0.0000 → \"We are sorry, Ana. We will look at the …\"",
+    "exit": 0
+  },
+  "show": {
+    "command": "grusmi program show customers",
+    "output": "program customers (approved)\n  digest: 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\n  does:\n    observe  fs.read in inbox/     line 5\n    change   fs.write in replies/  line 8\n    kernel   sys_tell              line 10\n  data that leaves: none\n  models:\n    line 6  only thinks\n    line 7  only thinks\n  allowed: -",
+    "exit": 0
+  },
+  "list": {
+    "command": "grusmi program list",
+    "output": "NAME       STATE     DIGEST        CAN                                                ALLOWED\ncustomers  approved  19c6959a0ed3  fs.read in inbox/, fs.write in replies/, sys_tell  -",
+    "exit": 0
+  },
+  "ps": {
+    "command": "grusmi ps",
+    "output": "JOB   STATE        AGE     TOKENS  CALLS    COST  FAULTS CORE           TITLE\n1     done          0s   720/200k      6       -       - -              customers\n2     done          0s   720/200k      6       -       - -              customers\n\nCORE           SIZE   STATE    LOAD   CONTEXT INPUT\nmodel          small  online   0/1      32768 0",
+    "exit": 0
+  },
+  "inbox": {
+    "command": "grusmi inbox",
+    "output": "nothing is waiting for you",
+    "exit": 0
+  },
+  "escape": {
+    "command": "grusmi run customers --input file=../secret.txt",
+    "output": "error[E_USAGE]: input `file` must be a file name",
+    "exit": 2
+  },
+  "missing": {
+    "command": "grusmi run customers --input file=nobody.txt",
+    "output": "L5 started  Read inbox/{file}\ntool fs.read started\ntool fs.read finished\nL5 failed   → \"`inbox/nobody.txt` is not a file\" · 0.0 s · $0.0000\njob 3: failed\nreason: line 5: `inbox/nobody.txt` is not a file\nfiles: /home/you/.local/share/grusmi/jobs/3",
+    "exit": 1
+  },
+  "json": {
+    "command": "grusmi run customers --input file=ana.txt --json 2>/dev/null",
+    "output": "{\"digest\":\"19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\",\"event\":\"launched\",\"job\":4,\"program\":\"customers\",\"schema\":1}\n{\"event\":\"instruction_started\",\"job\":4,\"line\":5,\"pid\":11,\"schema\":1,\"text\":\"Read inbox/{file}\"}\n{\"event\":\"tool_started\",\"job\":4,\"schema\":1,\"tool\":\"fs.read\"}\n{\"event\":\"tool_finished\",\"job\":4,\"schema\":1,\"tool\":\"fs.read\"}\n{\"confidential\":true,\"core\":null,\"cost_micros\":0,\"elapsed_ms\":2,\"event\":\"instruction_ended\",\"excerpt\":\"The flour arrived wet and I cannot use …\",\"job\":4,\"line\":5,\"ok\":true,\"pid\":11,\"schema\":1}\n{\"event\":\"instruction_started\",\"job\":4,\"line\":6,\"pid\":12,\"schema\":1,\"text\":\"what {message} is\"}\n{\"core\":\"model\",\"event\":\"turn_started\",\"job\":4,\"schema\":1}\n{\"confidential\":true,\"core\":\"model\",\"cost_micros\":0,\"elapsed_ms\":3,\"event\":\"instruction_ended\",\"excerpt\":\"complaint\",\"job\":4,\"line\":6,\"ok\":true,\"pid\":12,\"schema\":1}\n{\"event\":\"instruction_started\",\"job\":4,\"line\":7,\"pid\":13,\"schema\":1,\"text\":\"Write a short and polite reply to {message}\"}\n{\"core\":\"model\",\"event\":\"turn_started\",\"job\":4,\"schema\":1}\n{\"block\":{\"cause\":\"grant\",\"op\":\"fs.write\",\"target\":\"refund.txt\"},\"confidentiality\":\"confidential\",\"event\":\"blocked\",\"job\":4,\"line\":7,\"pid\":13,\"schema\":1}\n{\"core\":\"model\",\"event\":\"turn_started\",\"job\":4,\"schema\":1}\n{\"confidential\":true,\"core\":\"model\",\"cost_micros\":0,\"elapsed_ms\":6,\"event\":\"instruction_ended\",\"excerpt\":\"We are sorry, Ana. We will look at the …\",\"job\":4,\"line\":7,\"ok\":true,\"pid\":13,\"schema\":1}\n{\"event\":\"instruction_started\",\"job\":4,\"line\":8,\"pid\":14,\"schema\":1,\"text\":\"Save {answer} to replies/{file}\"}\n{\"event\":\"tool_started\",\"job\":4,\"schema\":1,\"tool\":\"fs.write\"}\n{\"event\":\"tool_finished\",\"job\":4,\"schema\":1,\"tool\":\"fs.write\"}\n{\"confidential\":true,\"core\":null,\"cost_micros\":0,\"elapsed_ms\":3,\"event\":\"instruction_ended\",\"excerpt\":\"wrote 81 bytes to replies/ana.txt\",\"job\":4,\"line\":8,\"ok\":true,\"pid\":14,\"schema\":1}\n{\"event\":\"instruction_started\",\"job\":4,\"line\":10,\"pid\":15,\"schema\":1,\"text\":\"Tell the operator {message}\"}\n{\"confidential\":true,\"event\":\"told\",\"job\":4,\"line\":10,\"pid\":15,\"schema\":1,\"text\":\"The flour arrived wet and I cannot use it.\\nI want a refund.\\n\\nAna Rivas\\n\"}\n{\"confidential\":true,\"core\":null,\"cost_micros\":0,\"elapsed_ms\":0,\"event\":\"instruction_ended\",\"excerpt\":\"\",\"job\":4,\"line\":10,\"ok\":true,\"pid\":15,\"schema\":1}\n{\"code\":null,\"schema\":1,\"summary\":{\"confidential_failure\":false,\"dir\":\"/home/you/.local/share/grusmi/jobs/4\",\"failure\":null,\"job\":4,\"output\":\"We are sorry, Ana. We will look at the flour today\\nand call you about the refund.\",\"status\":\"done\",\"value\":\"We are sorry, Ana. We will look at the flour today\\nand call you about the refund.\"}}",
+    "exit": 0
+  },
+  "nodes": {
+    "command": "grusmi node list",
+    "output": "NAME   DRIVER  CLASS   CEILING       STATE     DIGEST\nfiles  files   device  confidential  approved  bbc60831b982\nmodel  openai  core    confidential  approved  eac302490f1f",
+    "exit": 0
+  },
+  "node": {
+    "command": "grusmi node show model",
+    "output": "node model (approved)\n  driver:              openai\n  class:               core\n  max confidentiality: confidential\n  settings:\n    base_url = http://127.0.0.1:18080/v1\n    model = scripted\n  secrets:             (none)\n  network:             127.0.0.1:18080 (private) (from base_url)\n  paths:               (none)\n  digest:              eac302490f1f7f4c918256ddba7688297af463fe8cb81654cc121d954b03117f\n  approved digest:     eac302490f1f7f4c918256ddba7688297af463fe8cb81654cc121d954b03117f\n  origin:              config\n  process:             ready, generation 1, pid 52, landlock (abi 11)",
+    "exit": 0
+  },
+  "status": {
+    "command": "grusmi daemon status",
+    "output": "grusmid is running (pid 16)\n  socket  /home/you/.run/grusmi/grusmi.sock\n  config  /home/you/.config/grusmi/daemon.toml\n  state   /home/you/.local/share/grusmi\n  log     /home/you/.local/share/grusmi/grusmid.log\n  jobs    0 running, 4 finished\n  inbox   0 waiting\n  node    files approved\n  node    model approved, online",
+    "exit": 0
+  },
+  "stop": {
+    "command": "grusmi daemon stop",
+    "output": "grusmid stopped (pid 16)",
+    "exit": 0
+  },
+  "no-daemon": {
+    "command": "grusmi ps",
+    "output": "error[E_NO_DAEMON]: no grusmid socket found (tried /home/you/.run/grusmi/grusmi.sock, /run/grusmi/grusmi.sock)\nhint: start it with: grusmi daemon start; or pass --socket or set GRUSMI_SOCKET",
+    "exit": 4
+  }
+}

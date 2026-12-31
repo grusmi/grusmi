@@ -1,0 +1,43 @@
+---
+title: The log and restarts
+description: What the daemon writes down, how to read it and what happens to a job when the daemon stops half way.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+The daemon writes each operation in a log before it carries it out. That is good for two things: knowing what happened, and going on after a restart.
+
+## Read what happened
+
+<Terminal from="agents/trace" />
+
+You see each step, each call to a model, each action and each block, with its reason. `untrusted data` marks the steps that used text from outside.
+
+`%ctl% job trace <n> --raw` gives the lines of the log as they are, for another program to read.
+
+## If the daemon stops half way
+
+This is a job waiting for its model, and a daemon killed without warning:
+
+<Terminal from="restart/before" />
+<Terminal from="restart/kill" />
+<Terminal from="restart/gone" />
+<Terminal from="restart/start" />
+
+The job goes on where it was and ends:
+
+<Terminal from="restart/output" />
+
+What was already done is not repeated. What was half done depends on its kind:
+
+| What was in progress | What happens |
+|---|---|
+| Asking a model, reading, a command in a container | It is done again |
+| Something with effects, such as writing a file | The job waits for you to say whether to repeat it |
+| Sending a message | The same, and the question warns you that it may have arrived already |
+
+## What the log keeps
+
+It has the content of your data: what was read and what the model answered. Treat the folder `%stateDir%` as you treat that data.
+
+It also grows. The files of each job are not deleted on their own, and the whole log is held in memory while the daemon runs. See [the known limitations](/status/).

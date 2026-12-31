@@ -1,0 +1,6 @@
+Program greet
+Input city (public): one of lima, quito
+
+Write a short good morning for {city}, into greeting
+Tell the operator {greeting}
+Return greeting

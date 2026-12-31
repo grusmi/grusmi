@@ -1,0 +1,71 @@
+---
+title: Send mail
+description: Add a mail account, limit who can be written to and approve what leaves.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+:::note
+Sending has been tested against a local test server, not yet against a real provider.
+:::
+
+You need an account with SMTP over TLS from the first byte, usually on port 465. `STARTTLS` does not work.
+
+## 1. The key and the node
+
+Save the key in a file that only you can read, and name it in `daemon.toml`:
+
+```toml
+[secrets.smtp]
+from_file = "%configPath%/smtp-key"
+```
+
+The node goes in its own file:
+
+<Program src="examples/rain-alert/mail.toml" />
+
+`to` is the full list of addresses that this node may write to, with commas between them. For confidential content, the node also needs `confidential = "true"` in its settings and `max_confidentiality = "confidential"`.
+
+Install the driver and add the node:
+
+<Terminal from="mail/driver" />
+<Terminal from="mail/node" />
+
+This output comes from the test: that is why its server is `localhost` and it has its own certificate authority.
+
+## 2. The program
+
+<Program src="programs/share/share.%extension%" />
+
+The daemon runs `Send`, not the model. The address is written in the line: the model writes the text and does not choose who gets it. Without `about`, the subject is the name of the program.
+
+<Terminal from="mail/run" />
+
+This is what arrived:
+
+<Terminal from="mail/sent" />
+
+## What is refused
+
+An address that the node does not admit:
+
+<Terminal from="mail/wrong-address" />
+
+Confidential data without its `Share` line:
+
+<Terminal from="mail/missing-share" />
+
+## If you do not know whether it arrived
+
+The daemon sends once. If the server does not confirm it, the line fails with `it may have taken effect` and it is not repeated.
+
+## An agent that writes
+
+An agent can send too, with the addresses and a limit of messages in its line:
+
+```program fragment
+Agent using reports/, mail to send to team@example.com and ana@example.com, up to 20 actions and 2 messages, into notes:
+```
+
+It chooses among those addresses and no other. The limit counts every attempt, even those that fail.

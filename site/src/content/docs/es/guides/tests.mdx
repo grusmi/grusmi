@@ -1,0 +1,46 @@
+---
+source: '54951956e8f1'
+title: Probar un programa
+description: Ejecutar un programa con respuestas fijas, sin daemon, modelo ni red.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Una prueba comprueba lo que tú controlas: qué pasos se ejecutan, qué puede tocar cada uno y qué se guarda. Usa el mismo kernel que el daemon, así que sus permisos y bloqueos son los reales. **No te dice si un modelo hará bien su parte.**
+
+## Escribe los casos
+
+Los casos de `tidy.%extension%` van a su lado, en `tidy.test.toml`:
+
+<Program src="programs/tidy/tidy.%extension%" />
+<Program src="programs/tidy/tidy.test.toml" />
+
+<Terminal from="agents/test" />
+
+- `[case.files.fs]` son los archivos del principio.
+- Cada `[[case.reply]]` es un turno del modelo. `step` es el comienzo del texto de la línea. Responde con `result`, `failed` o `calls`.
+- `[case.expect]` dice qué debe pasar. `calls` es la lista exacta, en orden, de lo que llegó a un dispositivo.
+
+Las acciones no llevan respuesta: se ejecutan de verdad, sobre los archivos del caso.
+
+## Los bloqueos se esperan
+
+El segundo caso es un agente que intenta salir de su carpeta. Si un caso no menciona un bloqueo en `blocked`, falla. Un modelo que intenta otra cosa no pasa inadvertido.
+
+Lo mismo pasa con las respuestas: una de menos o una de más hace fallar el caso. Así, un cambio en los pasos de un programa se nota aunque el resultado sea el mismo.
+
+## Simula el resto
+
+| Qué usa el programa | En el archivo de casos |
+|---|---|
+| Un sitio web | `[[case.http]]` con `url`, `body` y `status` |
+| Un comando | `[commands.<nombre>]` una vez, y `[[case.command]]` por cada respuesta |
+| Una persona | `[[case.operator]]` con `reply` |
+| Tu propio driver | `[[nodes.<nombre>.ops]]`, y `[[case.answer]]` por cada respuesta |
+
+`%ctl% test --help` trae el formato completo, con un ejemplo.
+
+## Úsalo en un script
+
+`%ctl% test` con una carpeta ejecuta todo lo que encuentra, también los casos de las [partes](/es/guides/parts/) de un programa. Termina con 0 si todo pasa, 1 si algo falla o no compila y 2 si un archivo de casos es incorrecto o no hay nada que probar. Con `--json` da un objeto por línea.

@@ -1,0 +1,56 @@
+---
+source: 'b42cad1a962f'
+title: Comandos en contenedores
+description: Ejecutar tu propio cálculo o tus pruebas dentro de un contenedor sin red, claves ni carpetas.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Un programa no puede ejecutar comandos en tu máquina. Puede usar los que tú defines, cada uno en un contenedor de Podman que se usa una vez y se borra. El contenedor no tiene red, claves ni ninguna de tus carpetas.
+
+## Define el comando
+
+Necesitas una imagen local con el comando dentro. Este ejemplo está en `examples/metrics-watch` y compara las cifras del último día con las anteriores:
+
+<Terminal from="commands/compare" />
+
+Construye la imagen y agrega el comando a `daemon.toml` con su id. Una etiqueta como `latest` no vale: lo que apruebas es el id.
+
+<Terminal from="commands/config" />
+
+Después de reiniciar el daemon, `%ctl% doctor` revisa las imágenes y arranca un contenedor para ver que funciona:
+
+<Terminal from="commands/doctor" after="ok    command compare" />
+
+## Úsalo
+
+<Program src="programs/watch/watch.%extension%" />
+
+`{data}` entra por la entrada estándar, nunca como argumento. Lo que el comando escribe es el resultado. El modelo solo recibe eso, y lo explica.
+
+<Terminal from="commands/run" />
+
+Si después cambias la imagen, los argumentos o los topes, los programas que usan el comando se detienen hasta que apruebes el cambio.
+
+## Comprobar una copia
+
+Un comando también puede ejecutarse sobre la copia de una carpeta. Este programa deja que un agente arregle un proyecto en una copia, ejecuta las pruebas y devuelve la diferencia:
+
+<Program src="examples/fixer/fixer.%extension%" />
+
+El comando `tests` lleva `on = "copy"` y `protected = ["tests/"]`: ve la copia en `/work`, y las pruebas vienen del original. Si el agente cambia las pruebas, da igual.
+
+<Terminal from="commands/fixer" />
+
+:::caution[Que las pruebas pasen no demuestra que un arreglo sea bueno]
+El código que se prueba se ejecuta en el mismo contenedor que las pruebas y podría engañarlas. Lee la diferencia antes de aplicarla.
+:::
+
+## Límites
+
+- `memory_mb` y `seconds` por comando, 256 y 60 por defecto. Una CPU y 128 procesos.
+- Hasta 1 MiB de salida.
+- Dos contenedores a la vez, por defecto. Los demás esperan.
+- Un contenedor aún no puede tener red. Para usar datos de un sitio, tráelos con `Fetch` y pásaselos.
+- No funciona con el [servicio del sistema](/es/install/#como-servicio-del-sistema).

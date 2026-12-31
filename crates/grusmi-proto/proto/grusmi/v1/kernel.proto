@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package grusmi.v1;
+
+option go_package = "github.com/grusmi/grusmi/sdk/go/grusmiv1;grusmiv1";
+
+service Kernel {
+  rpc Describe(DescribeRequest) returns (DescribeReply);
+  rpc Run(LaunchRequest) returns (JobResult);
+  rpc Launch(LaunchRequest) returns (LaunchReply);
+  rpc Wait(WaitRequest) returns (JobResult);
+  rpc Cancel(CancelRequest) returns (CancelReply);
+  rpc Status(StatusRequest) returns (StatusReply);
+  rpc Events(EventsRequest) returns (stream JobEvent);
+}
+
+message DescribeRequest { string program = 1; }
+message ProgramInput { string name = 1; string description = 2; string schema_json = 3; bool public = 4; }
+message Permission { string can = 1; repeated uint32 lines = 2; repeated uint32 repeats = 3; }
+message Action { string class = 1; string can = 2; repeated string destinations = 3; repeated uint32 lines = 4; repeated uint32 repeats = 5; }
+message DataFlow { string source = 1; string destination = 2; bool confidential = 3; bool untrusted = 4; repeated string shares = 5; repeated uint32 lines = 6; repeated uint32 repeats = 7; }
+message Resource { string place = 1; repeated string modes = 2; repeated string destinations = 3; }
+message Agent { repeated Resource resources = 1; optional uint32 actions = 2; optional uint32 minutes = 3; optional uint32 messages = 4; repeated string sends_to = 5; }
+message ModelStep { uint32 line = 1; repeated string tools = 2; bool can_send = 3; optional Agent agent = 4; bool repeats = 5; }
+message Sending { uint32 line = 1; repeated string to = 2; uint32 most = 3; }
+message DescribeReply { string program = 1; string digest = 2; repeated string can = 3; repeated ProgramInput inputs = 4; string output_schema_json = 5; repeated Permission permissions = 6; repeated Action actions = 7; repeated DataFlow flows = 8; repeated ModelStep models = 9; repeated Sending sending = 10; repeated string unused_shares = 11; }
+message LaunchRequest { string program = 1; string digest = 2; map<string, string> arguments_json = 3; string request_id = 4; repeated string public = 5; repeated string confidential = 6; }
+message LaunchReply { uint64 job = 1; }
+message WaitRequest { uint64 job = 1; }
+message CancelRequest { uint64 job = 1; }
+message CancelReply {}
+message StatusRequest { uint64 job = 1; }
+message StatusReply { uint64 job = 1; JobState state = 2; string program = 3; string digest = 4; bool terminal = 5; }
+enum BlockCause { BLOCK_CAUSE_UNSPECIFIED = 0; BLOCK_CAUSE_SCOPE = 1; BLOCK_CAUSE_LEAK = 2; BLOCK_CAUSE_POLICY = 3; BLOCK_CAUSE_GRANT = 4; }
+message Block { string operation = 1; string target = 2; BlockCause cause = 3; }
+message JobResult { uint64 job = 1; JobState state = 2; string output_json = 3; string failure = 4; repeated Block blocked = 5; }
+enum JobState { JOB_STATE_UNSPECIFIED = 0; JOB_STATE_RUNNING = 1; JOB_STATE_DONE = 2; JOB_STATE_FAILED = 3; JOB_STATE_KILLED = 4; JOB_STATE_LOST = 5; }
+message EventsRequest { optional uint64 job = 1; }
+message Subscribed {}
+message Item { uint32 number = 1; uint32 total = 2; }
+message InstructionStarted { uint32 line = 1; string text = 2; Item item = 3; }
+message InstructionEnded { uint32 line = 1; bool ok = 2; string core = 3; uint64 elapsed_ms = 4; uint64 cost_micros = 5; string excerpt = 6; Item item = 7; }
+message LoopAdvanced { uint32 line = 1; string text = 2; uint32 done = 3; uint32 total = 4; }
+enum ActionOutcome { ACTION_OUTCOME_UNSPECIFIED = 0; ACTION_OUTCOME_DONE = 1; ACTION_OUTCOME_REFUSED = 2; ACTION_OUTCOME_BLOCKED = 3; }
+message ToolStarted { string tool = 1; optional uint32 line = 2; string target = 3; optional uint32 actions_left = 4; Item item = 5; }
+message ToolFinished { string tool = 1; optional uint32 line = 2; string target = 3; optional uint32 actions_left = 4; ActionOutcome outcome = 5; Item item = 6; }
+message Blocked { optional uint32 line = 1; Block block = 2; Item item = 3; }
+message Migrated { optional uint32 line = 1; string from = 2; string to = 3; Item item = 4; }
+message Waiting { string request = 1; bool approval = 2; Item item = 3; }
+message JobFinished { JobState state = 1; string failure = 2; repeated Block blocked = 3; }
+message JobEvent {
+  uint64 job = 1;
+  oneof event {
+    Subscribed subscribed = 2;
+    InstructionStarted instruction_started = 3;
+    InstructionEnded instruction_ended = 4;
+    ToolStarted tool_started = 5;
+    ToolFinished tool_finished = 6;
+    Blocked blocked = 7;
+    Migrated migrated = 8;
+    Waiting waiting = 9;
+    JobFinished finished = 10;
+    LoopAdvanced loop_advanced = 11;
+  }
+}

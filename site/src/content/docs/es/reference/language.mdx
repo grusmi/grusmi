@@ -1,0 +1,154 @@
+---
+source: '117795f71336'
+title: El lenguaje
+description: Todas las líneas que puede tener un programa, sus tipos y sus límites.
+---
+
+import Program from '../../../../components/Program.astro';
+import Refused from '../../../../components/Refused.astro';
+
+Un programa es un archivo de texto terminado en `.%extension%`. Sus palabras van en inglés. Lo que le pides a un modelo puede ir en cualquier idioma. El compilador da siempre el mismo resultado y no usa ningún modelo.
+
+## Forma
+
+- Una línea, un paso. Las líneas vacías no cuentan.
+- Los bloques llevan una sangría de dos espacios. No se admiten tabuladores.
+- Una línea que termina en coma continúa en la siguiente si esta tiene más sangría.
+- No hay comentarios.
+
+## Cabecera
+
+Va al principio, en este orden: `Program`, `Goal:` y después las líneas `Input`, `Share` y `Allow` que hagan falta.
+
+| Línea | Qué hace |
+|---|---|
+| `Program <nombre>` | El nombre: minúsculas, números, `_` y `-` |
+| `Goal: <texto>` | Opcional. Para qué es el programa, hasta 500 caracteres. Lo recibe cada línea que piensa; un agente, no |
+| `Input <nombre>: <tipo o descripción>` | Un valor que se da al ejecutar. Es confidencial |
+| `Input <nombre> (public): …` | Lo mismo, pero público |
+| `Share <fuente> with <destino>` | Deja salir datos confidenciales. Mira [confidencialidad](/es/concepts/confidentiality/) |
+| `Allow <parte> to <permiso>` | Deja que una parte de otra persona haga una cosa, a quién y cuánto. Mira [partes](/es/guides/parts/#partes-de-otras-personas) |
+
+## Variables
+
+`into <nombre>` guarda el resultado de una línea. `{nombre}` lo pone en otra. Los nombres usan minúsculas, números y `_`.
+
+Una variable que no existe no compila:
+
+<Refused name="unknown-name" />
+
+Y tampoco una que nadie usa. Suelen ser unas llaves olvidadas:
+
+<Refused name="unused-name" />
+
+## Acciones
+
+Las ejecuta el daemon, sin modelo.
+
+| Línea | Necesita |
+|---|---|
+| `Read <ruta>, into <nombre>` | Un nodo de archivos |
+| `Read <ruta>, as an image, into <nombre>` | Un nodo de archivos y un modelo que acepte imágenes |
+| `List the files in <carpeta>, into <nombre>` | Un nodo de archivos |
+| `Save <contenido> to <ruta>` | Un nodo de archivos |
+| `Copy <carpeta>, into <nombre>` | Un nodo de archivos |
+| `Compare {<copia>} with <carpeta>, into <nombre>` | Un nodo de archivos |
+| `Fetch <url>, into <nombre>` | Un nodo con el driver `http` |
+| `Run <comando> on {<dato>}, into <nombre>` | Un [comando](/es/guides/commands/) tuyo |
+| `Send <texto> to <dirección>` | Un nodo con el driver `mail` |
+| `Send <texto> to <dirección> about <asunto>` | Lo mismo |
+| `Tell the operator <texto>` | Nada |
+| `Ask the operator <pregunta>, into <nombre>` | Nada |
+
+Cada driver puede agregar las suyas. Una línea cuya primera palabra es `Read`, `Save`, `Fetch`, `Run`, `Send` o `Copy` es siempre una acción: si no encaja, no compila.
+
+## Líneas para un modelo
+
+| Línea | Qué hace |
+|---|---|
+| `Decide <pregunta>: <a>, <b> or <c>, into <nombre>` | Elige una de esas opciones |
+| Cualquier otro texto | Una instrucción para el modelo. Da texto, o el tipo que vaya después de `as` |
+
+## Agentes
+
+```program fragment
+Agent using notes/ to change, up to 12 actions and 5 minutes, into done:
+  Put every note about the same person in one file named after that person.
+```
+
+`Agent using <recurso> [to <modo>], …, up to <límite>[, as <tipo>][, into <nombre>]:` y, debajo, su objetivo. Mira [agentes](/es/guides/agents/).
+
+## Condiciones
+
+```program fragment
+If kind is problem:
+  If rating urgency is 4 or more:
+    Tell the operator {rating}
+Otherwise:
+  Save {products} to sorted/{file}
+```
+
+Puedes comparar con una palabra, con `yes` o `no`, con un número o con `<número> or more`. En un valor con campos, nombra el campo: `rating urgency`. Lo que crea una rama termina con ella.
+
+## Bucles y trabajo a la vez
+
+| Línea | Qué hace |
+|---|---|
+| `For each <elemento> in {<lista>}:` | Repite el bloque para cada elemento |
+| `For each part of {<texto>}:` | Lo repite para cada parte de un texto largo |
+| `…, up to 4 at once` | Varios elementos juntos, 16 como máximo |
+| `…, up to 20 messages` | Obligatorio si el bucle envía |
+| `…, collecting <variable> into <lista>` | Une lo que creó cada elemento, en orden |
+| `In parallel:` | Ejecuta juntas sus líneas |
+
+`In parallel` admite instrucciones, acciones y agentes, pero no `Decide`:
+
+<Refused name="decide-in-parallel" />
+
+## Partes
+
+| Línea | Dónde | Qué hace |
+|---|---|---|
+| `To <frase>` | Primera línea de una parte | La frase que enseña la parte, con un `{nombre}` por cada entrada |
+| `<Frase>, using <ruta>` | En el programa | Ejecuta las líneas de la parte |
+| `<Frase>, using <ruta>, into <nombre>` | En el programa | Lo mismo, y guarda lo que devuelve |
+
+Una parte es un archivo en la carpeta del programa: `./classify` es `classify.%extension%`, y `ana/polite-reply` es `ana/polite-reply.%extension%`. Después de `To` van sus líneas `Input` y sus pasos. Mira [partes](/es/guides/parts/).
+
+## El final
+
+`Return <nombre>` da el resultado. También puede devolver un texto entre comillas. En su bloque no puede ir nada después. Si un programa devuelve algo que no es texto, todos los caminos tienen que terminar en un `Return` del mismo tipo.
+
+## Tipos
+
+Van después de `as`, o en una entrada.
+
+| Tipo | Ejemplo |
+|---|---|
+| Texto | `text` |
+| Nombre de un archivo | `a file name` |
+| Número entero | `an integer`, `an integer from 1 to 5` |
+| Número | `a number`, `a number from 0 to 1.5` |
+| Sí o no | `yes or no` |
+| Uno de varios | `one of lima, quito` |
+| Lista | `a list of text`, `a list of file names` |
+| Con campos | `a rating with urgency from 1 to 5 and reason` |
+
+Un campo sin tipo es texto. Para otro tipo, escríbelo entre paréntesis: `wind (number)`. Una lista no puede contener objetos, y un campo no puede ser un objeto.
+
+<Refused name="wrong-type" />
+
+Una respuesta de un modelo que no tiene ese tipo se le devuelve, dos veces como máximo. Lo que da un archivo, un sitio o un comando se lee de forma estricta: tiene que ser, entero, un valor de ese tipo.
+
+## Límites
+
+| Qué | Límite |
+|---|---|
+| Elementos de un bucle | 1.000 |
+| Elementos a la vez | 16 |
+| Parte de un texto largo | 24.000 caracteres |
+| Salida de un comando | 1 MiB |
+| Imagen | 8 MiB, en PNG, JPEG o WebP |
+| `Goal` | 500 caracteres |
+| Partes de un programa | 64, de hasta 64 KiB cada una |
+| Archivo de un programa | 1 MiB y 100.000 líneas, sin caracteres ocultos |

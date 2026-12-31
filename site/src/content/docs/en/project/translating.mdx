@@ -1,0 +1,60 @@
+---
+title: Translating
+description: How to add a language or update a translation without touching the code of the site.
+---
+
+
+
+English is the source. Every other language is a translation of it. To add one you declare it in one file and translate files: you do not touch templates, styles or components.
+
+## Add a language
+
+**1. Declare it** in `site/src/i18n/languages.json`, with its code, its own name and its direction:
+
+```json
+{ "code": "ar", "label": "العربية", "dir": "rtl" }
+```
+
+**2. Copy the catalog** `site/src/content/i18n/en.json` to `ar.json` and translate the values. It has the menus, the search, the diagrams and the tables. Keep the keys and what goes between double braces, such as `{{count}}`.
+
+If your language has more plural forms, add their keys: `programs.checked_few`, `programs.checked_many`. Dates and numbers are formatted on their own.
+
+If the code has a region, such as `pt-BR`, the catalog keeps it as it is, `pt-BR.json`, and the folder of the pages goes in lowercase, `pt-br`.
+
+**3. Translate the pages.** Copy each file from `site/src/content/docs/en/` to the same place in `site/src/content/docs/ar/`. The name of the file does not change: it is the address of the page.
+
+**4. Sign what you translated.** This saves which version of the English text you started from:
+
+```sh
+cd site
+npm run stamp -- ar
+```
+
+**5. Check it:**
+
+```sh
+npm run check
+```
+
+You do not need to do it all at once. A page that is missing shows the English one, with a notice.
+
+## When the English text changes
+
+`npm run check` lists the pages and the texts that are out of date, those that are missing and those that are no longer used. Update them and sign them again. Do not sign what you have not reviewed.
+
+## What is not translated
+
+- Commands and their output.
+- The words of the language: `Read`, `Save`, `If`.
+- Configuration keys, names of files and names of the API.
+- `%name%`, and what goes between percent signs in the source files, such as <code>&#37;ctl&#37;</code>: it is replaced when the site is built.
+
+The [style guide](/project/style-guide/#words) says which terms have a translation.
+
+## Links
+
+In a translated page, links start with its language: `/ar/install/`. If they point to a heading, use the one of your translation. The check finds the broken ones.
+
+## Check how it looks
+
+`npm run test:language` builds the site with an invented language that reads from right to left and has texts 40% longer. It is not part of the published site. If something breaks there, it is a fault of the design and not of your translation.

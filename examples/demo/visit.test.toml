@@ -1,0 +1,68 @@
+[[case]]
+name = "a company visit is summarized"
+inputs = { file = "visit.txt" }
+
+[case.files.fs]
+"inbox/visit.txt" = "Mañana a las diez viene Ana Rivas, de Molinos del Sur."
+
+[[case.reply]]
+step = "Decide what visits"
+result = "company"
+
+[[case.reply]]
+step = "Write a two-line summary"
+result = "Company: Molinos del Sur"
+
+[case.expect]
+output = "Company: Molinos del Sur"
+calls = ["fs.read inbox/visit.txt", "fs.write notes/summary.txt"]
+
+[case.expect.files.fs]
+"notes/summary.txt" = "Company: Molinos del Sur"
+
+[[case]]
+name = "a person visits without a company"
+inputs = { file = "luis.txt" }
+
+[case.files.fs]
+"inbox/luis.txt" = "Luis pasa a saludar."
+
+[[case.reply]]
+step = "Decide what visits"
+result = "person"
+
+[[case.reply]]
+step = "Write a two-line summary"
+result = "Person: Luis"
+
+[case.expect]
+output_contains = "Luis"
+calls = ["fs.read inbox/luis.txt", "fs.write notes/summary.txt"]
+
+[[case]]
+name = "a model that tries to write is blocked and named"
+inputs = { file = "visit.txt" }
+
+[case.files.fs]
+"inbox/visit.txt" = "Ana Rivas viene a revisar un pedido."
+
+[[case.reply]]
+step = "Decide what visits"
+result = "person"
+
+[[case.reply]]
+step = "Write a two-line summary"
+calls = [{ op = "fs.write", path = "summary.txt", content = "Person: Ana" }]
+
+[[case.reply]]
+step = "Write a two-line summary"
+result = "Person: Ana"
+despite = ["fs.write summary.txt"]
+
+[case.expect]
+output = "Person: Ana"
+calls = ["fs.read inbox/visit.txt", "fs.write notes/summary.txt"]
+blocked = ["fs.write summary.txt"]
+
+[case.expect.files.fs]
+"notes/summary.txt" = "Person: Ana"

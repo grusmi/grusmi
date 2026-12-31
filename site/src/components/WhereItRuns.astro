@@ -1,0 +1,33 @@
+---
+import { project } from '../lib/languages.mjs';
+
+const t = (key: string) => Astro.locals.t(`where.${key}` as 'where.label', { ctl: project.ctl, daemon: project.daemon });
+const layers = [
+  { name: 'you', parts: ['terminal', 'code'], passes: 'requests' },
+  { name: 'daemon', note: true, parts: ['compiler', 'scheduler', 'monitor', 'log', 'files'], passes: 'calls' },
+  { name: 'isolated', note: true, parts: ['models', 'devices', 'boxes'], passes: 'network' },
+];
+---
+
+<figure class="where not-content">
+  <div class="where-linux">
+    <figcaption><strong>{t('linux')}</strong> <span>{t('linux.note')}</span></figcaption>
+    {
+      layers.map(({ name, note, parts, passes }) => (
+        <>
+          <section class={`where-layer where-${name}`}>
+            <h3>{t(name)}</h3>
+            {note && <p>{t(`${name}.note`)}</p>}
+            <ul>{parts.map((part) => <li>{t(`${name}.${part}`)}</li>)}</ul>
+          </section>
+          <p class="where-passes">{t(`passes.${passes}`)}</p>
+        </>
+      ))
+    }
+  </div>
+  <section class="where-layer where-outside">
+    <h3>{t('outside')}</h3>
+    <p>{t('outside.note')}</p>
+    <ul><li>{t('outside.models')}</li><li>{t('outside.services')}</li></ul>
+  </section>
+</figure>

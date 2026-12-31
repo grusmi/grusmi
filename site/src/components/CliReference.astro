@@ -1,0 +1,19 @@
+---
+import commands from '../captures/cli.json';
+import { project } from '../lib/languages.mjs';
+
+const { t } = Astro.locals;
+---
+
+<p>{t('cli.generated', { ctl: project.ctl, version: project.version })}</p>
+{
+  commands.map(({ id, path, help }) => {
+    const Heading = path.length > 2 ? 'h3' : 'h2';
+    return (
+      <section class="command">
+        <Heading id={id} dir="ltr" translate="no">{path.join(' ')}</Heading>
+        <pre dir="ltr" lang="en" translate="no" tabindex="0"><code>{help}</code></pre>
+      </section>
+    );
+  })
+}

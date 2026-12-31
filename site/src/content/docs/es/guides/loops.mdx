@@ -1,0 +1,44 @@
+---
+source: '87a0c5395596'
+title: Bucles y textos largos
+description: Repetir líneas para cada elemento de una lista, o para cada parte de un texto que no cabe en un modelo.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Refused from '../../../../components/Refused.astro';
+
+## Para cada elemento de una lista
+
+<Program src="programs/collect/collect.%extension%" />
+
+- `{files}` es una lista de nombres de archivo, así que `{name}` puede ser parte de una ruta.
+- `up to 2 at once` ejecuta dos elementos a la vez. El máximo es 16.
+- `collecting line into lines` une lo que creó cada elemento, en el orden de la lista. No los une un modelo, así que no se pierde ninguno.
+
+<Terminal from="loops/run" after="collect  ·  job 1" />
+<Terminal from="loops/file" />
+
+Lo que crea un elemento termina con él. Para conservar algo, reúnelo o guárdalo.
+
+## Para cada parte de un texto largo
+
+<Program src="examples/brief/brief.%extension%" />
+
+El daemon corta el texto en partes de hasta 24.000 caracteres. En el último tercio de cada una busca un buen lugar: un título, una línea vacía, el final de una frase. Unidas, las partes dan el texto original.
+
+Si el texto cabe en tu modelo, no lo cortes. En una prueba con 20 datos en 79.000 caracteres, entero y por partes dieron el mismo resultado. Con un texto que no cabía, un modelo de 4B encontró por partes entre 10 y 14 de los 20 datos. Los modelos pequeños no son fiables para buscar así datos sueltos.
+
+## Si falla un elemento
+
+La línea falla, los demás elementos se detienen y el error dice cuál fue, por ejemplo `line 7, item 3 of 4`. Tras un reinicio, los elementos que habían terminado no se repiten.
+
+## Límites
+
+- Hasta 1.000 elementos.
+- Dentro no pueden ir `Return`, `In parallel` ni otro bucle.
+- Dentro no puede ir lo que no se puede deshacer.
+- Un bucle que envía mensajes necesita un tope: `, up to 20 messages`.
+- Con varios elementos a la vez, cada uno tiene que guardar en un lugar distinto.
+
+<Refused name="return-in-loop" />

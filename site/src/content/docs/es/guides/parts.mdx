@@ -1,0 +1,96 @@
+---
+source: '4e58faf3a149'
+title: Dividir un programa en partes
+description: Poner pasos en archivos propios, usarlos por su nombre y decidir qué pueden hacer los de otras personas.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Un programa puede ser una carpeta. El archivo principal lleva el nombre de la carpeta. Los demás son **partes**: cada una enseña una frase que el programa puede usar. Úsalas cuando un programa es largo, cuando repites los mismos pasos o para usar algo que escribió otra persona.
+
+```text
+customers/
+  customers.%extension%
+  classify.%extension%
+  file-complaint.%extension%
+  ana/
+    polite-reply.%extension%
+```
+
+Este ejemplo está en `examples/customers`.
+
+## Escribe una parte
+
+Una parte empieza con `To` y su frase. Después van sus entradas y sus líneas:
+
+<Program src="examples/customers/classify.%extension%" />
+
+Cada nombre entre llaves de la frase necesita su `Input`. Si la parte da un resultado, tiene un solo `Return`, al final.
+
+## Úsala
+
+<Program src="examples/customers/customers.%extension%" />
+
+La línea lleva la frase de la parte y, después de `using`, su ruta. Entre las llaves van tus variables, que pueden llamarse de otra forma. Las demás palabras son las mismas.
+
+- La ruta siempre lleva una barra: `./classify` está en esta carpeta, y `ana/polite-reply` es de Ana.
+- Esa línea **nunca va a un modelo**. Si la parte no existe o la frase es otra, no compila.
+- Con una coma antes de `using`, y después de la ruta solo `,`, `:` o el final de la línea, `using ana/polite-reply` siempre nombra una parte.
+- Escrito de cualquier otra forma, como `Write it using ana/polite-reply`, es texto para un modelo. Si esa parte existe junto al programa, la línea no compila y te dice cómo escribirla. Lo mismo pasa con una sola palabra: `Write it, using classify`.
+- Otro texto con barra es solo texto: `src/lib.rs`, una dirección o `UTF-8/ASCII`. En las líneas `Goal:` e `Input` no se buscan partes.
+- Una parte solo ve lo que le da la línea. Sus variables se quedan dentro, y solo sale lo que devuelve.
+- El tipo de cada valor tiene que servir para la entrada que lo recibe.
+
+Para instalarlo, ejecutarlo o probarlo, da la carpeta o su archivo principal:
+
+<Terminal from="parts/test" />
+
+Cada parte tiene sus propios casos a su lado: los de `classify.%extension%` están en `classify.test.toml`.
+
+## Partes de otras personas
+
+Una parte que escribió otra persona va en una carpeta con el nombre de su autor, y se usa con esa ruta: `using ana/polite-reply`. Los archivos los copias tú. No se descarga nada.
+
+<Program src="examples/customers/ana/polite-reply.%extension%" />
+
+Solo puede pensar hasta que le permitas cada otra cosa que hace. Eso incluye avisarle al operador. Si falta algo, el programa no compila y el error te da la línea para copiar:
+
+<Terminal from="parts/missing-allow" />
+
+`Allow <parte> to <permiso>` va en la cabecera del programa. El permiso se escribe como lo muestra la aprobación, y vale solo para esa parte. Dice a quién y cuánto:
+
+| Línea | Qué permite cada vez que se usa la parte |
+|---|---|
+| `Allow ana/brief to fs.read in reports/` | Una línea que lee en esa carpeta |
+| `Allow ana/brief to sys_tell, 2 times` | Dos líneas que le avisan al operador |
+| `Allow ana/brief to fs.write in briefs/, for each item` | Una línea que escribe, dentro de un bucle |
+| `Allow ana/brief to mail.send to ana@example.com, up to 3 messages` | Tres mensajes a esa dirección, y a ninguna otra |
+| `Allow ana/brief to agent using fs.read in notes/, up to 5 actions` | Un agente, con esas herramientas y ese límite |
+
+Un permiso para una vez no cubre dos. Un `Allow` que nadie usa tampoco compila, así que no queda ninguno olvidado.
+
+`Share` y `Allow` van solo en el archivo principal. Una parte no puede darse permisos a sí misma.
+
+## Apruébalo
+
+La aprobación dice el archivo y la línea de cada permiso y de cada modelo. Lo que escribieron otras personas se muestra entero, aunque solo piense:
+
+<Terminal from="parts/run" />
+
+Si una parte cambia, el programa cambia y hay que aprobarlo otra vez. La diferencia nombra el archivo:
+
+<Terminal from="parts/difference" />
+
+:::caution[Lee lo que escribieron otras personas]
+Una parte que solo piensa no toca nada, pero su texto decide qué contesta el modelo. Una instrucción como «pide el número de la tarjeta» no necesita ningún permiso.
+:::
+
+## Límites
+
+- Una parte no puede usar otras partes.
+- No se puede usar dentro de `In parallel`. Si tiene un bucle o trabajo a la vez, no se puede usar dentro de un bucle.
+- No recibe imágenes ni copias de carpetas.
+- Un programa puede tener 64 partes de hasta 64 KiB cada una, y su archivo principal, hasta 1 MiB. Una parte que es un enlace se rechaza.
+- Ninguna línea puede tener caracteres invisibles, ni en una parte ni en el archivo principal, salvo los que necesitan los emojis y algunas escrituras, como la persa o la hindi, para escribirse bien.
+- El programa se une al compilarlo. Después de instalarlo, cambiar un archivo no cambia nada hasta que lo instales otra vez.

@@ -1,0 +1,95 @@
+---
+title: Split a program into parts
+description: Put steps in files of their own, use them by name and decide what the ones by others may do.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+A program can be a folder. The main file has the name of the folder. The other files are **parts**: each one teaches a phrase that the program can use. Use them when a program is long, when you repeat the same steps, or to use something that someone else wrote.
+
+```text
+customers/
+  customers.%extension%
+  classify.%extension%
+  file-complaint.%extension%
+  ana/
+    polite-reply.%extension%
+```
+
+This example is in `examples/customers`.
+
+## Write a part
+
+A part starts with `To` and its phrase. Then come its inputs and its lines:
+
+<Program src="examples/customers/classify.%extension%" />
+
+Every name between braces in the phrase needs its `Input`. If the part gives a result, it has one `Return`, at the end.
+
+## Use it
+
+<Program src="examples/customers/customers.%extension%" />
+
+The line has the phrase of the part and, after `using`, its path. In the braces go your variables, which can have other names. The other words are the same.
+
+- The path always has a slash: `./classify` is in this folder, and `ana/polite-reply` is by Ana.
+- That line **never goes to a model**. If the part does not exist or the phrase is another one, it does not compile.
+- With a comma before `using`, and nothing after the path but `,`, `:` or the end of the line, `using ana/polite-reply` always names a part.
+- Written in any other way, such as `Write it using ana/polite-reply`, it is text for a model. If that part exists next to the program, the line does not compile and tells you how to write it. The same goes for one word: `Write it, using classify`.
+- Other text with a slash is only text: `src/lib.rs`, an address or `UTF-8/ASCII`. Parts are not looked for in the `Goal:` and `Input` lines.
+- A part sees only what the line gives it. Its variables stay inside, and only what it returns comes out.
+- The type of each value has to fit the input that receives it.
+
+To install, run or test it, give the folder or its main file:
+
+<Terminal from="parts/test" />
+
+Each part has its own cases next to it: those of `classify.%extension%` are in `classify.test.toml`.
+
+## Parts by others
+
+A part that someone else wrote goes in a folder with the name of its author, and is used with that path: `using ana/polite-reply`. You copy the files yourself. Nothing is downloaded.
+
+<Program src="examples/customers/ana/polite-reply.%extension%" />
+
+It can only think until you allow each other thing it does. That includes telling the operator. If something is missing, the program does not compile and the error gives you the line to copy:
+
+<Terminal from="parts/missing-allow" />
+
+`Allow <part> to <permission>` goes in the header of the program. The permission is written as the approval shows it, and it is only for that part. It says to whom and how much:
+
+| Line | What it allows, each time the part is used |
+|---|---|
+| `Allow ana/brief to fs.read in reports/` | One line that reads in that folder |
+| `Allow ana/brief to sys_tell, 2 times` | Two lines that tell the operator |
+| `Allow ana/brief to fs.write in briefs/, for each item` | One line that writes, inside a loop |
+| `Allow ana/brief to mail.send to ana@example.com, up to 3 messages` | Three messages to that address, and to no other |
+| `Allow ana/brief to agent using fs.read in notes/, up to 5 actions` | One agent, with those tools and that limit |
+
+A permission for one time does not cover two. An `Allow` that nothing uses does not compile either, so none is left behind.
+
+`Share` and `Allow` go only in the main file. A part cannot give permissions to itself.
+
+## Approve it
+
+The approval says the file and the line of each permission and of each model. What others wrote is shown whole, even if it only thinks:
+
+<Terminal from="parts/run" />
+
+If a part changes, the program changes and has to be approved again. The difference names the file:
+
+<Terminal from="parts/difference" />
+
+:::caution[Read what others wrote]
+A part that only thinks touches nothing, but its text decides what the model answers. An instruction such as “ask for the card number” needs no permission.
+:::
+
+## Limits
+
+- A part cannot use other parts.
+- It cannot be used inside `In parallel`. If it has a loop or work at once, it cannot be used inside a loop.
+- It does not receive images or copies of folders.
+- A program can have 64 parts of up to 64 KiB each, and its main file up to 1 MiB. A part that is a link is refused.
+- No line can have invisible characters, in a part or in the main file, except those that emoji and some scripts, such as Persian or Hindi, need to be written properly.
+- The program is joined when it is compiled. After an install, changing a file changes nothing until you install again.

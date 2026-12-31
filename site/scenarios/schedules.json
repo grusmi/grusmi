@@ -1,0 +1,41 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "id": "install",
+      "run": "cd ~/programs && %ctl% program install greet/greet.%extension%",
+      "shown": "%ctl% program install greet/greet.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "create",
+      "run": "%ctl% program schedule greet --every \"weekday 06:00\" --zone America/Lima --input city=lima"
+    },
+    {
+      "id": "often",
+      "run": "%ctl% program schedule greet --every \"1 minutes\" --input city=quito --name often"
+    },
+    {
+      "id": "list",
+      "run": "%ctl% schedule list"
+    },
+    {
+      "id": "pause",
+      "run": "%ctl% schedule pause greet"
+    },
+    {
+      "id": "show",
+      "run": "%ctl% schedule show greet"
+    },
+    {
+      "id": "resume",
+      "run": "%ctl% schedule resume greet"
+    },
+    {
+      "id": "remove",
+      "run": "%ctl% schedule remove greet"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "manifest": {
+    "name": "cloud",
+    "driver": "openai",
+    "class": "core",
+    "max_confidentiality": "public",
+    "settings": {
+      "base_url": "http://127.0.0.1:9/v1",
+      "model": "m"
+    },
+    "secrets": [],
+    "network": [],
+    "paths": [],
+    "core": {
+      "family": "openai_compat",
+      "features": [
+        "completion",
+        "tools"
+      ],
+      "concurrency": 1,
+      "context_window": 32768,
+      "timeout": 120000,
+      "cost": {
+        "input": 0.0,
+        "output": 0.0,
+        "cached_input": 0.0
+      },
+      "size": "small",
+      "cache": {
+        "kind": "none"
+      }
+    }
+  },
+  "digest": "fbe55891f9b7d79f5d1deea06b7dd934137ba3b0396132ccd6ac64082988257d",
+  "state": "approved",
+  "approved_digest": "fbe55891f9b7d79f5d1deea06b7dd934137ba3b0396132ccd6ac64082988257d",
+  "approved": {
+    "name": "cloud",
+    "driver": "openai",
+    "class": "core",
+    "max_confidentiality": "public",
+    "settings": {
+      "base_url": "http://127.0.0.1:9/v1",
+      "model": "m"
+    },
+    "secrets": [],
+    "network": [],
+    "paths": [],
+    "core": {
+      "family": "openai_compat",
+      "features": [
+        "completion",
+        "tools"
+      ],
+      "concurrency": 1,
+      "context_window": 32768,
+      "timeout": 120000,
+      "cost": {
+        "input": 0.0,
+        "output": 0.0,
+        "cached_input": 0.0
+      },
+      "size": "small",
+      "cache": {
+        "kind": "none"
+      }
+    }
+  },
+  "origin": "grusmi"
+}

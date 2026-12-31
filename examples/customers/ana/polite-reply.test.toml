@@ -1,0 +1,19 @@
+[[case]]
+name = "a reply that promises is written again and the operator knows"
+inputs = { message = "The flour arrived wet." }
+
+[[case.reply]]
+step = "Write a short and polite reply"
+result = "You will get your money on Friday."
+
+[[case.reply]]
+step = "Decide whether {draft} promises"
+result = "yes"
+
+[[case.reply]]
+step = "Rewrite {draft}"
+result = "We will look at it today."
+
+[case.expect]
+output = "We will look at it today."
+told = ["I took a promise out of a reply"]

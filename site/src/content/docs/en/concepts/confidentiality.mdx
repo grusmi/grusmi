@@ -1,0 +1,48 @@
+---
+title: Confidentiality
+description: How data is labeled, which models may see it and what a program must declare before it leaves.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Every value is either **public** or **confidential**. The label travels with it: a summary of a confidential report is confidential too.
+
+By default, almost everything is confidential:
+
+- An input, unless the program says `Input city (public): …`.
+- What is read from a folder, unless its node says otherwise.
+- What a person answers, unless that person marks it as public.
+
+## A model only sees what its node accepts
+
+Each model declares `max_confidentiality`. If a job has confidential data and no model accepts it, the step fails. The daemon never looks for a less safe model to get by.
+
+Here the only model accepts public data, and the message is confidential:
+
+<Terminal from="confidentiality/node" />
+<Terminal from="confidentiality/run" after="customers  ·  job 1" />
+
+A usual setup is a local model for everything and a model in the cloud only for public data.
+
+## Nothing confidential leaves unless you say so
+
+If a program could take confidential data out, it does not install. The error gives you the line that is missing:
+
+<Terminal from="mail/missing-share" />
+
+Add it to the header only if you agree. This program has it:
+
+<Program src="programs/share/share.%extension%" />
+
+And whoever approves it sees it first:
+
+<Terminal from="mail/run" until="Install program" />
+
+It takes two keys: the `Share` line of the program, and a destination node that accepts confidential data. One without the other is not enough.
+
+## Limits
+
+- Two programs that use the same folder share what is in it. The daemon keeps where a file came from only within the job that wrote it.
+- Those who follow a job through the API see which lines ran and how many times a loop went round, even if confidential data decided it.
+- A provider in the cloud that accepts confidential data receives that data. The label does not protect it there.

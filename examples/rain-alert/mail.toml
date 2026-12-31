@@ -1,0 +1,10 @@
+name = "mail"
+driver = "mail"
+class = "device"
+max_confidentiality = "public"
+secrets = ["smtp"]
+
+[settings]
+server = "smtp.example.com:465"
+from = "kernel@example.com"
+to = "team@example.com"

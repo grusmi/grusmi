@@ -1,0 +1,14 @@
+---
+title: Command line
+description: The help of every command, taken from the binaries.
+---
+
+import CliReference from '../../../../components/CliReference.astro';
+
+`%ctl%` is what you use every day. `%daemon%` is the daemon; you rarely start it by hand.
+
+Commands print readable text. With `--json` they print JSON and never ask. The [exit codes](/concepts/jobs-and-processes/#how-a-job-ends) are the same for all.
+
+The control socket is found on its own. To choose another one, use `--socket` or the variable `%socketVariable%`.
+
+<CliReference />

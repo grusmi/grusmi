@@ -1,0 +1,43 @@
+---
+title: Loops and long texts
+description: Repeat lines for each item of a list, or for each part of a text that does not fit in a model.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Refused from '../../../../components/Refused.astro';
+
+## For each item of a list
+
+<Program src="programs/collect/collect.%extension%" />
+
+- `{files}` is a list of file names, so `{name}` can be part of a path.
+- `up to 2 at once` runs two items together. The most is 16.
+- `collecting line into lines` joins what each item created, in the order of the list. No model joins them, so none is lost.
+
+<Terminal from="loops/run" after="collect  ·  job 1" />
+<Terminal from="loops/file" />
+
+What an item creates ends with it. To keep something, collect it or save it.
+
+## For each part of a long text
+
+<Program src="examples/brief/brief.%extension%" />
+
+The daemon cuts the text in parts of up to 24,000 characters. It looks for a good place in the last third of each one: a heading, an empty line, the end of a sentence. Joined together, the parts give the original text.
+
+If the text fits in your model, do not cut it. In one test with 20 facts in 79,000 characters, a whole text and a text in parts gave the same result. With a text that did not fit, a 4B model found between 10 and 14 of the 20 facts by parts. Small models are not reliable at finding loose facts this way.
+
+## If one item fails
+
+The line fails, the other items stop and the error says which one it was, for example `line 7, item 3 of 4`. After a restart, the items that had ended are not repeated.
+
+## Limits
+
+- Up to 1,000 items.
+- `Return`, `In parallel` and another loop cannot go inside.
+- What cannot be undone cannot go inside.
+- A loop that sends messages needs a limit: `, up to 20 messages`.
+- With several items at once, each one has to save in a different place.
+
+<Refused name="return-in-loop" />

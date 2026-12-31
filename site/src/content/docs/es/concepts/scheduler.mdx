@@ -1,0 +1,51 @@
+---
+source: 'e88bd56f283a'
+title: El planificador
+description: Cómo reparte el daemon unos pocos modelos entre muchos trabajos, y qué ajustes lo cambian.
+---
+
+import TakingTurns from '../../../../components/TakingTurns.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Un modelo atiende pocas peticiones a la vez. El planificador decide quién lo recibe. Hay dos filas:
+
+1. **Para entrar.** Los trabajos nuevos esperan aquí (`queued`), por orden de llegada, hasta que hay lugar.
+2. **Para recibir un modelo.** Los que ya entraron y necesitan una respuesta esperan aquí (`ready`).
+
+<Terminal from="scheduler/ps" />
+
+## Reglas
+
+- **Solo ocupa lugar quien compite por un modelo.** Por defecto hay lugar para tantos como tus modelos puedan atender a la vez, más uno, con un mínimo de dos.
+- **Esperar otra cosa libera el lugar.** Un trabajo que espera un sitio web, un comando o a una persona deja entrar a otro.
+- **Una acción no ocupa lugar.** El daemon la ejecuta sin modelo.
+- **Hay un tope de cuántos pueden esperar herramientas.** Con 16 esperando no entra ningún trabajo nuevo. Sin esto, mil trabajos abrirían mil peticiones a la vez.
+- **Una respuesta nunca se corta** para darle el turno a otro trabajo.
+
+## Cambiar de un programa a otro
+
+Un modelo no recuerda nada entre peticiones. El contexto de cada programa, es decir, lo que se le ha dicho al modelo y lo que ha contestado, vive en el daemon. Cada petición lo lleva entero. Por eso no hay nada que sacar del modelo cuando le toca a otro:
+
+<TakingTurns />
+
+Esto se nota en los [agentes](/es/guides/agents/), que preguntan muchas veces. Las demás líneas empiezan de cero: solo reciben las variables que nombran.
+
+El precio es releer. Muchos servidores guardan un tiempo lo que ya leyeron, y el daemon intenta volver al mismo modelo mientras dure. Para eso tiene que saberlo: es `cache`, en la [configuración](/es/reference/configuration/) de cada modelo.
+
+## Qué modelo responde
+
+El daemon descarta primero los modelos que no pueden ver los datos ([confidencialidad](/es/concepts/confidentiality/)) y aquellos donde es seguro que el texto no cabe. Entre los demás prefiere uno que ya tenga a mano el texto de ese trabajo y, después, el más barato.
+
+Un programa nunca nombra un modelo. Tú decides cuáles hay, en la [configuración](/es/reference/configuration/).
+
+## Entero o nada
+
+Un valor llega entero al modelo. Si no cabe en ninguno que el programa pueda usar, el paso falla antes de llamar. No se recorta en silencio. Los textos largos se [recorren por partes](/es/guides/loops/).
+
+## Trabajar a la vez
+
+El daemon nunca reparte un trabajo por su cuenta. Lo dice el programa: `In parallel:` ejecuta juntas sus líneas, y `For each …, up to 4 at once` ejecuta varios elementos a la vez.
+
+## Ajustes
+
+Están en `[kernel]`: `multiprogramming`, `max_waiting` y `quantum_turns`. La [referencia de la configuración](/es/reference/configuration/) trae sus valores por defecto. Para casi todo, el único valor que importa es `concurrency`, en cada modelo: cuántas peticiones atiende a la vez tu servidor.

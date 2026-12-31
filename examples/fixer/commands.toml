@@ -1,0 +1,8 @@
+[commands.tests]
+image = "sha256:<image>"
+run = ["sh", "tests/run"]
+on = "copy"
+protected = ["tests/"]
+result = "check"
+memory_mb = 64
+seconds = 60

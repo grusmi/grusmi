@@ -1,0 +1,15 @@
+Program triage
+Goal: Sort what customers write
+Input file: a file name
+
+Read inbox/{file}, into message
+Decide what {message} is: question, problem or thanks, into kind
+In parallel:
+  Rate {message}, as a rating with urgency from 1 to 5 and reason, into rating
+  Name the products in {message}, as a list of text, into products
+If kind is problem:
+  If rating urgency is 4 or more:
+    Tell the operator {rating}
+Otherwise:
+  Save {products} to sorted/{file}
+Return rating

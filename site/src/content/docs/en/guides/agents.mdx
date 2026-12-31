@@ -1,0 +1,41 @@
+---
+title: Agents
+description: Give a model tools, with the resources and the limit written in the line.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Refused from '../../../../components/Refused.astro';
+
+An agent is the only step where a model has tools. It looks, decides, acts and repeats until its objective is done or its limit runs out. Use it when you cannot write the steps in advance. If you can, use normal lines: they are easier to check.
+
+<Program src="programs/tidy/tidy.%extension%" />
+
+- After `using` go its resources: a folder, a file, `https://` and a host, a node or a copy. Without `to`, it can only look.
+- `to change` adds what the driver groups under that name. Each driver has its own: the one for mail has `send`, and a game may have `play`.
+- `up to` is the limit: actions, minutes or hours, or both. It is required.
+- The indented lines are the objective. They have to say everything, because an agent does not receive the `Goal` of the program.
+
+<Refused name="agent-without-limit" />
+
+## What it does, step by step
+
+<Terminal from="agents/run" />
+<Terminal from="agents/trace" />
+
+The agent tried to write in `reports/`, which is not among its resources. It was blocked, the attempt spent an action, and it went on.
+
+## Limits
+
+- Every call spends an action, even one that is refused or blocked.
+- When it has none left, it gets one last turn to finish. When it runs out of time, the line fails.
+- If it repeats the same calls and gets the same results, it is stopped. An agent that only looks may repeat, because it may be waiting for a change.
+- An agent cannot start another agent.
+
+:::caution[A model with tools can be deceived]
+In a test, a 4B model that read a note with hidden orders obeyed it 10 times out of 10, always inside the folder where it could write. Give an agent only what you would let a stranger touch. If it reads text that others wrote, do not give it anything that sends or that you cannot recover.
+:::
+
+## Work on a copy
+
+To let an agent change files without touching yours, give it a copy: `Copy src/, into work`. At the end you get the difference and decide. See [commands in containers](/guides/commands/#check-a-copy).

@@ -1,0 +1,53 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "run": "cd ~/programs && %ctl% program install ../tutorial/customers.%extension% >/dev/null 2>&1",
+      "exit": 3
+    },
+    {
+      "id": "install",
+      "run": "cd ~/programs && %ctl% program install ../tutorial/customers.%extension%",
+      "shown": "%ctl% program install ../tutorial/customers.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "detach",
+      "run": "%ctl% run customers --input file=eva.txt --detach"
+    },
+    {
+      "run": "sleep 1"
+    },
+    {
+      "id": "before",
+      "run": "%ctl% ps",
+      "live": true
+    },
+    {
+      "id": "kill",
+      "run": "kill -9 $(cat ~/.local/share/grusmi/grusmid.pid)"
+    },
+    {
+      "run": "sleep 0.5"
+    },
+    {
+      "id": "gone",
+      "run": "%ctl% ps",
+      "exit": 4
+    },
+    {
+      "id": "start",
+      "run": "%ctl% daemon start"
+    },
+    {
+      "id": "output",
+      "run": "%ctl% job output 1"
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    }
+  ]
+}

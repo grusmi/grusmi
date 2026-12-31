@@ -1,0 +1,4 @@
+name = "game"
+driver = "example.tictactoe"
+class = "device"
+max_confidentiality = "public"

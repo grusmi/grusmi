@@ -1,0 +1,71 @@
+---
+source: '301c9f71b48a'
+title: Instalación
+description: Compila el daemon, su comando y sus drivers desde el código, y comprueba el resultado.
+---
+
+import Terminal from '../../../components/Terminal.astro';
+import Facts from '../../../components/Facts.astro';
+
+Todavía no hay paquetes. Se compila desde el código fuente.
+
+<Facts />
+
+## Qué necesitas
+
+- Linux en x86-64. Se ha probado en Fedora 44, en una sola máquina.
+- Rust 1.98.1 con `rustup`. El repositorio fija esa versión y `rustup` la descarga.
+- Un servidor de modelos, para trabajar de verdad: uno compatible con la API de OpenAI, Gemini o Anthropic. El [primer programa](/es/first-program/) no necesita ninguno.
+- Podman, solo si tus programas ejecutan [comandos en contenedores](/es/guides/commands/).
+
+## Compilar
+
+```sh
+git clone %repository%
+cd %crate%
+cargo build --release -p %crate%-cli -p %daemon% -p %fakeModel%
+contrib/package-drivers.sh ~/drivers --release
+```
+
+El primer comando compila el daemon, su comando y `%fakeModel%`, que ocupa el lugar de un modelo en el [primer programa](/es/first-program/). El segundo compila los drivers y `%launcher%`, el programa pequeño que aísla cada driver antes de arrancarlo.
+
+## Colocar los archivos
+
+Los cuatro binarios van en la misma carpeta: el daemon no busca el lanzador en `PATH`.
+
+```sh
+mkdir -p ~/.local/bin
+cp target/release/%ctl% target/release/%daemon% target/release/%fakeModel% ~/drivers/%launcher% ~/.local/bin/
+```
+
+Comprueba que `~/.local/bin` está en tu `PATH`.
+
+## Arrancar y comprobar
+
+<Terminal from="first-run/start" />
+
+Si no hay configuración, el primer arranque escribe una. Está en `%configDir%/daemon.toml`. Ahora pídele que se revise:
+
+<Terminal from="first-run/doctor-before" />
+
+Cada `fail` dice qué hacer. Este pide el driver de un modelo:
+
+<Terminal from="first-run/driver" />
+
+Te pregunta antes de aprobar nada. Lo que apruebas es ese contenido exacto, identificado por su hash. Si cambia un byte, el hash es otro y te vuelve a preguntar.
+
+<Terminal from="first-run/doctor" />
+
+## Como servicio del sistema
+
+Un daemon que arrancas tú se ejecuta con tu usuario. Cualquier proceso tuyo puede aprobar programas, también un agente que hayas lanzado. Para separarlos, el daemon puede ejecutarse como servicio del sistema con su propio usuario:
+
+```sh
+%ctl% daemon system-files --out ./service
+```
+
+Esto escribe los archivos y un instalador para que los leas. Por sí solo no cambia nada. Hoy tiene dos límites: el servicio [no puede ejecutar comandos en contenedores](/es/status/) y no se ha probado en una máquina real con SELinux.
+
+## Quitarlo
+
+Detenlo con `%ctl% daemon stop`. Sus datos están en `%stateDir%` y su configuración en `%configDir%`. Mira dentro antes de borrarlos: por defecto, los archivos de tus programas viven en la primera carpeta.

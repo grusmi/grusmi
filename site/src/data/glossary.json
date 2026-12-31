@@ -1,0 +1,14 @@
+[
+  { "id": "kernel", "translate": false },
+  { "id": "daemon", "translate": false },
+  { "id": "program", "translate": true },
+  { "id": "job", "translate": true },
+  { "id": "process", "translate": true },
+  { "id": "core", "translate": false },
+  { "id": "driver", "translate": false },
+  { "id": "node", "translate": true },
+  { "id": "device", "translate": true },
+  { "id": "scope", "translate": true },
+  { "id": "agent", "translate": true },
+  { "id": "approval", "translate": true }
+]

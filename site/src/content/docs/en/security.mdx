@@ -1,0 +1,44 @@
+---
+title: Security and its limits
+description: What the daemon enforces, how, and what it does not protect you from.
+---
+
+
+
+Nobody outside the project has audited this. Take what follows as what it tries to do and how, not as a guarantee.
+
+## What it enforces
+
+These rules are applied by code, not by instructions to a model:
+
+1. **A step only does what its line says.** Everything else is blocked and written down.
+2. **Text from outside does not choose** paths, sites, recipients or commands.
+3. **Confidential data does not leave** without a `Share` line and a node that accepts it.
+4. **It does not spend beyond its limit** of tokens, actions or time.
+5. **Keys do not reach the model or the program.** Only the driver has them.
+6. **If something is missing, it stops.** Without isolation, a driver does not start. Without a label, data counts as confidential.
+
+## How a driver is isolated
+
+Each driver is a separate Linux process. Before it starts, `%launcher%`:
+
+- checks its digest and runs exactly that copy;
+- takes away access to files, with Landlock or a mount namespace, except for the paths of its node;
+- leaves only a short list of system calls, with seccomp;
+- limits its memory to 1 GiB and does not let it create files.
+
+It has no network of its own. It goes out through a proxy in the daemon that only connects to the addresses of its node. `%ctl% doctor` tells you which layers work on your machine.
+
+## What it does not protect you from
+
+- **A hidden order in a text.** It can spoil a summary or tip a decision. In a test with 72 combinations, a 4B model repeated hidden orders in 9. The damage stays inside what the line may touch.
+- **An agent that is deceived.** It can use badly any resource it has. In another test a 4B model always obeyed a note with orders, inside its folder.
+- **Another process of yours.** If the daemon runs as you, any program that you run can approve things. To avoid it, use the [system service](/install/#as-a-system-service).
+- **Your own code.** If you take the answer of a model and execute it, that is your decision.
+- **A dishonest driver.** It can lie about what it does. That is why you also approve it. And in a site shared by several domains, the proxy sees the name of the connection, not what is asked inside.
+- **Whoever reads your disk.** The log and the files of each job have your data, unencrypted.
+- **Approving without reading.**
+
+## Report a problem
+
+Do not open a public issue. In [the repository](%repository%), go to **Security** and choose **Report a vulnerability**: only the maintainers can read it. Say what you did, what happened and with which commit.

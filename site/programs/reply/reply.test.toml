@@ -1,0 +1,20 @@
+[[case]]
+name = "the agent reads the order and the program saves the reply"
+
+[case.files.fs]
+"messages/ana.txt" = "Will my order arrive today?"
+"orders/ana.txt" = "Leaves at 5"
+
+[[case.reply]]
+step = "Reply to this message"
+calls = [{ op = "fs.read", path = "orders/ana.txt" }]
+
+[[case.reply]]
+step = "Reply to this message"
+result = "Hi, Ana. It leaves today at 5."
+
+[case.expect]
+calls = ["fs.read messages/ana.txt", "fs.read orders/ana.txt", "fs.write replies/ana.txt"]
+
+[case.expect.files.fs]
+"replies/ana.txt" = "Hi, Ana. It leaves today at 5."

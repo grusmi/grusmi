@@ -1,0 +1,6 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { hasOwnTitle } from '../lib/languages.mjs';
+---
+
+{!hasOwnTitle(Astro.locals.starlightRoute) && <Default />}

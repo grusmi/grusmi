@@ -1,0 +1,59 @@
+---
+import { catalogOf, project, source } from '../lib/languages.mjs';
+import { STEPS } from '../scripts/how-it-works/steps.js';
+import { textsFrom } from '../scripts/how-it-works/texts.js';
+import '../styles/how-it-works.css';
+
+const { lang, entry } = Astro.locals.starlightRoute;
+const catalog = Object.fromEntries(
+  Object.entries<string>({ ...catalogOf(source), ...catalogOf(lang) }).map(([key, text]) => [key, text.replaceAll('{{name}}', project.name)]),
+);
+const texts = textsFrom(catalog);
+const { controls, sides, steps } = texts;
+const speeds = [0.5, 1, 1.5, 2];
+---
+
+<div class="how not-content" data-how>
+  <div class="how-bar"><h1 id="_top">{entry.data.title}</h1></div>
+  <div class="how-live" data-live>
+    <div data-part="stage"></div>
+    <section class="how-panel" data-part="panel" aria-label={controls.timeline}>
+      <div class="telling">
+        <h2><span data-part="count"></span> <span data-part="step-title"></span></h2>
+        <p><strong data-part="note-name"></strong> <span data-part="note"></span></p>
+      </div>
+      <div class="controls">
+        <button type="button" class="tool" data-part="previous" aria-label={controls.previous}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5v13L8.5 12zM5.5 5.5h2v13h-2z"></path></svg></button>
+        <button type="button" class="tool main" data-part="play" data-state="paused" aria-label={controls.play}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="for-play" d="M8 5v14l11-7z"></path><path class="for-pause" d="M6.5 5h3.6v14H6.5zM13.9 5h3.6v14h-3.6z"></path></svg></button>
+        <button type="button" class="tool" data-part="next" aria-label={controls.next}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13L15.5 12zM16.5 5.5h2v13h-2z"></path></svg></button>
+        <ol class="timeline" data-part="timeline" aria-label={controls.timeline}></ol>
+        <label class="speed"><span>{controls.speed}</span><select data-part="speed">{speeds.map((speed) => <option value={speed} selected={speed === 1}>{speed}×</option>)}</select></label>
+      </div>
+      <p class="spoken" data-part="spoken" aria-live="polite"></p>
+    </section>
+    <p class="how-hint">{texts.hint}</p>
+  </div>
+  <noscript><style>.how-live { display: none; }</style></noscript>
+  <details class="how-written">
+    <summary>{texts.written}</summary>
+    <ol>
+      {
+        STEPS.map(({ id }) => (
+          <li>
+            <strong>{steps[id].title}.</strong>
+            <ul>
+              <li>{sides.os.name}: {steps[id].os}</li>
+              <li>{sides.agents.name}: {steps[id].agents}</li>
+              <li>{texts.difference}: {steps[id].difference}</li>
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </details>
+  <script type="application/json" data-texts is:inline set:html={JSON.stringify(texts).replaceAll('<', '\\u003c')} />
+</div>
+
+<script>
+  import '../scripts/how-it-works/app.js';
+</script>

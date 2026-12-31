@@ -1,0 +1,7 @@
+Program diagnose
+Goal: Find out why a ticket was opened
+Input ticket: a ticket
+Input priority: how urgent it is, as an integer from 1 to 5
+
+Find what causes {ticket} with priority {priority}, as a diagnosis with cause, module, severity from 1 to 5, kind (one of bug or question) and files (a list of text), into diagnosis
+Return diagnosis

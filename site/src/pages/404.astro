@@ -1,0 +1,30 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { catalogOf, folderOf, languages, project, source, urlOf } from '../lib/languages.mjs';
+
+const messages = languages.map((language) => ({ ...language, catalog: catalogOf(language.code) }));
+---
+
+<StarlightPage frontmatter={{ title: project.name, template: 'splash', pagefind: false }}>
+  {
+    messages.map(({ code, dir, catalog }) => (
+      <section class="lost" lang={code} dir={dir} data-language={folderOf(code)}>
+        <h2>{catalog['404.title']}</h2>
+        <p>{catalog['404.text']}</p>
+        <p><a href={urlOf(code, '')}>{catalog['404.home']}</a></p>
+      </section>
+    ))
+  }
+</StarlightPage>
+
+<script is:inline define:vars={{ codes: languages.map(({ code }) => folderOf(code)), source }}>
+  const first = location.pathname.split('/')[1];
+  const wanted = codes.includes(first) ? first : (localStorage.getItem('language') ?? source);
+  const shown = codes.includes(wanted) ? wanted : source;
+  for (const section of document.querySelectorAll('[data-language]')) {
+    section.hidden = section.dataset.language !== shown;
+  }
+  const { lang, dir } = document.querySelector(`[data-language="${shown}"]`);
+  Object.assign(document.documentElement, { lang, dir });
+  document.title = document.querySelector(`[data-language="${shown}"] h2`).textContent;
+</script>

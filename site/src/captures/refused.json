@@ -1,0 +1,47 @@
+{
+  "agent-without-limit": {
+    "command": "grusmi test agent-without-limit.grus",
+    "output": "✗ refused/agent-without-limit.grus: line 3: an agent needs a limit after its resources: write `, up to` and, for example, 60 actions and 20 minutes\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "decide-in-parallel": {
+    "command": "grusmi test decide-in-parallel.grus",
+    "output": "✗ refused/decide-in-parallel.grus: line 5: In parallel can only contain instructions, actions and agents\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "model-chooses": {
+    "command": "grusmi test model-chooses.grus",
+    "output": "✗ refused/model-chooses.grus: line 5: folder is text and cannot choose a path: give it a type that cannot leave its place, such as a file name\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "not-an-action": {
+    "command": "grusmi test not-an-action.grus",
+    "output": "✗ refused/not-an-action.grus: line 3: Read is an action here and must be written as: Read <path>. To ask a model instead, start with another word.\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "return-in-loop": {
+    "command": "grusmi test return-in-loop.grus",
+    "output": "✗ refused/return-in-loop.grus: line 6: Return cannot go inside a loop\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "unknown-name": {
+    "command": "grusmi test unknown-name.grus",
+    "output": "✗ refused/unknown-name.grus: line 4: notes is not defined here\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "untrusted-path": {
+    "command": "grusmi test untrusted-path.grus",
+    "output": "✗ refused/untrusted-path.grus: line 5: name is text and cannot choose a path: give it a type that cannot leave its place, such as a file name\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "unused-name": {
+    "command": "grusmi test unused-name.grus",
+    "output": "✗ refused/unused-name.grus: line 3: note is never used; to use it in an instruction write {note} between braces\n0 passed, 1 failed",
+    "exit": 1
+  },
+  "wrong-type": {
+    "command": "grusmi test wrong-type.grus",
+    "output": "✗ refused/wrong-type.grus: line 4: \"a score from 1 to 5\" is not a type; `, as ` is reserved for types such as text, an integer from 1 to 5, yes or no, one of a or b, a file name, a list of text, or a bug with cause and severity from 1 to 5: reword the line if it is not one\n0 passed, 1 failed",
+    "exit": 1
+  }
+}

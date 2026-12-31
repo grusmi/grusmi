@@ -1,0 +1,50 @@
+---
+title: Jobs and processes
+description: What happens between running a program and getting its result, and the words the command uses for each state.
+---
+
+import State from '../../../../components/State.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Each time you run a program, the daemon creates a **job** with a number. The job runs its steps, and each step is carried out by a **process** inside the daemon. These are not Linux processes: you will not see them in `top`.
+
+<Terminal from="scheduler/launch" />
+<Terminal from="scheduler/ps" />
+
+Four runs of the same program with a model that answers one request at a time. The first is with the model, the second is ready to go next and the others wait for room.
+
+## States
+
+| Group | What `%ctl%` prints | Meaning |
+|---|---|---|
+| <State name="waiting" /> | `queued` | It has not entered yet: there is no room |
+| <State name="waiting" /> | `ready` | It is in, and waits for a model |
+| <State name="waiting" /> | `suspended` | It got this far and was set aside until there is room |
+| <State name="running" /> | `calling` | A model is answering |
+| <State name="done" /> | `done` | It has a result |
+| <State name="failed" /> | `failed` | A step failed, and the reason names its line |
+| <State name="failed" /> | `killed` | Someone stopped it with `%ctl% job kill` |
+
+An operation that the kernel did not allow appears under its step as <State name="blocked" />. A block does not always fail the job: a model that gives its answer and names what was blocked can end well.
+
+## A job does not need your terminal
+
+If you close the terminal, the job goes on. `--detach` gives you the number at once, and you ask for the result later:
+
+<Terminal from="scheduler/output" />
+
+The result goes to standard output. The summary goes to standard error.
+
+## How a job ends
+
+A step of a model ends only when the model declares it: done with a result, or failed with a reason. Any other answer is sent back, twice at most, and then the step fails. A failure written as text does not count as a success.
+
+`%ctl% run` ends with a code that a script can use:
+
+| Code | Meaning |
+|---|---|
+| 0 | It ended well |
+| 1 | The program or the daemon failed |
+| 2 | The command was used in the wrong way |
+| 3 | It was stopped by permissions, or waits for approval |
+| 4 | There is no daemon |

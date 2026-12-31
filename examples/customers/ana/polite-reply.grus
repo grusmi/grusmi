@@ -1,0 +1,9 @@
+To write a polite reply to {message}
+Input message: a message from a customer
+
+Write a short and polite reply to {message}, into draft
+Decide whether {draft} promises a date, a price or a refund: yes or no, into promises
+If promises is yes:
+  Tell the operator "I took a promise out of a reply"
+Rewrite {draft} without promises of dates, prices or refunds, into answer
+Return answer

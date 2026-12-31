@@ -1,0 +1,22 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run tidy/tidy.%extension%",
+      "shown": "%ctl% run tidy/tidy.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    },
+    {
+      "id": "test",
+      "run": "cd ~/programs && %ctl% test tidy",
+      "shown": "%ctl% test tidy"
+    }
+  ]
+}

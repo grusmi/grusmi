@@ -1,0 +1,36 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "run": "%ctl% program install ~/tutorial/customers.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "launch",
+      "run": "for i in 1 2 3 4; do %ctl% run customers --input file=eva.txt --detach; done"
+    },
+    {
+      "run": "sleep 0.5"
+    },
+    {
+      "id": "ps",
+      "run": "%ctl% ps",
+      "live": true
+    },
+    {
+      "id": "kill",
+      "run": "%ctl% job kill 4"
+    },
+    {
+      "id": "output",
+      "run": "%ctl% job output 2"
+    },
+    {
+      "id": "after",
+      "run": "%ctl% ps",
+      "live": true
+    }
+  ]
+}

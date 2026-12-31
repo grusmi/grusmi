@@ -1,0 +1,2 @@
+#!/bin/sh
+awk '{ total += $1 } END { printf "%.1f\n", total / 7 }'

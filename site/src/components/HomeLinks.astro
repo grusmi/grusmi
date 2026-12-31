@@ -1,0 +1,15 @@
+---
+import { isHome, urlOf } from '../lib/languages.mjs';
+
+const { lang } = Astro.locals.starlightRoute;
+const { t } = Astro.locals;
+---
+
+{
+  isHome(Astro.locals.starlightRoute) && (
+    <nav class="home-links" aria-label={t('home.links')}>
+      <a href={urlOf(lang, 'what-it-is')}>{t('home.links.docs')}</a>
+      <a href={urlOf(lang, 'security')}>{t('home.links.security')}</a>
+    </nav>
+  )
+}

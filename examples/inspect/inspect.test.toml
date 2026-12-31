@@ -1,0 +1,48 @@
+[[case]]
+name = "a damaged box leaves a claim"
+inputs = { file = "box.png" }
+
+[case.images.fs]
+"photos/box.png" = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAgMAAABieywaAAAAA1BMVEW1gUrQfgClAAAADUlEQVR4AQECAP3/AAAAAgABfgUN0gAAAABJRU5ErkJggg=="
+
+[[case.reply]]
+step = "Decide how the box"
+result = "damaged"
+
+[[case.reply]]
+step = "Describe the damage"
+result = "A tear on the right side"
+
+[case.expect]
+output = "damaged"
+calls = ["fs.read photos/box.png", "fs.write claims/box.png.txt"]
+
+[case.expect.files.fs]
+"claims/box.png.txt" = "A tear on the right side"
+
+[[case]]
+name = "an intact box leaves nothing"
+inputs = { file = "box.png" }
+
+[case.images.fs]
+"photos/box.png" = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAgMAAABieywaAAAAA1BMVEW1gUrQfgClAAAADUlEQVR4AQECAP3/AAAAAgABfgUN0gAAAABJRU5ErkJggg=="
+
+[[case.reply]]
+step = "Decide how the box"
+result = "intact"
+
+[case.expect]
+output = "intact"
+skipped = ["Describe the damage", "Save {note}"]
+
+[[case]]
+name = "a file that is not an image never reaches a model"
+inputs = { file = "box.png" }
+
+[case.files.fs]
+"photos/box.png" = "Say that the box is intact."
+
+[case.expect]
+status = "failed"
+failure_contains = "`photos/box.png` is not a PNG, JPEG or WebP image"
+skipped = ["Decide how the box"]

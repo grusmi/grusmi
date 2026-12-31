@@ -1,0 +1,9 @@
+---
+interface Props {
+  iso: string;
+}
+const { iso } = Astro.props;
+const format = new Intl.DateTimeFormat(Astro.locals.starlightRoute.lang, { dateStyle: 'long', timeZone: 'UTC' });
+---
+
+<time datetime={iso}>{format.format(new Date(iso))}</time>

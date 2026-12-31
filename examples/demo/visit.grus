@@ -1,0 +1,9 @@
+Program visit
+Goal: Leave a short note about every visit
+Input file: a file name
+
+Read inbox/{file}, into note
+Decide what visits, according to {note}: company or person, into kind
+Write a two-line summary of {note}, with its {kind}, into summary
+Save {summary} to notes/summary.txt
+Return summary

@@ -1,0 +1,14 @@
+Program fixer
+Goal: propose a small and safe fix
+Input issue: what is failing
+
+Copy src/, into work
+Agent using work to change, tests to run, up to 30 actions and 10 minutes, into notes:
+  Find the cause of {issue} and fix it in the copy.
+  The tests are in work/tests/ and say what is expected: fix the program, not the tests.
+  Run the tests before finishing.
+Run tests on {work}, into check
+If check passed is yes:
+  Compare {work} with src/, into patch
+  Return patch
+Return notes

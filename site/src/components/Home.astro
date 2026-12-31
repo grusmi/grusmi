@@ -1,0 +1,213 @@
+---
+import { textOf } from '../lib/files';
+import { STRIKE, UPRIGHT, blend } from '../lib/crane.mjs';
+import { project, urlOf } from '../lib/languages.mjs';
+import { WATER, lineUp } from '../lib/scene.mjs';
+import Crane from './Crane.astro';
+import '../styles/home.css';
+
+const { t } = Astro.locals;
+const { lang } = Astro.locals.starlightRoute;
+const { name, ctl, extension } = project;
+const to = (page: string) => urlOf(lang, page);
+
+const answers = { 3: 'input', 5: 'read', 6: 'decide', 7: 'write', 8: 'save', 9: 'tell', 11: 'return' } as const;
+const source = textOf(`tutorial/customers.${extension}`).split('\n');
+const lines = Object.entries(answers).flatMap(([number, answer]) => {
+  const start = Number(number) - 1;
+  const next = source.findIndex((line, index) => index > start && !line.startsWith('  '));
+  const text = source.slice(start, next < 0 ? undefined : next).join('\n');
+  return text ? [{ text, answer }] : [];
+});
+const first = 1;
+const stars = [[120, 120], [330, 60], [610, 180], [760, 80], [1240, 110], [1370, 230], [1130, 60], [700, 330], [60, 420], [980, 120]];
+const glints = [[1105, 772, 170], [1075, 796, 115], [1135, 818, 80], [1105, 838, 50]];
+const reeds = [[1300, 95], [1326, 150], [1352, 115], [1378, 170]];
+const boats = ['read', 'stray', 'save'] as const;
+const programs = ['triage', 'customers', 'watch', 'collect', 'share'];
+const amounts = [1, 2, 3];
+const models = 2;
+const { running, waiting } = lineUp(programs.length, models);
+const steps = ['read', 'decide', 'write', 'save'] as const;
+const phases = ['work', 'off', 'back', 'resume', 'done'] as const;
+const notes = ['done', 'now', 'half', 'kept', 'again'] as const;
+const finished = ['kept', 'kept', 'done', 'done'] as const;
+const sentence = t('home.title.kernel', { name });
+const letters = Math.min(18, Math.max(13, sentence.length));
+---
+
+<div class="home not-content">
+  <section class="hero" data-hero>
+    <svg class="scene" data-scene viewBox="0 0 1440 855" preserveAspectRatio="xMidYMax slice" aria-hidden="true" direction="ltr">
+      <g class="scene-stars" data-stars>
+        {stars.map(([cx, cy], index) => <circle cx={cx} cy={cy} r={index % 3 ? 1.8 : 3} />)}
+      </g>
+      <circle class="scene-moon" cx="1105" cy="455" r="172"></circle>
+      <path class="scene-hills" d="M-2600 700C-1900 640 -900 720 0 690C180 640 330 700 520 668C760 628 900 690 1080 662C1240 640 1350 676 1440 655C1900 630 2500 690 4000 660V760H-2600Z"></path>
+      <rect class="scene-water" x="-2600" y={WATER} width="6600" height="170"></rect>
+      <g class="scene-glints" data-glints>{glints.map(([cx, cy, rx]) => <ellipse cx={cx} cy={cy} rx={rx} ry="3.5" />)}</g>
+      <ellipse class="scene-splash" data-splash cx="870" cy="750" opacity="0"></ellipse>
+      <g data-boats>
+        {
+          boats.map((boat, index) => (
+            <g class="boat" opacity="0">
+              <path class="boat-hull" />
+              {index !== 1 && <path class="boat-flag" />}
+              <text y="-16" text-anchor="middle" data-stopped={index === 1 ? t('home.boat.stopped') : undefined}>{t(`home.boat.${boat}`)}</text>
+            </g>
+          ))
+        }
+      </g>
+      <g transform="translate(270 160)" data-guard><Crane /></g>
+      <g data-rings>{[0, 1].map(() => <ellipse class="scene-ring" cx="1090" cy="752" opacity="0" />)}</g>
+      <g class="scene-reeds" data-reeds>
+        {reeds.map(([x = 0, height = 0]) => <path d={`M${x} 905Q${x} ${905 - height * 0.6} ${x + 14} ${905 - height}`} data-x={x} data-height={height} />)}
+      </g>
+    </svg>
+    <div class="home-wrap hero-text" data-inner style={`--letters:${letters}`}>
+      <h1 id="_top"><span>{t('home.title.agents')}</span>{' '}<span>{sentence}</span></h1>
+      <p>{t('home.lead')}</p>
+      <div class="hero-links">
+        <a class="home-button" href={to('first-program')}>{t('home.start')}</a>
+        <a class="hero-more" href={to('how-it-works')}>{t('home.how')}</a>
+      </div>
+    </div>
+    <button class="home-pause" type="button" data-pause aria-label={t('home.pause')} data-resume={t('home.resume')} hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="icon-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path>
+        <path class="icon-play" d="M8 4.5v15L20 12z"></path>
+      </svg>
+    </button>
+  </section>
+
+  <section class="home-read">
+    <div class="home-wrap">
+      <p class="home-what">{t('home.what', { name })}</p>
+      <h2>{t('home.read.title')}</h2>
+      <p>{t('home.read.text')}</p>
+      <div class="desk">
+        <div class="sheet">
+          <ol data-program role="list">
+            {
+              lines.map(({ text }, index) => (
+                <li>
+                  <button type="button" aria-pressed={index === first ? 'true' : 'false'}>
+                    <code dir="ltr" translate="no">{text}</code>
+                  </button>
+                </li>
+              ))
+            }
+          </ol>
+          {
+            lines.map(({ answer }, index) => (
+              <div class="answer" data-answer hidden={index !== first}>
+                <p>{t(`home.line.${answer}.who`)}</p>
+                <p class="answer-reach">{t(`home.line.${answer}.reach`)}</p>
+                <p>{t(`home.line.${answer}.note`)}</p>
+              </div>
+            ))
+          }
+        </div>
+        <svg class="reader" data-reader viewBox="545 60 460 550" aria-hidden="true"><Crane pose={blend(UPRIGHT, STRIKE, 0.14)} /></svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-flock">
+    <div class="home-wrap">
+      <h2>{t('home.turns.title')}</h2>
+      <p>{t('home.turns.text')}</p>
+      <fieldset class="amounts" data-amounts hidden>
+        <legend>{t('home.turns.amount')}</legend>
+        {
+          amounts.map((amount) => (
+            <label>
+              <input type="radio" name="models" value={amount} checked={amount === models} />
+              <span>{amount}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+    </div>
+    <div class="sky" data-sky>
+      {amounts.map(() => <span class="model" data-model hidden />)}
+      <ul role="list">
+        {
+          programs.map((program, index) => (
+            <li class:list={['bird', { running: running.includes(index) }]} style={`--bird:${index}`}>
+              <svg viewBox="0 0 220 120" aria-hidden="true">
+                <path class="wing wing-far" d="M92 60C100 34 122 12 158 0C152 24 146 44 128 64Z" />
+                <path class="bird-legs" d="M150 66L214 72M150 70L210 79" />
+                <path class="bird-neck" d="M88 64C68 62 54 52 34 54" />
+                <path class="bird-beak" d="M30 50L4 57L30 58Z" />
+                <path class="bird-crown" d="M29 49L38 49" />
+                <path class="bird-body" d="M74 62C92 50 128 52 162 70C130 82 94 80 74 62Z" />
+                <path class="wing bird-body" d="M86 62C88 30 102 6 132 -16C136 14 138 40 124 66Z" />
+              </svg>
+              <p>
+                <b translate="no">{program}</b>
+                <span class="bird-uses">{t('home.turns.uses')} <span data-place>{running.indexOf(index) + 1}</span></span>
+                <span class="bird-waits">{t('home.turns.waits')} <span data-place>{waiting.indexOf(index) + 1}</span></span>
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="home-interrupted" data-interrupted>
+    <div class="home-wrap split">
+      <div>
+        <h2>{t('home.interrupted.title')}</h2>
+        <p>{t('home.interrupted.text', { name })}</p>
+        <div class="phases" data-phases data-now="done">
+          {phases.map((phase) => <p data-phase={phase} hidden={phase !== 'done'}>{t(`home.interrupted.phase.${phase}`)}</p>)}
+        </div>
+        <ol class="steps" data-steps role="list" {...Object.fromEntries(notes.map((note) => [`data-${note}`, t(`home.interrupted.note.${note}`)]))}>
+          {
+            steps.map((step, index) => (
+              <li data-state={finished[index]}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path class="step-half" d="M2 12A10 10 0 0 0 22 12Z"></path>
+                  <path class="step-check" d="M7.2 12.4L10.6 15.8L16.8 8.8"></path>
+                </svg>
+                <span>{t(`home.interrupted.${step}`)}</span>
+                <small>{t(`home.interrupted.note.${finished[index]!}`)}</small>
+              </li>
+            ))
+          }
+        </ol>
+        <button class="home-button home-button-dark" type="button" data-interrupt hidden>{t('home.interrupted.again')}</button>
+        <p class="legend">{t('home.interrupted.crane')} <a href={to('concepts/log-and-restarts')}>{t('home.interrupted.more')}</a></p>
+      </div>
+      <svg class="sleeper" data-sleeper viewBox="540 60 470 600" aria-hidden="true">
+        <circle class="sleeper-sun" cx="800" cy="300" r="225"></circle>
+        <circle class="sleeper-ring" cx="800" cy="300" r="225"></circle>
+        <ellipse class="sleeper-pool" cx="810" cy="612" rx="185" ry="36"></ellipse>
+        <ellipse class="sleeper-ripple" data-ripple cx="800" cy="606" opacity="0"></ellipse>
+        <Crane />
+        <g class="sleeper-snore" data-snore opacity="0">{[34, 46, 60].map((size) => <text font-size={size}>z</text>)}</g>
+      </svg>
+    </div>
+  </section>
+
+  <section class="home-end">
+    <div class="home-wrap">
+      <h2>{t('home.end.title')}</h2>
+      <pre dir="ltr" translate="no"><code>{`$ ${ctl} run customers.${extension} --input file=ana.txt`}</code></pre>
+      <p>{t('home.end.models')}</p>
+      <p>{t('home.end.early')}</p>
+      <ul role="list">
+        <li><a href={to('what-it-is')}>{t('home.end.what')}</a></li>
+        <li><a href={to('install')}>{t('home.end.install')}</a></li>
+        <li><a href={to('security')}>{t('home.end.limits')}</a></li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+  import '../scripts/home';
+</script>

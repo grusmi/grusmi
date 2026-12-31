@@ -1,0 +1,130 @@
+{"line":"header","version":1,"run":"0600284696a2f1c8","kind":"daemon","seed":0,"workload":"epoch_ms = 1798655835587\nsemantics = 35\n\n[kernel]\nmultiprogramming = 3\nmax_waiting = 16\nquantum_turns = 4\nmax_processes = 8\nsuspend_after = 600000\nstall_after = 3\noperator_timeout = \"never\"\ncontext_high = 0.75\ncontext_target = 0.5\n\n[kernel.budget]\nsoft_tokens = 150000\nhard_tokens = 200000\n\n[[nodes]]\nname = \"files\"\ndriver = \"files\"\nclass = \"device\"\nmax_confidentiality = \"confidential\"\nsecrets = []\nnetwork = []\npaths = []\n\n[nodes.settings]\nroot = \"/reference\"\n\n[[nodes]]\nname = \"ollama-small\"\ndriver = \"openai\"\nclass = \"core\"\nmax_confidentiality = \"confidential\"\nsecrets = []\nnetwork = []\npaths = []\n\n[nodes.settings]\nbase_url = \"http://localhost:11434/v1\"\nmodel = \"m\"\n\n[nodes.core]\nfamily = \"openai_compat\"\nfeatures = [\"completion\", \"tools\"]\nconcurrency = 2\ncontext_window = 32768\ntimeout = 120000\nsize = \"small\"\n\n[nodes.core.cost]\ninput = 0.0\noutput = 0.0\ncached_input = 0.0\n\n[nodes.core.cache]\nkind = \"none\"\n\n[driver_digests]\nfiles = \"2169d90c2c1d2a26b5b1bd475b80c9cd039b66cdc5dbcd4332a4b1fbb3f1ce47\"\n"}
+{"line":"input","ts":5,"input":{"type":"job_submitted","job":1,"job_spec":{"executable":{"format":12,"name":"reference","can":[{"op":"fs.read"},{"op":"fs.write","scope":{"path":"out/"}},{"op":"sys_clone"},{"op":"sys_mem_read"},{"op":"sys_mem_write"}],"operations":{"fs.read":{"class":"observe","exports":false,"confidentiality":"confidential","destinations":["path"]},"fs.write":{"class":"change","exports":false,"confidentiality":"public","destinations":["path"],"mode":"change"}},"inputs":[{"name":"topic","description":"a topic","schema":{"type":"string"}}],"body":[{"kind":"decide","line":5,"question":"which tone {topic} needs","options":["calm","urgent"],"into":"tone","reads":["topic"]},{"kind":"if","line":6,"condition":{"of":{"var":"tone"},"test":{"kind":"word","value":"urgent"}},"then":[{"kind":"instruct","line":7,"text":"Write an alert about {topic}","schema":{"type":"string"},"into":"early","can":[{"op":"fs.read"},{"op":"fs.write","scope":{"path":"out/"}},{"op":"sys_clone"},{"op":"sys_mem_read"},{"op":"sys_mem_write"}],"reads":["topic"]},{"kind":"return","line":8,"value":{"kind":"var","value":{"var":"early"}}}],"otherwise":[{"kind":"instruct","line":10,"text":"Describe the tone of {topic}","schema":{"type":"string"},"into":null,"can":[{"op":"fs.read"},{"op":"fs.write","scope":{"path":"out/"}},{"op":"sys_clone"},{"op":"sys_mem_read"},{"op":"sys_mem_write"}],"reads":["topic"]}]},{"kind":"parallel","line":11,"branches":[{"kind":"instruct","line":12,"text":"Open the first source of {topic}","schema":{"type":"string"},"into":"first","can":[{"op":"fs.read"},{"op":"fs.write","scope":{"path":"out/"}},{"op":"sys_clone"},{"op":"sys_mem_read"},{"op":"sys_mem_write"}],"reads":["topic"]},{"kind":"instruct","line":13,"text":"Open the second source of {topic}","schema":{"type":"string"},"into":"second","can":[{"op":"fs.read"},{"op":"fs.write","scope":{"path":"out/"}},{"op":"sys_clone"},{"op":"sys_mem_read"},{"op":"sys_mem_write"}],"reads":["topic"]}]},{"kind":"instruct","line":14,"text":"Review {first} and {second} in two halves","schema":{"type":"string"},"into":"review","can":[{"op":"fs.read"},{"op":"fs.write","scope":{"path":"out/"}},{"op":"sys_clone"},{"op":"sys_mem_read"},{"op":"sys_mem_write"}],"reads":["first","second"]},{"kind":"return","line":15,"value":{"kind":"var","value":{"var":"review"}}}],"output":{"type":"string"}},"arguments":{"topic":"locks"},"policy":{"profile":"default","mode":"enforce","default":"allow"},"owner":1000}}}
+{"line":"trace","ts":5,"event":{"event":"job_queued","job":1}}
+{"line":"trace","ts":5,"event":{"event":"admitted","job":1,"pid":0}}
+{"line":"trace","ts":5,"event":{"event":"instruction_started","job":1,"line":5,"pid":0,"text":"which tone {topic} needs"}}
+{"line":"trace","ts":5,"event":{"event":"domain_assigned","pid":0,"domain":"default"}}
+{"line":"trace","ts":5,"event":{"event":"state_changed","pid":0,"from":"new","to":"ready"}}
+{"line":"trace","ts":5,"event":{"event":"state_changed","pid":0,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":5,"event":{"event":"turn_started","pid":0,"turn":0,"core":"ollama-small"}}
+{"line":"invoked","ts":5,"pid":0,"turn":0,"core":"ollama-small","digest":9930004046517794631}
+{"line":"input","ts":6,"input":{"type":"turn_completed","pid":0,"turn":0,"response":{"text":null,"tool_calls":[{"id":"call_0_0","name":"sys_exit","arguments":{"outcome":"done","result":"calm"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":6,"event":{"event":"turn_ended","pid":0,"turn":0,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":0,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":"done"}}
+{"line":"trace","ts":6,"event":{"event":"instruction_ended","job":1,"line":5,"pid":0,"ok":true,"core":"ollama-small","elapsed_ms":1,"cost_micros":0,"excerpt":"calm","confidential":true,"trust":"untrusted"}}
+{"line":"trace","ts":6,"event":{"event":"instruction_started","job":1,"line":10,"pid":1,"text":"Describe the tone of {topic}"}}
+{"line":"trace","ts":6,"event":{"event":"domain_assigned","pid":1,"domain":"default"}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":1,"from":"new","to":"ready"}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":1,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":6,"event":{"event":"turn_started","pid":1,"turn":1,"core":"ollama-small"}}
+{"line":"invoked","ts":6,"pid":1,"turn":1,"core":"ollama-small","digest":10068423066914524539}
+{"line":"input","ts":6,"input":{"type":"turn_completed","pid":1,"turn":1,"response":{"text":null,"tool_calls":[{"id":"call_0_0","name":"sys_mem_write","arguments":{"text":"locks are calm"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":6,"event":{"event":"turn_ended","pid":1,"turn":1,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":1,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":1,"from":{"running":"resolving"},"to":{"blocked":"tool"}}}
+{"line":"output","ts":6,"output":{"type":"write_note","pid":1,"call_id":"call_0_0","note":"1-0","text":"locks are calm"}}
+{"line":"input","ts":6,"input":{"type":"note_written","pid":1,"call_id":"call_0_0","note":"1-0"}}
+{"line":"trace","ts":6,"event":{"event":"note_saved","job":1,"pid":1,"program":"reference","owner":1000,"note":"1-0","text":"locks are calm","confidentiality":"confidential","origins":[{"source":{"input":"topic"},"confidentiality":"confidential","trust":"untrusted"},{"source":"model","confidentiality":"public","trust":"trusted"}]}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":1,"from":{"blocked":"tool"},"to":"ready"}}
+{"line":"trace","ts":6,"event":{"event":"state_changed","pid":1,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":6,"event":{"event":"turn_started","pid":1,"turn":2,"core":"ollama-small"}}
+{"line":"invoked","ts":6,"pid":1,"turn":2,"core":"ollama-small","digest":9136766981694237787}
+{"line":"input","ts":7,"input":{"type":"turn_completed","pid":1,"turn":2,"response":{"text":null,"tool_calls":[{"id":"call_1_0","name":"sys_exit","arguments":{"outcome":"done","result":"calm"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":7,"event":{"event":"turn_ended","pid":1,"turn":2,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":7,"event":{"event":"state_changed","pid":1,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":"done"}}
+{"line":"trace","ts":7,"event":{"event":"instruction_ended","job":1,"line":10,"pid":1,"ok":true,"core":"ollama-small","elapsed_ms":1,"cost_micros":0,"excerpt":"calm","confidential":true,"trust":"untrusted"}}
+{"line":"trace","ts":7,"event":{"event":"instruction_started","job":1,"line":12,"pid":2,"text":"Open the first source of {topic}"}}
+{"line":"trace","ts":7,"event":{"event":"domain_assigned","pid":2,"domain":"default"}}
+{"line":"trace","ts":7,"event":{"event":"state_changed","pid":2,"from":"new","to":"ready"}}
+{"line":"trace","ts":7,"event":{"event":"instruction_started","job":1,"line":13,"pid":3,"text":"Open the second source of {topic}"}}
+{"line":"trace","ts":7,"event":{"event":"domain_assigned","pid":3,"domain":"default"}}
+{"line":"trace","ts":7,"event":{"event":"state_changed","pid":3,"from":"new","to":"ready"}}
+{"line":"trace","ts":7,"event":{"event":"state_changed","pid":2,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":7,"event":{"event":"turn_started","pid":2,"turn":3,"core":"ollama-small"}}
+{"line":"trace","ts":7,"event":{"event":"state_changed","pid":3,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":7,"event":{"event":"turn_started","pid":3,"turn":4,"core":"ollama-small"}}
+{"line":"invoked","ts":7,"pid":2,"turn":3,"core":"ollama-small","digest":15086329284511788319}
+{"line":"invoked","ts":7,"pid":3,"turn":4,"core":"ollama-small","digest":14521845709712671946}
+{"line":"input","ts":8,"input":{"type":"turn_completed","pid":2,"turn":3,"response":{"text":null,"tool_calls":[{"id":"call_0_0","name":"fs.read","arguments":{"path":"source.txt"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":8,"event":{"event":"turn_ended","pid":2,"turn":3,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":8,"event":{"event":"state_changed","pid":2,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":8,"event":{"event":"state_changed","pid":2,"from":{"running":"resolving"},"to":{"blocked":"tool"}}}
+{"line":"output","ts":8,"output":{"type":"run_tool","pid":2,"call_id":"call_0_0","call_seq":0,"tool":"fs.read","arguments":{"path":"source.txt"},"confidentiality":"confidential"}}
+{"line":"input","ts":8,"input":{"type":"turn_completed","pid":3,"turn":4,"response":{"text":null,"tool_calls":[{"id":"call_0_0","name":"fs.read","arguments":{"path":"source.txt"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":8,"event":{"event":"turn_ended","pid":3,"turn":4,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":8,"event":{"event":"state_changed","pid":3,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":8,"event":{"event":"state_changed","pid":3,"from":{"running":"resolving"},"to":{"blocked":"tool"}}}
+{"line":"output","ts":8,"output":{"type":"run_tool","pid":3,"call_id":"call_0_0","call_seq":0,"tool":"fs.read","arguments":{"path":"source.txt"},"confidentiality":"confidential"}}
+{"line":"input","ts":8,"input":{"type":"tool_completed","pid":2,"call_id":"call_0_0","output":"a source"}}
+{"line":"trace","ts":8,"event":{"event":"state_changed","pid":2,"from":{"blocked":"tool"},"to":"ready"}}
+{"line":"trace","ts":8,"event":{"event":"state_changed","pid":2,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":8,"event":{"event":"turn_started","pid":2,"turn":5,"core":"ollama-small"}}
+{"line":"invoked","ts":8,"pid":2,"turn":5,"core":"ollama-small","digest":7675511286190065793}
+{"line":"input","ts":9,"input":{"type":"tool_completed","pid":3,"call_id":"call_0_0","output":"a source"}}
+{"line":"trace","ts":9,"event":{"event":"state_changed","pid":3,"from":{"blocked":"tool"},"to":"ready"}}
+{"line":"trace","ts":9,"event":{"event":"state_changed","pid":3,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":9,"event":{"event":"turn_started","pid":3,"turn":6,"core":"ollama-small"}}
+{"line":"invoked","ts":9,"pid":3,"turn":6,"core":"ollama-small","digest":4943931710238497142}
+{"line":"input","ts":9,"input":{"type":"turn_completed","pid":2,"turn":5,"response":{"text":null,"tool_calls":[{"id":"call_1_0","name":"sys_exit","arguments":{"outcome":"done","result":"calm"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":9,"event":{"event":"turn_ended","pid":2,"turn":5,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":9,"event":{"event":"state_changed","pid":2,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":"done"}}
+{"line":"input","ts":9,"input":{"type":"turn_completed","pid":3,"turn":6,"response":{"text":null,"tool_calls":[{"id":"call_1_0","name":"sys_exit","arguments":{"outcome":"done","result":"calm"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":9,"event":{"event":"turn_ended","pid":3,"turn":6,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":9,"event":{"event":"state_changed","pid":3,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":"done"}}
+{"line":"trace","ts":9,"event":{"event":"instruction_ended","job":1,"line":12,"pid":2,"ok":true,"core":"ollama-small","elapsed_ms":2,"cost_micros":0,"excerpt":"calm","confidential":true,"trust":"untrusted"}}
+{"line":"trace","ts":9,"event":{"event":"instruction_ended","job":1,"line":13,"pid":3,"ok":true,"core":"ollama-small","elapsed_ms":2,"cost_micros":0,"excerpt":"calm","confidential":true,"trust":"untrusted"}}
+{"line":"trace","ts":9,"event":{"event":"instruction_started","job":1,"line":14,"pid":4,"text":"Review {first} and {second} in two halves"}}
+{"line":"trace","ts":9,"event":{"event":"domain_assigned","pid":4,"domain":"default"}}
+{"line":"trace","ts":9,"event":{"event":"state_changed","pid":4,"from":"new","to":"ready"}}
+{"line":"trace","ts":9,"event":{"event":"state_changed","pid":4,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":9,"event":{"event":"turn_started","pid":4,"turn":7,"core":"ollama-small"}}
+{"line":"invoked","ts":9,"pid":4,"turn":7,"core":"ollama-small","digest":2423700551210131939}
+{"line":"input","ts":10,"input":{"type":"turn_completed","pid":4,"turn":7,"response":{"text":null,"tool_calls":[{"id":"call_0_0","name":"fs.write","arguments":{"content":"x","path":"note.txt"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}},"unresolved":{"0":"`fs.write` was not asked where the path leads: something before it in this answer may bring confidential data; repeat the call on its own"}}}
+{"line":"trace","ts":10,"event":{"event":"turn_ended","pid":4,"turn":7,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":10,"event":{"event":"state_changed","pid":4,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":10,"event":{"event":"scope_denied","pid":4,"op":"fs.write","target":"note.txt","confidentiality":"confidential"}}
+{"line":"trace","ts":10,"event":{"event":"state_changed","pid":4,"from":{"running":"resolving"},"to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":10,"event":{"event":"turn_started","pid":4,"turn":8,"core":"ollama-small"}}
+{"line":"invoked","ts":10,"pid":4,"turn":8,"core":"ollama-small","digest":14354049068094555023}
+{"line":"input","ts":10,"input":{"type":"turn_completed","pid":4,"turn":8,"response":{"text":null,"tool_calls":[{"id":"call_1_0","name":"sys_clone","arguments":{"mode":"fork"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":10,"event":{"event":"turn_ended","pid":4,"turn":8,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":10,"event":{"event":"state_changed","pid":4,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":10,"event":{"event":"cloned","parent":4,"child":5,"mode":"fork"}}
+{"line":"trace","ts":10,"event":{"event":"state_changed","pid":5,"from":"new","to":"ready"}}
+{"line":"trace","ts":10,"event":{"event":"state_changed","pid":4,"from":{"running":"resolving"},"to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":10,"event":{"event":"turn_started","pid":4,"turn":9,"core":"ollama-small"}}
+{"line":"trace","ts":10,"event":{"event":"state_changed","pid":5,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":10,"event":{"event":"turn_started","pid":5,"turn":10,"core":"ollama-small"}}
+{"line":"invoked","ts":10,"pid":4,"turn":9,"core":"ollama-small","digest":4353620829849547310}
+{"line":"invoked","ts":10,"pid":5,"turn":10,"core":"ollama-small","digest":17943903392682237749}
+{"line":"input","ts":11,"input":{"type":"turn_completed","pid":4,"turn":9,"response":{"text":null,"tool_calls":[{"id":"call_2_0","name":"sys_wait","arguments":{}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":11,"event":{"event":"turn_ended","pid":4,"turn":9,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":11,"event":{"event":"state_changed","pid":4,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":11,"event":{"event":"state_changed","pid":4,"from":{"running":"resolving"},"to":{"blocked":"child"}}}
+{"line":"output","ts":11,"output":{"type":"set_timer","timer":0,"at":600011}}
+{"line":"input","ts":11,"input":{"type":"turn_completed","pid":5,"turn":10,"response":{"text":null,"tool_calls":[{"id":"call_2_0","name":"fs.write","arguments":{"content":"half","path":"out/half.txt"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":11,"event":{"event":"turn_ended","pid":5,"turn":10,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":11,"event":{"event":"state_changed","pid":5,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":{"running":"resolving"}}}
+{"line":"trace","ts":11,"event":{"event":"state_changed","pid":5,"from":{"running":"resolving"},"to":{"blocked":"tool"}}}
+{"line":"output","ts":11,"output":{"type":"run_tool","pid":5,"call_id":"call_2_0","call_seq":0,"tool":"fs.write","arguments":{"content":"half","path":"out/half.txt"},"confidentiality":"confidential","scope":[{"path":"out/"}]}}
+{"line":"input","ts":11,"input":{"type":"tool_completed","pid":5,"call_id":"call_2_0","output":"wrote 4 bytes to out/half.txt"}}
+{"line":"trace","ts":11,"event":{"event":"state_changed","pid":5,"from":{"blocked":"tool"},"to":"ready"}}
+{"line":"trace","ts":11,"event":{"event":"state_changed","pid":5,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":11,"event":{"event":"turn_started","pid":5,"turn":11,"core":"ollama-small"}}
+{"line":"invoked","ts":11,"pid":5,"turn":11,"core":"ollama-small","digest":11538322531884167451}
+{"line":"input","ts":12,"input":{"type":"turn_completed","pid":5,"turn":11,"response":{"text":null,"tool_calls":[{"id":"call_3_0","name":"sys_exit","arguments":{"outcome":"done","result":"the first half is fine"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":12,"event":{"event":"turn_ended","pid":5,"turn":11,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":12,"event":{"event":"state_changed","pid":5,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":"done"}}
+{"line":"trace","ts":12,"event":{"event":"reaped","parent":4,"child":5}}
+{"line":"trace","ts":12,"event":{"event":"state_changed","pid":4,"from":{"blocked":"child"},"to":"ready"}}
+{"line":"trace","ts":12,"event":{"event":"state_changed","pid":4,"from":"ready","to":{"running":{"calling":{"core":"ollama-small"}}}}}
+{"line":"trace","ts":12,"event":{"event":"turn_started","pid":4,"turn":12,"core":"ollama-small"}}
+{"line":"output","ts":12,"output":{"type":"cancel_timer","timer":0}}
+{"line":"invoked","ts":12,"pid":4,"turn":12,"core":"ollama-small","digest":14167811568556516938}
+{"line":"input","ts":13,"input":{"type":"turn_completed","pid":4,"turn":12,"response":{"text":null,"tool_calls":[{"id":"call_3_0","name":"sys_exit","arguments":{"despite":["fs.write note.txt"],"outcome":"done","result":"reviewed"}}],"finish":"tool_calls","usage":{"input":100,"output":20,"cached_input":null}}}}
+{"line":"trace","ts":13,"event":{"event":"turn_ended","pid":4,"turn":12,"core":"ollama-small","usage":{"input":100,"output":20,"cached_input":null},"cost":0.0}}
+{"line":"trace","ts":13,"event":{"event":"state_changed","pid":4,"from":{"running":{"calling":{"core":"ollama-small"}}},"to":"done"}}
+{"line":"trace","ts":13,"event":{"event":"instruction_ended","job":1,"line":14,"pid":4,"ok":true,"core":"ollama-small","elapsed_ms":4,"cost_micros":0,"excerpt":"reviewed","confidential":true,"trust":"untrusted"}}
+{"line":"trace","ts":13,"event":{"event":"program_finished","job":1,"ok":true,"output":"reviewed"}}
+{"line":"trace","ts":13,"event":{"event":"job_finished","job":1,"pid":4,"ok":true}}
+{"line":"trace","ts":13,"event":{"event":"job_accounted","job":1,"tokens":1560,"turns":13,"calls":13,"cost_micros":0}}

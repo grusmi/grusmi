@@ -1,0 +1,43 @@
+{
+  "install": {
+    "command": "grusmi program install ../tutorial/customers.grus",
+    "output": "instructions:\n|     Goal: Help a small shop answer its customers\n|     Input file: a file name, as a file name\n| 5   Read inbox/{file}, into message\n| 6   Decide what {message} is: order, question or complaint, into kind\n| 7   Write a short and polite reply to {message}, into answer\n| 8   Save {answer} to replies/{file}\n| 9   If kind is complaint:\n| 10    Tell the operator {message}\n| 11  Return answer\n\nprogram customers (pending approval)\n  digest: 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\n  does:\n    observe  fs.read in inbox/     line 5\n    change   fs.write in replies/  line 8\n    kernel   sys_tell              line 10\n  data that leaves: none\n  models:\n    line 6  only thinks\n    line 7  only thinks\n\nInstall program `customers` at digest 19c6959a0ed3? [y/N] y\nprogram customers installed\ndigest 19c6959a0ed370c5cdbbf79c5a93763ddee975ec432d448432aa7f1a2293b5ba\ncan fs.read in inbox/     line 5\ncan fs.write in replies/  line 8\ncan sys_tell              line 10\nnext: grusmi program allow customers --exe <path>, or --uid <uid> for a client of another user",
+    "exit": 0
+  },
+  "detach": {
+    "command": "grusmi run customers --input file=eva.txt --detach",
+    "output": "job 1 started (customers at 19c6959a0ed3)\nnext: grusmi watch 1",
+    "exit": 0
+  },
+  "before": {
+    "live": true,
+    "command": "grusmi ps",
+    "output": "JOB   STATE        AGE     TOKENS  CALLS    COST  FAULTS CORE           TITLE\n1     calling       1s     0/200k      1       -       - model          customers\n\nCORE           SIZE   STATE    LOAD   CONTEXT INPUT\nmodel          small  online   1/1      32768 0\n\nPID   PPID  JOB   KIND     STATE      PROGRAM        TOKENS\n1     -     1     process  calling    customers           0",
+    "exit": 0
+  },
+  "kill": {
+    "command": "kill -9 $(cat ~/.local/share/grusmi/grusmid.pid)",
+    "output": "",
+    "exit": 0
+  },
+  "gone": {
+    "command": "grusmi ps",
+    "output": "error[E_NO_DAEMON]: no grusmid socket found (tried /home/you/.run/grusmi/grusmi.sock, /run/grusmi/grusmi.sock)\nhint: start it with: grusmi daemon start; or pass --socket or set GRUSMI_SOCKET",
+    "exit": 4
+  },
+  "start": {
+    "command": "grusmi daemon start",
+    "output": "grusmid is running (pid 48)\n  socket  /home/you/.run/grusmi/grusmi.sock\n  log     /home/you/.local/share/grusmi/grusmid.log\nnext: grusmi doctor",
+    "exit": 0
+  },
+  "output": {
+    "command": "grusmi job output 1",
+    "output": "We are sorry, Eva. We will look into it today\nand call you about the refund.\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "trace": {
+    "command": "grusmi job trace 1",
+    "output": "L5  ✓ Read inbox/{file} → \"The bread arrived cold and late. I want…\" · 0.0 s · $0.0000 · untrusted data\n    call fs.read inbox/eva.txt\nL6  ✓ what {message} is → \"complaint\" · model · 4.6 s · $0.0000 · untrusted data\n    turn 0 on model · 240 tokens · $0.0000\nL7  ✓ Write a short and polite reply to {message} → \"We are sorry, Eva. We will look into it…\" · model · 0.0 s · $0.0000 · untrusted data\n    turn 1 on model · 240 tokens · $0.0000\nL8  ✓ Save {answer} to replies/{file} → \"wrote 76 bytes to replies/eva.txt\" · 0.0 s · $0.0000 · untrusted data\n    call fs.write replies/eva.txt\nL10 ✓ Tell the operator {message} · 0.0 s · $0.0000 · untrusted data\n    told: The bread arrived cold and late.\n          I want a refund.\ntotal: done · 480 tokens · 2 turns · 5 calls · $0.0000 → \"We are sorry, Eva. We will look into it…\"",
+    "exit": 0
+  }
+}

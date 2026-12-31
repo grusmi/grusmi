@@ -1,0 +1,31 @@
+---
+source: '6fa14496b66b'
+title: Un kernel de siempre y el kernel de agentes
+description: "Los mismos 12 pasos a la vez: a un lado, un sistema operativo con un procesador; al otro, %name% con un modelo."
+template: splash
+sidebar:
+  label: Mira cómo funciona
+---
+
+import HowItWorks from '../../../components/HowItWorks.astro';
+import Program from '../../../components/Program.astro';
+
+<HowItWorks />
+
+## Lo que no cabe en la animación
+
+| En un sistema operativo | En %name% | Dónde se rompe el parecido |
+|---|---|---|
+| Lo que no cabe en la memoria va al disco | Si el contexto pasa de tres cuartos de la ventana, lo menos usado se cambia por una referencia | El proceso no se entera. El modelo ve la referencia y tiene que pedir el texto |
+| Un proceso espera el teclado | Un proceso espera la respuesta de una persona, sin ocupar el modelo | La espera puede durar días y seguir tras un reinicio |
+| Varios núcleos | Varios modelos, o uno que atiende varias peticiones | Los núcleos dan el mismo resultado. Dos modelos no saben lo mismo |
+
+## Los dos programas
+
+El proceso A es la línea `Agent` del primer programa, y el proceso B es la del segundo. La animación empieza cuando el primero ya leyó el mensaje. Aquí los textos y las carpetas están en inglés; en la animación, traducidos.
+
+<Program src="programs/reply/reply.%extension%" />
+
+<Program src="programs/sales/sales.%extension%" />
+
+[Tu primer programa](/es/first-program/) explica cómo escribir uno, aprobarlo y ejecutarlo.

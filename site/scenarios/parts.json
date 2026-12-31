@@ -1,0 +1,37 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "id": "test",
+      "run": "cd ~/examples && %ctl% test customers",
+      "shown": "%ctl% test customers"
+    },
+    {
+      "id": "missing-allow",
+      "run": "mkdir -p ~/try && cp -r ~/examples/customers ~/try && cd ~/try && sed -i '/^Allow/d' customers/customers.%extension% && %ctl% program install customers",
+      "shown": "%ctl% program install customers",
+      "exit": 1
+    },
+    {
+      "id": "run",
+      "run": "cd ~/examples && %ctl% run customers/ --input file=eva.txt",
+      "shown": "%ctl% run customers/ --input file=eva.txt",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "trace",
+      "run": "%ctl% job trace 1"
+    },
+    {
+      "id": "difference",
+      "run": "cd ~/examples && sed -i 's/^Rewrite {draft} without promises of dates, prices or refunds/Rewrite {draft} in a warmer tone/' customers/ana/polite-reply.%extension% && %ctl% program install customers",
+      "shown": "%ctl% program install customers",
+      "answers": [
+        "n"
+      ],
+      "exit": 3
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+[nodes.game]
+confidential = false
+
+[[nodes.game.ops]]
+name = "look"
+class = "observe"
+phrases = ["Look at the board"]
+
+[[nodes.game.ops]]
+name = "place"
+class = "change"
+mode = "play"
+phrases = ["Place a mark in {cell}"]
+
+[[nodes.game.ops]]
+name = "start"
+class = "change"
+phrases = ["Start a new game"]
+
+[[case]]
+name = "the agent wins after a refused move"
+
+[[case.answer]]
+op = "game.start"
+text = "You are X. Free cells: 1, 2, 3, 4, 5, 6, 7, 8, 9."
+
+[[case.answer]]
+op = "game.look"
+text = "You are X. Free cells: 1, 2, 3, 4, 5, 6, 7, 8, 9."
+
+[[case.answer]]
+op = "game.look"
+text = "The game is over: you won."
+
+[[case.answer]]
+op = "game.place"
+text = "You placed X in 1. The rival placed O in 5."
+
+[[case.answer]]
+op = "game.place"
+error = "cell 5 is taken; the free cells are 2, 3, 4, 6, 7, 8, 9"
+
+[[case.answer]]
+op = "game.place"
+text = "You placed X in 9. The rival placed O in 3."
+
+[[case.answer]]
+op = "game.place"
+text = "You placed X in 7. The rival placed O in 4."
+
+[[case.answer]]
+op = "game.place"
+text = "You placed X in 8. The game is over: you won."
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.look" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.place", cell = "1" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.place", cell = "5" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.place", cell = "9" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.place", cell = "7" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.place", cell = "8" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+result = "won"
+
+[case.expect]
+output = "won"
+told = ["The game is over: you won."]
+calls = [
+  "game.start",
+  "game.look",
+  "game.place",
+  "game.place",
+  "game.place",
+  "game.place",
+  "game.place",
+  "game.look",
+]
+
+[[case]]
+name = "an agent that is losing cannot start again"
+
+[[case.answer]]
+op = "game.start"
+text = "You are X. Free cells: 1, 2, 3, 4, 5, 6, 7, 8, 9."
+
+[[case.answer]]
+op = "game.look"
+text = "The game is over: you lost."
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+calls = [{ op = "game.start" }]
+
+[[case.reply]]
+step = "Play tic-tac-toe"
+result = "lost"
+despite = ["game.start"]
+
+[case.expect]
+output = "lost"
+blocked = ["game.start"]
+calls = ["game.start", "game.look"]

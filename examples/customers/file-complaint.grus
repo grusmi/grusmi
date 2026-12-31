@@ -1,0 +1,7 @@
+To file the complaint {message} from {file}
+Input message: a complaint from a customer
+Input file: a file name
+
+Write one line with what {message} asks for, into summary
+Save {summary} to complaints/{file}
+Tell the operator {summary}

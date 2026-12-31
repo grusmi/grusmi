@@ -1,0 +1,6 @@
+[commands.compare]
+image = "sha256:<image>"
+run = ["compare", "--days", "7"]
+confidential = false
+memory_mb = 64
+seconds = 20

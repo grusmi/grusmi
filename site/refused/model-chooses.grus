@@ -1,0 +1,6 @@
+Program model-chooses
+Input folder: where to save it
+
+Read notes/today.txt, into note
+Save {note} to {folder}/today.txt
+Return note

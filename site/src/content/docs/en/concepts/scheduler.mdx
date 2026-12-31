@@ -1,0 +1,50 @@
+---
+title: The scheduler
+description: How the daemon shares a few models among many jobs, and the settings that change it.
+---
+
+import TakingTurns from '../../../../components/TakingTurns.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+A model answers a few requests at a time. The scheduler decides who gets it. There are two lines:
+
+1. **To enter.** New jobs wait here (`queued`) in order of arrival until there is room.
+2. **To get a model.** Jobs that are in and need an answer wait here (`ready`).
+
+<Terminal from="scheduler/ps" />
+
+## Rules
+
+- **Only those that compete for a model take up room.** By default there is room for as many as your models can answer at once, plus one, with a minimum of two.
+- **Waiting for something else frees the place.** A job that waits for a website, a command or a person lets another one in.
+- **An action takes no room.** The daemon runs it without a model.
+- **There is a limit to how many can wait for tools.** With 16 waiting, no new job enters. Without this, a thousand jobs would open a thousand requests at once.
+- **An answer is never cut** to give the turn to another job.
+
+## Changing from one program to another
+
+A model remembers nothing between requests. The context of each program, that is, what the model was told and what it answered, lives in the daemon. Every request carries all of it. That is why there is nothing to take out of the model when it is the turn of another:
+
+<TakingTurns />
+
+This matters for [agents](/guides/agents/), which ask many times. The other lines start from nothing: they only receive the variables they name.
+
+The price is reading again. Many servers keep for a while what they have read, and the daemon tries to go back to the same model while that lasts. It has to be told: that is `cache`, in the [configuration](/reference/configuration/) of each model.
+
+## Which model answers
+
+The daemon first rules out the models that may not see the data ([confidentiality](/concepts/confidentiality/)) and those where the text surely does not fit. Among the rest, it prefers one that already has the text of that job at hand, and then the cheapest.
+
+A program never names a model. You decide which ones there are, in the [configuration](/reference/configuration/).
+
+## Whole or not at all
+
+A value reaches a model whole. If it fits in no model that the program may use, the step fails before any call. It is not cut in silence. For long texts, [go through them in parts](/guides/loops/).
+
+## Work at the same time
+
+The daemon never splits a job on its own. The program says it: `In parallel:` runs its lines together, and `For each …, up to 4 at once` runs several items together.
+
+## Settings
+
+They are in `[kernel]`: `multiprogramming`, `max_waiting` and `quantum_turns`. The [configuration reference](/reference/configuration/) has their defaults. For most uses the only value that matters is `concurrency`, in each model: how many requests your server handles at once.

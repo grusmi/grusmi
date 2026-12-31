@@ -1,0 +1,32 @@
+{
+  "driver": {
+    "command": "grusmi driver install ~/drivers/mail",
+    "output": "driver mail version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     (none)\n  operations:\n    mail.send (emit, public, effects, exports, destination to, mode send): Send a plain text email to an address the operator allowed\n      phrase: Send {text} to {to}\n      phrase: Send {text} to {to} about {subject}\n  binary:    mail\n  files:\n    0d6b1b933fc6  driver.toml\n    eeb5fe1848d5  mail\n  digest:    908a3d1c45012060db54d1c6879bae004dba050daa0c3cdf47642106e40ef1a2\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mail` at digest 908a3d1c4501? [y/N] y\ndriver mail approved\ndigest 908a3d1c45012060db54d1c6879bae004dba050daa0c3cdf47642106e40ef1a2",
+    "exit": 0
+  },
+  "node": {
+    "command": "grusmi node add mail.toml",
+    "output": "node mail (pending approval)\n  driver:              mail\n  class:               device\n  max confidentiality: confidential\n  settings:\n    ca_file = /home/you/.config/grusmi/ca.pem\n    confidential = true\n    from = kernel@example.com\n    server = localhost:8465\n    to = team@example.com\n  secrets:             smtp\n  network:             localhost:8465 (private) (from server)\n  paths:               /home/you/.config/grusmi/ca.pem\n  digest:              a82f929e13df2e9c393c810c1d90ee39ceef5abb5abe6f666cb05716642325b7\n  requested by:        uid 1000 running /home/you/bin/grusmi\n\nAdd node `mail` at digest a82f929e13df? [y/N] y\nnode mail approved\ndigest a82f929e13df2e9c393c810c1d90ee39ceef5abb5abe6f666cb05716642325b7",
+    "exit": 0
+  },
+  "missing-share": {
+    "command": "grusmi program install missing-share.grus",
+    "output": "error[E_DAEMON]: line 5 sends reports/week.txt to team@example.com; add: Share reports/week.txt with team@example.com",
+    "exit": 1
+  },
+  "run": {
+    "command": "grusmi run share/share.grus",
+    "output": "instructions:\n|    Goal: Send the weekly report to the team\n| 5  Read reports/week.txt, into report\n| 6  Sum up {report} in five lines, into summary\n| 7  Send {summary} to team@example.com about \"Weekly report\"\n| 8  Return summary\n\nprogram share (pending approval)\n  digest: c0f803e18abec4e8ae79a8dc66ebef480514842a6bd6b20f418636d95d03c425\n  does:\n    observe  fs.read in reports/week.txt    line 5\n    emit     mail.send to team@example.com  line 7\n    in one run: at most 1 message to team@example.com\n  data that leaves:\n    CONFIDENTIAL  reports/week.txt to team@example.com, untrusted  line 7\n                  allowed by: Share reports/ with team@example.com\n    public        model to team@example.com, untrusted             line 7\n    warning: what goes to team@example.com is mixed with untrusted text\n  models:\n    line 6  only thinks\n\nInstall program `share` at digest c0f803e18abe? [y/N] y\nshare  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   Read reports/week.txt                                     → \"Sales rose 4 percent. One oven failed o…\"          0.0 s\n  ✓ L6   Sum up {report} in five lines                             → \"Sales rose. One oven failed and was rep…\"  model   0.0 s\n  ✓ L7   Send {summary} to team@example.com about \"Weekly report\"  → \"sent 45 bytes to team@example.com\"                 0.1 s\nSales rose. One oven failed and was repaired.\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "sent": {
+    "command": "cat sent.txt",
+    "output": "From: kernel@example.com\nTo: team@example.com\nSubject: Weekly report\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 7bit\nMIME-Version: 1.0\n\nSales rose. One oven failed and was repaired.",
+    "exit": 0
+  },
+  "wrong-address": {
+    "command": "grusmi program install eva.grus",
+    "output": "error[E_DAEMON]: line 7: the node `mail` does not admit eva@example.com for `mail.send`: its operator can add it to the setting `to`",
+    "exit": 1
+  }
+}

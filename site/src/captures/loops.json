@@ -1,0 +1,17 @@
+{
+  "run": {
+    "command": "grusmi run collect/collect.grus --input tag=orders",
+    "output": "instructions:\n|     Goal: Keep one short line about every note\n|     Input tag (public): one of orders, visits, other, as one of orders, visits or other\n| 5   List the files in inbox/, as a list of file name, into files\n| 6   For each name in {files}, up to 2 at once, collecting line into lines:\n| 7     Read inbox/{name}, into note\n| 8     Say in one line what {note} asks for, into line\n| 9   Save {lines} to lists/{tag}.json\n| 10  Return lines\n\nprogram collect (pending approval)\n  digest: 9d51c64c361896b295ee2da8f7bb038825aed642774248b6de155eb92dd95a22\n  does:\n    observe  fs.list in inbox/   line 5\n    observe  fs.read in inbox/   line 7, which repeats for each item\n    change   fs.write in lists/  line 9\n  public inputs: tag\n  data that leaves: none\n  models:\n    line 8  only thinks, repeats for each item\n\nInstall program `collect` at digest 9d51c64c3618? [y/N] y\ncollect  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   List the files in inbox/              → \"ana.txt eva.txt luis.txt\"                     0.0 s\n  ✓ L6   For each name in {files}              3 of 3\n  ✓ L7   Read inbox/{name}                     → \"Two boxes of yeast, please. \"                 0.0 s\n  ✓ L8   Say in one line what {note} asks for  → \"Luis orders two boxes of yeast.\"      model   0.1 s\n  ✓ L9   Save {lines} to lists/{tag}.json      → \"wrote 95 bytes to lists/orders.json\"          0.0 s\n[\"Ana orders forty sacks of flour.\",\"Eva asks for a refund.\",\"Luis orders two boxes of yeast.\"]\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "trace": {
+    "command": "grusmi job trace 1",
+    "output": "L5  ✓ List the files in inbox/ → \"ana.txt eva.txt luis.txt\" · 0.0 s · $0.0000 · untrusted data\n    call fs.list inbox/\nL7  ✓ Read inbox/{name} (item 1 of 3) → \"Forty sacks of flour for Thursday. \" · 0.0 s · $0.0000 · untrusted data\n    call fs.read inbox/ana.txt\nL7  ✓ Read inbox/{name} (item 2 of 3) → \"The bread arrived cold and late. I want…\" · 0.0 s · $0.0000 · untrusted data\n    call fs.read inbox/eva.txt\nL8  ✓ Say in one line what {note} asks for (item 1 of 3) → \"Ana orders forty sacks of flour.\" · model · 0.0 s · $0.0000 · untrusted data\n    turn 0 on model · 240 tokens · $0.0000\nL8  ✓ Say in one line what {note} asks for (item 2 of 3) → \"Eva asks for a refund.\" · model · 0.0 s · $0.0000 · untrusted data\n    turn 1 on model · 240 tokens · $0.0000\nL7  ✓ Read inbox/{name} (item 3 of 3) → \"Two boxes of yeast, please. \" · 0.0 s · $0.0000 · untrusted data\n    call fs.read inbox/luis.txt\nL8  ✓ Say in one line what {note} asks for (item 3 of 3) → \"Luis orders two boxes of yeast.\" · model · 0.0 s · $0.0000 · untrusted data\n    turn 2 on model · 240 tokens · $0.0000\nL9  ✓ Save {lines} to lists/{tag}.json → \"wrote 95 bytes to lists/orders.json\" · 0.0 s · $0.0000 · untrusted data\n    call fs.write lists/orders.json\ntotal: done · 720 tokens · 3 turns · 8 calls · $0.0000 → \"[\"Ana orders forty sacks of flour.\",\"Ev…\"",
+    "exit": 0
+  },
+  "file": {
+    "command": "cat ~/.local/share/grusmi/files/lists/orders.json",
+    "output": "[\"Ana orders forty sacks of flour.\",\"Eva asks for a refund.\",\"Luis orders two boxes of yeast.\"]",
+    "exit": 0
+  }
+}

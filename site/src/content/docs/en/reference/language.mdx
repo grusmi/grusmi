@@ -1,0 +1,153 @@
+---
+title: The language
+description: Every line that a program can have, its types and its limits.
+---
+
+import Program from '../../../../components/Program.astro';
+import Refused from '../../../../components/Refused.astro';
+
+A program is a text file ending in `.%extension%`. Its words are in English. What you ask a model can be in any language. The compiler gives the same result every time and does not use a model.
+
+## Layout
+
+- One line, one step. Blank lines do not count.
+- Blocks are indented with two spaces. Tabs are not allowed.
+- A line that ends with a comma continues on the next one if that one is indented more.
+- There are no comments.
+
+## Header
+
+It goes at the start, in this order: `Program`, `Goal:`, and then any `Input`, `Share` and `Allow` lines.
+
+| Line | What it does |
+|---|---|
+| `Program <name>` | The name: lowercase letters, digits, `_` and `-` |
+| `Goal: <text>` | Optional. What the program is for, up to 500 characters. Every thinking line receives it; an agent does not |
+| `Input <name>: <type or description>` | A value given when it runs. It is confidential |
+| `Input <name> (public): …` | The same, but public |
+| `Share <source> with <destination>` | Lets confidential data out. See [confidentiality](/concepts/confidentiality/) |
+| `Allow <part> to <permission>` | Lets a part by someone else do one thing, to whom and how much. See [parts](/guides/parts/#parts-by-others) |
+
+## Variables
+
+`into <name>` keeps the result of a line. `{name}` puts it in another. Names use lowercase letters, digits and `_`.
+
+A variable that does not exist does not compile:
+
+<Refused name="unknown-name" />
+
+And neither does one that nobody uses. It is usually a pair of forgotten braces:
+
+<Refused name="unused-name" />
+
+## Actions
+
+The daemon runs them, without a model.
+
+| Line | Needs |
+|---|---|
+| `Read <path>, into <name>` | A file node |
+| `Read <path>, as an image, into <name>` | A file node, and a model that accepts images |
+| `List the files in <folder>, into <name>` | A file node |
+| `Save <content> to <path>` | A file node |
+| `Copy <folder>, into <name>` | A file node |
+| `Compare {<copy>} with <folder>, into <name>` | A file node |
+| `Fetch <url>, into <name>` | A node with the `http` driver |
+| `Run <command> on {<data>}, into <name>` | A [command](/guides/commands/) of yours |
+| `Send <text> to <address>` | A node with the `mail` driver |
+| `Send <text> to <address> about <subject>` | The same |
+| `Tell the operator <text>` | Nothing |
+| `Ask the operator <question>, into <name>` | Nothing |
+
+Each driver can add its own. A line whose first word is `Read`, `Save`, `Fetch`, `Run`, `Send` or `Copy` is always an action: if it does not fit, it does not compile.
+
+## Lines for a model
+
+| Line | What it does |
+|---|---|
+| `Decide <question>: <a>, <b> or <c>, into <name>` | Chooses one of those options |
+| Any other text | An instruction for the model. It gives text, or the type after `as` |
+
+## Agents
+
+```program fragment
+Agent using notes/ to change, up to 12 actions and 5 minutes, into done:
+  Put every note about the same person in one file named after that person.
+```
+
+`Agent using <resource> [to <mode>], …, up to <limit>[, as <type>][, into <name>]:` and, below, its objective. See [agents](/guides/agents/).
+
+## Conditions
+
+```program fragment
+If kind is problem:
+  If rating urgency is 4 or more:
+    Tell the operator {rating}
+Otherwise:
+  Save {products} to sorted/{file}
+```
+
+You can compare with a word, with `yes` or `no`, with a number or with `<number> or more`. For a value with fields, name the field: `rating urgency`. What a branch creates ends with it.
+
+## Loops and work at once
+
+| Line | What it does |
+|---|---|
+| `For each <item> in {<list>}:` | Repeats the block for each item |
+| `For each part of {<text>}:` | Repeats it for each part of a long text |
+| `…, up to 4 at once` | Several items together, 16 at most |
+| `…, up to 20 messages` | Required if the loop sends |
+| `…, collecting <variable> into <list>` | Joins what each item created, in order |
+| `In parallel:` | Runs its lines together |
+
+`In parallel` takes instructions, actions and agents, but not `Decide`:
+
+<Refused name="decide-in-parallel" />
+
+## Parts
+
+| Line | Where | What it does |
+|---|---|---|
+| `To <phrase>` | First line of a part | The phrase that the part teaches, with a `{name}` for each input |
+| `<Phrase>, using <path>` | In the program | Runs the lines of the part |
+| `<Phrase>, using <path>, into <name>` | In the program | The same, and keeps what it returns |
+
+A part is a file in the folder of the program: `./classify` is `classify.%extension%`, and `ana/polite-reply` is `ana/polite-reply.%extension%`. After `To` come its `Input` lines and its steps. See [parts](/guides/parts/).
+
+## The end
+
+`Return <name>` gives the result. It can also return a text between quotes. Nothing can go after it in its block. If a program returns something that is not text, every path has to end with a `Return` of the same type.
+
+## Types
+
+They go after `as`, or in an input.
+
+| Type | Example |
+|---|---|
+| Text | `text` |
+| Name of a file | `a file name` |
+| Whole number | `an integer`, `an integer from 1 to 5` |
+| Number | `a number`, `a number from 0 to 1.5` |
+| Yes or no | `yes or no` |
+| One of several | `one of lima, quito` |
+| List | `a list of text`, `a list of file names` |
+| With fields | `a rating with urgency from 1 to 5 and reason` |
+
+A field without a type is text. For another type, write it in parentheses: `wind (number)`. A list cannot contain objects, and a field cannot be an object.
+
+<Refused name="wrong-type" />
+
+An answer from a model that does not have the type is sent back, twice at most. What a file, a site or a command gives is read strictly: it has to be, whole, a value of that type.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Items in a loop | 1,000 |
+| Items at once | 16 |
+| Part of a long text | 24,000 characters |
+| Output of a command | 1 MiB |
+| Image | 8 MiB, in PNG, JPEG or WebP |
+| `Goal` | 500 characters |
+| Parts of a program | 64, of up to 64 KiB each |
+| File of a program | 1 MiB and 100,000 lines, without hidden characters |

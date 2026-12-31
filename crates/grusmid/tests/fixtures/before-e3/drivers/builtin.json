@@ -1,0 +1,14 @@
+[
+  {
+    "name": "files",
+    "digest": "80c5bc10f84361d3751076740e3511c9c897a27808b3abfd90bb8a840956b4e8"
+  },
+  {
+    "name": "http",
+    "digest": "d95188af37f6d4bbe1a3b966eba3ce5c1e79a9b5340231cc5b269a4f8d421bee"
+  },
+  {
+    "name": "openai",
+    "digest": "241f3da3cacf69980f87281b58a287276aaeb2d5d6a3564f70f8b2ced55ae56e"
+  }
+]

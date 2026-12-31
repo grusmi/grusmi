@@ -1,0 +1,58 @@
+---
+source: 'e5eea2a2e42a'
+title: Aprobaciones
+description: Qué apruebas, cuándo se te pregunta y qué pasa cuando algo cambia.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+Apruebas tres clases de cosas, una vez cada una: **drivers**, **nodos** y **programas**. Después, un programa se ejecuta sin preguntar. Lo que se sale de sus permisos se bloquea, y tampoco se te pregunta.
+
+Demasiadas preguntas enseñan a decir que sí sin leer. Por eso hay una sola, en el momento en que hay algo que leer.
+
+## Qué ves
+
+<Terminal from="approvals/approve" />
+
+Primero van los textos: todas las instrucciones la primera vez, las que cambiaron después y, siempre, lo que escribieron otras personas. Luego va el resumen, justo encima de la pregunta: qué hace el programa, qué sale, qué usan sus modelos y qué cambió.
+
+Toda línea que empieza con `|` es texto del programa. Un programa no puede escribir una línea sin esa marca, así que nada de lo que diga puede pasar por el resumen.
+
+La aprobación está atada al **hash**, un número calculado a partir del contenido exacto. Si algo cambia, el hash cambia y la aprobación no vale.
+
+## Cuando un programa cambia
+
+Una versión nueva muestra la diferencia con la que aprobaste. Aquí solo cambió el archivo que se escribe:
+
+<Terminal from="approvals/difference" />
+
+También muestra cada instrucción que cambió, antes y después. Una frase nueva para un modelo no da más permisos, pero puede cambiar lo que hace el programa, así que léela.
+
+`--dry-run` muestra lo mismo sin preguntar y sin dejar nada pendiente.
+
+## Sin terminal
+
+Un script no tiene a quién preguntar. El comando termina con código 3 y da el hash. El mismo comando con `--digest <hash>` aprueba ese contenido y ningún otro.
+
+<Terminal from="first-run/digest" />
+
+Lo que espera una respuesta está en la bandeja, con el resumen de cada programa y el comando que muestra sus textos:
+
+<Terminal from="approvals/inbox" />
+
+## Cuando un programa pregunta
+
+Un programa solo le pregunta a una persona si una línea lo dice, con `Ask the operator`. El trabajo espera, sin ocupar lugar, hasta que alguien contesta:
+
+<Terminal from="approvals/question" />
+<Terminal from="approvals/answer" />
+
+La respuesta es confidencial, salvo que agregues `--public`.
+
+## Quién puede aprobar
+
+Quien llega al socket de control. Si el daemon se ejecuta con tu usuario, eso es cualquier proceso tuyo, y **también un agente que hayas lanzado**. Si te importa, usa el [servicio del sistema](/es/install/#como-servicio-del-sistema) y lanza los agentes con otro usuario.
+
+## Dar marcha atrás
+
+`%ctl% driver revoke <digest>` revoca un driver o un nodo. `%ctl% program remove <nombre>` quita un programa.

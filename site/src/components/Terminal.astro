@@ -1,0 +1,74 @@
+---
+interface Props {
+  from: string;
+  after?: string;
+  until?: string;
+}
+type Captured = Record<string, { command: string; output: string; exit: number }>;
+const captures = import.meta.glob<Captured>('../captures/*.json', { import: 'default', eager: true });
+
+const { from, after, until } = Astro.props;
+const [scenario = '', step = ''] = from.split('/');
+const captured = captures[`../captures/${scenario}.json`]?.[step];
+if (!captured) throw new Error(`there is no capture ${from}`);
+
+const lines = captured.output.split('\n');
+const find = (text: string) => {
+  const index = lines.findIndex((line) => line.includes(text));
+  if (index < 0) throw new Error(`${from} has no line with ${text}`);
+  return index;
+};
+const start = after ? find(after) : 0;
+const end = until ? find(until) : lines.length;
+const shown = lines.slice(start, end);
+
+const MARKS: [RegExp, string][] = [
+  [/^(\s*(?:L\d+\s+)?)(✓)/, 'done'],
+  [/^(\s*(?:L\d+\s+)?)(✗)/, 'stopped'],
+  [/^()(ok)(?= )/, 'done'],
+  [/^()(fail|error\[\w+\])/, 'stopped'],
+  [/^(\s*)(blocked:|leak blocked:|warning:|CONFIDENTIAL)/, 'stopped'],
+];
+const pieces = (line: string) => {
+  for (const [pattern, state] of MARKS) {
+    const found = line.match(pattern);
+    if (found) return { before: found[1], mark: found[2], state, rest: line.slice(found[0].length) };
+  }
+  return { before: line, mark: '', state: '', rest: '' };
+};
+const { t } = Astro.locals;
+---
+
+<site-terminal class="terminal not-content" data-command={captured.command}>
+  <div class="terminal-command">
+    <pre dir="ltr" translate="no"><code>{captured.command}</code></pre>
+    <button type="button" data-copied={t('terminal.copied')}>{t('terminal.copy')}</button>
+  </div>
+  {
+    captured.output && (
+      <div class="terminal-output" role="group" tabindex="0" aria-label={t('terminal.label', { command: captured.command, interpolation: { escapeValue: false } })}>
+        {start > 0 && <p>{t('terminal.shortened')}</p>}
+        <pre dir="ltr" translate="no"><code>{shown.map((line, index) => {
+          const { before, mark, state, rest } = pieces(line);
+          return <Fragment>{index > 0 && '\n'}{before}{mark && <span class={`mark-${state}`}>{mark}</span>}{rest}</Fragment>;
+        })}</code></pre>
+        {end < lines.length && <p>{t('terminal.shortened')}</p>}
+      </div>
+    )
+  }
+</site-terminal>
+
+<script>
+  class SiteTerminal extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector('button');
+      const label = button?.textContent ?? '';
+      button?.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(this.dataset.command ?? '');
+        button.textContent = button.dataset.copied ?? '';
+        setTimeout(() => (button.textContent = label), 2000);
+      });
+    }
+  }
+  customElements.define('site-terminal', SiteTerminal);
+</script>

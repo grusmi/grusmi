@@ -1,0 +1,11 @@
+---
+import { project } from '../lib/languages.mjs';
+import Symbol from './Symbol.astro';
+
+interface Props {
+  oneColor?: boolean;
+  stone?: boolean;
+}
+---
+
+<span class="wordmark" translate="no"><Symbol {...Astro.props} /><span>{project.name}</span></span>

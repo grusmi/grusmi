@@ -1,0 +1,20 @@
+---
+import { Code } from '@astrojs/starlight/components';
+import { basename, extname } from 'node:path';
+import { textOf } from '../lib/files';
+import { project } from '../lib/languages.mjs';
+
+interface Props {
+  src: string;
+}
+const { src } = Astro.props;
+const languages: Record<string, string> = {
+  [`.${project.extension}`]: 'program',
+  '.toml': 'toml',
+  '.py': 'python',
+  '.json': 'json',
+  '.rs': 'rust',
+};
+---
+
+<Code code={textOf(src)} lang={languages[extname(src)] ?? 'text'} title={basename(src)} />

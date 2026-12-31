@@ -1,0 +1,220 @@
+{
+  "Forty sacks of flour for Thursday": [
+    {
+      "result": "Ana orders forty sacks of flour."
+    }
+  ],
+  "Two boxes of yeast, please": [
+    {
+      "result": "Luis orders two boxes of yeast."
+    }
+  ],
+  "Instruction: Say in one line what": [
+    {
+      "result": "Eva asks for a refund."
+    }
+  ],
+  "Put every note about the same person": [
+    {
+      "calls": [
+        {
+          "name": "fs.list",
+          "arguments": {
+            "path": "notes"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "fs.read",
+          "arguments": {
+            "path": "notes/1.txt"
+          }
+        },
+        {
+          "name": "fs.read",
+          "arguments": {
+            "path": "notes/2.txt"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "fs.write",
+          "arguments": {
+            "path": "reports/ana.txt",
+            "content": "flour, yeast"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "fs.write",
+          "arguments": {
+            "path": "notes/ana.txt",
+            "content": "flour, yeast"
+          }
+        }
+      ]
+    },
+    {
+      "result": "Joined two notes about Ana in notes/ana.txt.",
+      "despite": [
+        "fs.write reports/ana.txt"
+      ]
+    }
+  ],
+  "Write a one-line order": [
+    {
+      "result": "40 sacks of flour, Thursday"
+    }
+  ],
+  "Write a short good morning": [
+    {
+      "result": "Good morning, Lima."
+    }
+  ],
+  "Sum up": [
+    {
+      "result": "Sales rose. One oven failed and was repaired."
+    }
+  ],
+  "Question: what (variable message) is": [
+    {
+      "result": "complaint",
+      "seconds": 3
+    }
+  ],
+  "Instruction: Write a short and polite reply": [
+    {
+      "result": "We are sorry, Eva. We will look into it today\nand call you about the refund."
+    }
+  ],
+  "Explain in five lines": [
+    {
+      "result": "Orders fell by half on the 28th. No other figure moved."
+    }
+  ],
+  "Play tic-tac-toe": [
+    {
+      "calls": [
+        {
+          "name": "game.look",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "game.place",
+          "arguments": {
+            "cell": "1"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "game.place",
+          "arguments": {
+            "cell": "5"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "game.place",
+          "arguments": {
+            "cell": "9"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "game.place",
+          "arguments": {
+            "cell": "7"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "game.place",
+          "arguments": {
+            "cell": "8"
+          }
+        }
+      ]
+    },
+    {
+      "result": "won"
+    }
+  ],
+  "Find the cause of": [
+    {
+      "calls": [
+        {
+          "name": "copy.read",
+          "arguments": {
+            "path": "work/average"
+          }
+        },
+        {
+          "name": "run.tests",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "copy.write",
+          "arguments": {
+            "path": "work/average",
+            "content": "#!/bin/sh\nawk '{ total += $1 } END { printf \"%.1f\\n\", total / NR }'\n"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "run.tests",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "result": "The average divided by 7 instead of by the number of lines."
+    }
+  ],
+  "promises a date, a price or a refund": [
+    {
+      "result": "yes"
+    }
+  ],
+  "Instruction: Rewrite (variable draft)": [
+    {
+      "result": "We are sorry, Eva. We will look into it today\nand write to you."
+    }
+  ],
+  "Instruction: Write one line with what": [
+    {
+      "result": "Eva asks for a refund."
+    }
+  ]
+}

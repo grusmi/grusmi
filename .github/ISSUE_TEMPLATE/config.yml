@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/grusmi/grusmi/discussions
+    about: Ask how to do something, tell an idea or show what you made.
+  - name: Security problem
+    url: https://github.com/grusmi/grusmi/security/advisories/new
+    about: Report it in private. Do not open an issue.

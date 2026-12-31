@@ -1,0 +1,33 @@
+[
+  { "key": "nav.start", "pages": ["what-it-is", "how-it-works", "install", "first-program"] },
+  {
+    "key": "nav.concepts",
+    "pages": [
+      "concepts/programs-and-permissions",
+      "concepts/jobs-and-processes",
+      "concepts/scheduler",
+      "concepts/models-and-nodes",
+      "concepts/confidentiality",
+      "concepts/approvals",
+      "concepts/log-and-restarts"
+    ]
+  },
+  {
+    "key": "nav.guides",
+    "pages": [
+      "guides/your-agent",
+      "guides/read-and-save",
+      "guides/loops",
+      "guides/agents",
+      "guides/parts",
+      "guides/commands",
+      "guides/mail",
+      "guides/schedules",
+      "guides/tests",
+      "guides/drivers"
+    ]
+  },
+  { "key": "nav.reference", "pages": ["reference/language", "reference/cli", "reference/configuration"] },
+  { "key": "nav.trust", "pages": ["security", "status"] },
+  { "key": "nav.project", "pages": ["project/community", "project/contributing", "project/style-guide", "project/translating"] }
+]

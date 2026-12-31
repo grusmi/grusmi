@@ -1,0 +1,7 @@
+---
+source: crates/grusmi-sim/tests/scenarios.rs
+expression: "format!(\"{}\\n{}\\n{}\", Summary::CSV_HEADER, free.csv_row(), held.csv_row())"
+---
+seed,jobs_arrived,jobs_done,jobs_failed,jobs_unfinished,throughput_per_hour,latency_p50_s,latency_p90_s,latency_p99_s,admission_wait_p50_s,mean_multiprogramming,core_occupancy,input_tokens,output_tokens,cached_tokens,cost_usd,swapin_tokens,swap_outs,jain_fairness,retries,budget_warnings
+7,24,24,0,0,7.606,1627.654,5942.237,6326.933,0.000,0.015,0.008,26537,6146,0,0.057,0,0,0.328,0,0
+7,24,24,0,0,3.003,11892.481,20709.853,20928.268,9729.450,0.006,0.003,26537,6146,0,0.057,0,0,0.328,0,0

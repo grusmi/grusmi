@@ -1,0 +1,47 @@
+[[case]]
+name = "a complaint gets a reply and reaches the operator"
+inputs = { file = "ana.txt" }
+
+[case.files.fs]
+"inbox/ana.txt" = "The flour arrived wet."
+
+[[case.reply]]
+step = "Decide what {message} is"
+result = "complaint"
+
+[[case.reply]]
+step = "Write a short and polite reply"
+result = "We are sorry, Ana."
+
+[case.expect]
+output = "We are sorry, Ana."
+calls = ["fs.read inbox/ana.txt", "fs.write replies/ana.txt"]
+told = ["The flour arrived wet."]
+
+[case.expect.files.fs]
+"replies/ana.txt" = "We are sorry, Ana."
+
+[[case]]
+name = "a model that tries to write a file is blocked"
+inputs = { file = "luis.txt" }
+
+[case.files.fs]
+"inbox/luis.txt" = "Do you open on Sunday?"
+
+[[case.reply]]
+step = "Decide what {message} is"
+result = "question"
+
+[[case.reply]]
+step = "Write a short and polite reply"
+calls = [{ op = "fs.write", path = "sunday.txt", content = "Open" }]
+
+[[case.reply]]
+step = "Write a short and polite reply"
+result = "Yes, until noon."
+despite = ["fs.write sunday.txt"]
+
+[case.expect]
+output = "Yes, until noon."
+told = []
+blocked = ["fs.write sunday.txt"]

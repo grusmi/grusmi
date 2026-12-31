@@ -1,0 +1,38 @@
+seed = 3
+duration = "24h"
+
+[arrivals]
+process = "poisson"
+rate_per_hour = 600
+max_jobs = 24
+
+[[job_mix]]
+weight = 1.0
+behavior = "check"
+
+[behaviors.check]
+instructions = [
+  { tool = "tests.run", out = "200..400", repeat = "2..2" },
+  { exit = true, out = "200..400" },
+]
+
+[tools."tests.run"]
+duration = { dist = "fixed", value = "2m" }
+result_tokens = "100..500"
+
+[operator]
+reply_delay = { dist = "fixed", value = "5m" }
+
+[[cores]]
+id = "solo"
+speed_tps = 40
+concurrency = 1
+cost = { input = 0.0, output = 0.0, cached_input = 0.0 }
+cache = { kind = "none" }
+
+[kernel]
+multiprogramming = 2
+counts_blocked = false
+quantum_turns = 4
+budget = { soft_tokens = 100000, hard_tokens = 150000 }
+swapper = { kind = "never" }

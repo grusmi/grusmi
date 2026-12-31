@@ -1,0 +1,6 @@
+Program return-in-loop
+
+List the files in notes/, as a list of file names, into files
+For each name in {files}:
+  Read notes/{name}, into note
+  Return note

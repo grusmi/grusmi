@@ -1,0 +1,44 @@
+---
+const t = (key: string) => Astro.locals.t(`turns.${key}` as 'turns.label');
+const moments = [
+  { name: 'asks', sends: 'a', a: ['order'], b: [] },
+  { name: 'waits', a: ['order', 'request'], b: ['order'] },
+  { name: 'other', sends: 'b', a: ['order', 'request'], b: ['order'] },
+  { name: 'back', sends: 'a', a: ['order', 'request', 'file'], b: ['order', 'answer'] },
+] as const;
+const programs = ['a', 'b'] as const;
+---
+
+<figure class="turns not-content">
+  <figcaption>{t('label')}</figcaption>
+  <ol role="list">
+    {
+      moments.map((moment) => {
+        const sends = 'sends' in moment ? moment.sends : undefined;
+        return (
+          <li>
+            <h3>{t(`${moment.name}.title`)}</h3>
+            <div class="turns-row">
+              <section class="turns-daemon">
+                <h4>{t('daemon')}</h4>
+                {programs.map((program) =>
+                  moment[program].length > 0 && (
+                    <div class="turns-context" data-sent={sends === program}>
+                      <strong>{t(program)}</strong>
+                      <ul role="list">{moment[program].map((piece) => <li>{t(`piece.${piece}`)}</li>)}</ul>
+                    </div>
+                  ),
+                )}
+              </section>
+              <p class="turns-passes" data-idle={!sends}>{t(sends ? `sends.${sends}` : 'sends.nothing')}</p>
+              <section class="turns-model" data-idle={!sends}>
+                <h4>{t('model')}</h4>
+                <p>{t(`${moment.name}.model`)}</p>
+              </section>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ol>
+</figure>

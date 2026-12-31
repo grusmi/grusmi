@@ -1,0 +1,80 @@
+[commands.forecast]
+phrase = "Run forecast for {city}"
+confidential = false
+
+[nodes.mail]
+confidential = false
+
+[[nodes.mail.ops]]
+name = "send"
+class = "emit"
+mode = "send"
+exports = true
+destinations = ["to"]
+phrases = ["Send {text} to {to}"]
+
+[[case]]
+name = "heavy rain warns the team"
+inputs = { city = "caracas" }
+
+[[case.command]]
+name = "forecast"
+output = "{\"rain\": 80, \"wind\": 24.5}"
+
+[[case.reply]]
+step = "Write a short warning"
+result = "Heavy rain today: move the work indoors."
+
+[[case.answer]]
+op = "mail.send"
+text = "sent 40 bytes to team@example.com"
+
+[case.expect]
+output = { rain = 80, wind = 24.5 }
+calls = ["run.forecast", "mail.send"]
+told = []
+
+[[case]]
+name = "a dry day asks no model and writes to nobody"
+inputs = { city = "lima" }
+
+[[case.command]]
+name = "forecast"
+output = "{\"rain\": 5, \"wind\": 11}"
+
+[case.expect]
+output = { rain = 5, wind = 11 }
+calls = ["run.forecast"]
+skipped = ["Write a short warning", "Send"]
+
+[[case]]
+name = "a forecast that is not one fails its line"
+inputs = { city = "madrid" }
+
+[[case.command]]
+name = "forecast"
+output = "{\"rain\": 180, \"wind\": 11}"
+
+[case.expect]
+status = "failed"
+failure_contains = "line 5"
+
+[[case]]
+name = "a warning that may not have arrived fails the job"
+inputs = { city = "caracas" }
+
+[[case.command]]
+name = "forecast"
+output = "{\"rain\": 80, \"wind\": 24.5}"
+
+[[case.reply]]
+step = "Write a short warning"
+result = "Heavy rain today: move the work indoors."
+
+[[case.answer]]
+op = "mail.send"
+error = "EINTR: the server did not confirm the message; it may have taken effect"
+
+[case.expect]
+status = "failed"
+failure_contains = "it may have taken effect"

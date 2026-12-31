@@ -1,0 +1,10 @@
+Program collect
+Goal: Keep one short line about every note
+Input tag (public): one of orders, visits, other
+
+List the files in inbox/, as a list of file names, into files
+For each name in {files}, up to 2 at once, collecting line into lines:
+  Read inbox/{name}, into note
+  Say in one line what {note} asks for, into line
+Save {lines} to lists/{tag}.json
+Return lines

@@ -1,0 +1,31 @@
+[nodes.fs]
+confidential = true
+
+[nodes.mail]
+confidential = true
+
+[[nodes.mail.ops]]
+name = "send"
+class = "emit"
+mode = "send"
+exports = true
+destinations = ["to"]
+phrases = ["Send {text} to {to} about {subject}"]
+
+[[case]]
+name = "the summary is sent once"
+
+[case.files.fs]
+"reports/week.txt" = "Sales rose. One oven failed."
+
+[[case.reply]]
+step = "Sum up"
+result = "Sales rose; one oven failed."
+
+[[case.answer]]
+op = "mail.send"
+text = "sent 28 bytes to team@example.com"
+
+[case.expect]
+output = "Sales rose; one oven failed."
+calls = ["fs.read reports/week.txt", "mail.send"]

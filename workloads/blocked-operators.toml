@@ -1,0 +1,39 @@
+seed = 7
+duration = "48h"
+
+[arrivals]
+process = "poisson"
+rate_per_hour = 12
+max_jobs = 24
+
+[[job_mix]]
+weight = 1.0
+behavior = "ask"
+
+[behaviors.ask]
+instructions = [
+  { tool = "fs.read", out = "100..200" },
+  { ask_human = 1.0, out = "20..40" },
+  { exit = true, out = "50..100" },
+]
+
+[tools."fs.read"]
+duration = { dist = "fixed", value = "1s" }
+result_tokens = "100..200"
+
+[operator]
+reply_delay = { dist = "lognormal", median = "30m", p90 = "90m" }
+
+[[cores]]
+id = "solo"
+speed_tps = 50
+concurrency = 2
+cost = { input = 1.0, output = 5.0, cached_input = 0.1 }
+cache = { kind = "none" }
+
+[kernel]
+multiprogramming = 2
+counts_blocked = false
+quantum_turns = 4
+budget = { soft_tokens = 100000, hard_tokens = 150000 }
+swapper = { kind = "never" }

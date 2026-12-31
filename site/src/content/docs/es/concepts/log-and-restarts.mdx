@@ -1,0 +1,44 @@
+---
+source: '11a166f968d6'
+title: El registro y los reinicios
+description: Qué anota el daemon, cómo leerlo y qué pasa con un trabajo cuando el daemon se detiene a mitad.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+El daemon anota cada operación en un registro antes de llevarla a cabo. Sirve para dos cosas: saber qué pasó y seguir después de un reinicio.
+
+## Leer qué pasó
+
+<Terminal from="agents/trace" />
+
+Ves cada paso, cada llamada a un modelo, cada acción y cada bloqueo, con su motivo. `untrusted data` marca los pasos que usaron texto de fuera.
+
+`%ctl% job trace <n> --raw` da las líneas del registro tal como son, para que las lea otro programa.
+
+## Si el daemon se detiene a mitad
+
+Este es un trabajo que espera a su modelo, y un daemon al que matan sin avisar:
+
+<Terminal from="restart/before" />
+<Terminal from="restart/kill" />
+<Terminal from="restart/gone" />
+<Terminal from="restart/start" />
+
+El trabajo sigue donde estaba y termina:
+
+<Terminal from="restart/output" />
+
+Lo que ya estaba hecho no se repite. Lo que quedó a medias depende de su clase:
+
+| Qué estaba en marcha | Qué pasa |
+|---|---|
+| Preguntar a un modelo, leer, un comando en un contenedor | Se hace otra vez |
+| Algo con efectos, como escribir un archivo | El trabajo espera a que digas si se repite |
+| Enviar un mensaje | Lo mismo, y la pregunta avisa de que puede haber llegado ya |
+
+## Qué guarda el registro
+
+Tiene el contenido de tus datos: lo que se leyó y lo que respondió el modelo. Trata la carpeta `%stateDir%` como tratas esos datos.
+
+También crece. Los archivos de cada trabajo no se borran solos, y el registro completo se mantiene en memoria mientras el daemon está en marcha. Mira [las limitaciones conocidas](/es/status/).

@@ -1,0 +1,29 @@
+{
+  "launch": {
+    "command": "for i in 1 2 3 4; do grusmi run customers --input file=eva.txt --detach; done",
+    "output": "job 1 started (customers at 19c6959a0ed3)\nnext: grusmi watch 1\njob 2 started (customers at 19c6959a0ed3)\nnext: grusmi watch 2\njob 3 started (customers at 19c6959a0ed3)\nnext: grusmi watch 3\njob 4 started (customers at 19c6959a0ed3)\nnext: grusmi watch 4",
+    "exit": 0
+  },
+  "ps": {
+    "live": true,
+    "command": "grusmi ps",
+    "output": "JOB   STATE        AGE     TOKENS  CALLS    COST  FAULTS CORE           TITLE\n1     calling       0s     0/200k      1       -       - model          customers\n2     ready         0s     0/200k      1       -       - -              customers\n3     queued        0s          0      0       -       - -              customers\n4     queued        0s          0      0       -       - -              customers\n\nCORE           SIZE   STATE    LOAD   CONTEXT INPUT\nmodel          small  online   1/1      32768 0\n\nPID   PPID  JOB   KIND     STATE      PROGRAM        TOKENS\n1     -     1     process  calling    customers           0\n3     -     2     process  ready      customers           0",
+    "exit": 0
+  },
+  "kill": {
+    "command": "grusmi job kill 4",
+    "output": "job 4 killed",
+    "exit": 0
+  },
+  "output": {
+    "command": "grusmi job output 2",
+    "output": "We are sorry, Eva. We will look into it today\nand call you about the refund.\njob 2: done\nfiles: /home/you/.local/share/grusmi/jobs/2",
+    "exit": 0
+  },
+  "after": {
+    "live": true,
+    "command": "grusmi ps",
+    "output": "JOB   STATE        AGE     TOKENS  CALLS    COST  FAULTS CORE           TITLE\n1     done          6s   480/200k      5       -       - -              customers\n2     done          6s   480/200k      5       -       - -              customers\n3     calling       6s     0/200k      1       -       - model          customers\n4     killed        6s          0      0       -       - -              customers\n\nCORE           SIZE   STATE    LOAD   CONTEXT INPUT\nmodel          small  online   1/1      32768 0\n\nPID   PPID  JOB   KIND     STATE      PROGRAM        TOKENS\n9     -     3     process  calling    customers           0",
+    "exit": 0
+  }
+}

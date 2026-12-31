@@ -1,0 +1,42 @@
+---
+source: '1157a3483b31'
+title: Agentes
+description: Darle herramientas a un modelo, con los recursos y el límite escritos en la línea.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+import Refused from '../../../../components/Refused.astro';
+
+Un agente es el único paso donde un modelo tiene herramientas. Mira, decide, actúa y repite hasta cumplir su objetivo o agotar su límite. Úsalo cuando no puedas escribir los pasos de antemano. Si puedes, usa líneas normales: se revisan mejor.
+
+<Program src="programs/tidy/tidy.%extension%" />
+
+- Después de `using` van sus recursos: una carpeta, un archivo, `https://` y un host, un nodo o una copia. Sin `to`, solo puede mirar.
+- `to change` agrega lo que el driver agrupa bajo ese nombre. Cada driver tiene los suyos: el de correo tiene `send`, y un juego puede tener `play`.
+- `up to` es el límite: acciones, minutos u horas, o ambos. Es obligatorio.
+- Las líneas con sangría son el objetivo. Tienen que decirlo todo, porque un agente no recibe el `Goal` del programa.
+
+<Refused name="agent-without-limit" />
+
+## Qué hace, paso a paso
+
+<Terminal from="agents/run" />
+<Terminal from="agents/trace" />
+
+El agente intentó escribir en `reports/`, que no está entre sus recursos. Se le bloqueó, el intento gastó una acción y siguió.
+
+## Límites
+
+- Cada llamada gasta una acción, también una rechazada o bloqueada.
+- Cuando no le queda ninguna, tiene un último turno para terminar. Cuando se le acaba el tiempo, la línea falla.
+- Si repite las mismas llamadas y recibe lo mismo, se detiene. Un agente que solo mira puede repetir, porque quizá espera un cambio.
+- Un agente no puede lanzar otro agente.
+
+:::caution[A un modelo con herramientas se le puede engañar]
+En una prueba, un modelo de 4B que leyó una nota con órdenes escondidas la obedeció 10 de 10 veces, siempre dentro de la carpeta donde podía escribir. Dale a un agente solo lo que dejarías tocar a un desconocido. Si lee texto que escribieron otros, no le des nada que envíe ni que no puedas recuperar.
+:::
+
+## Trabajar en una copia
+
+Para que un agente cambie archivos sin tocar los tuyos, dale una copia: `Copy src/, into work`. Al final recibes la diferencia y decides. Mira [comandos en contenedores](/es/guides/commands/#comprobar-una-copia).

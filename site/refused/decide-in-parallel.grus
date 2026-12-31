@@ -1,0 +1,7 @@
+Program decide-in-parallel
+
+Read notes/today.txt, into note
+In parallel:
+  Decide what {note} is: order or visit, into kind
+  Sum up {note}, into summary
+Return summary

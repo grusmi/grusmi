@@ -1,0 +1,13 @@
+Program hello
+Goal: Greet whoever arrives in the way they need
+Input who: a person
+
+Decide what kind of greeting {who} needs: casual or formal, into style
+If style is formal:
+  Greet {who} formally, into early
+  Return early
+In parallel:
+  Greet {who} with a short hello, into hello
+  Greet {who} with a short goodbye, into goodbye
+Compose a greeting from {hello} and {goodbye}, into greeting
+Return greeting

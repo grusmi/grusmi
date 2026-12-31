@@ -1,0 +1,71 @@
+---
+source: 'af91b9355b2c'
+title: Modelos y nodos
+description: Cómo conectar modelos y dispositivos, qué declara un nodo y qué drivers existen.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+Un **driver** es código que sabe hablar con un tipo de cosa: un proveedor de modelos, un sitio web, un servidor de correo. Un **nodo** es un driver con ajustes: este modelo, aquella carpeta. Los programas usan nodos.
+
+<Terminal from="first-run/nodes" />
+
+Hoy hay dos clases de nodo:
+
+- **`core`**: un modelo que puede ejecutar pasos.
+- **`device`**: todo lo demás.
+
+## Drivers que existen
+
+| Driver | Clase | Para qué |
+|---|---|---|
+| `openai` | core | Servidores compatibles con la API de OpenAI, como Ollama |
+| `gemini` | core | La API de Google |
+| `anthropic` | core | La API de Anthropic |
+| `files` | device | Una carpeta. Es parte del daemon |
+| `run` | device | [Comandos en contenedores](/es/guides/commands/). Es parte del daemon |
+| `http` | device | `Fetch`, desde los hosts que tú listas |
+| `mail` | device | [Enviar correo](/es/guides/mail/) |
+
+Los modelos reales probados hasta ahora están en el [estado del proyecto](/es/status/). Para cualquier otra cosa, puedes [escribir un driver](/es/guides/drivers/).
+
+## Agregar un modelo
+
+Un nodo va en `daemon.toml`, o en su propio archivo con `%ctl% node add`. Este usa un servidor de la misma máquina:
+
+```toml
+[[nodes]]
+name = "local"
+driver = "openai"
+class = "core"
+max_confidentiality = "confidential"
+
+[nodes.settings]
+base_url = "http://localhost:11434/v1"
+model = "qwen3:4b-instruct"
+
+[nodes.core]
+context_window = 32768
+concurrency = 1
+```
+
+- `max_confidentiality` dice hasta dónde confías tus datos a ese servidor. No tiene valor por defecto: tienes que decidirlo.
+- `context_window` tiene que ser la ventana real de tu servidor. El daemon la usa para saber qué cabe.
+- `[nodes.core]` es obligatorio, aunque esté vacío.
+
+## Claves
+
+Una clave nunca se escribe en un nodo ni en un programa. El nodo nombra un secreto, y el secreto dice de dónde leerlo:
+
+```toml
+[secrets.cloud]
+from_file = "%configPath%/cloud-key"
+```
+
+Solo el driver recibe la clave. El modelo y el programa nunca la ven.
+
+## Un nodo dice a dónde puede llegar
+
+<Terminal from="first-run/node" />
+
+La red de un driver pasa por el daemon, que solo le deja llegar a las direcciones de su nodo. Aquí salen de `base_url`. Un servidor de tu red local hay que declararlo, por ejemplo `network = ["models.lan:11434/private"]`. `%ctl% doctor` te da la línea exacta cuando falta.

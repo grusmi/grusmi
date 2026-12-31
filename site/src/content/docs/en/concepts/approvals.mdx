@@ -1,0 +1,57 @@
+---
+title: Approvals
+description: What you approve, when you are asked, and what happens when something changes.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+You approve three kinds of thing, once each: **drivers**, **nodes** and **programs**. After that, a program runs without asking. What falls outside its permissions is blocked, and you are not asked about it.
+
+Too many questions teach people to say yes without reading. That is why there is only one, at the moment when there is something to read.
+
+## What you see
+
+<Terminal from="approvals/approve" />
+
+First come the texts: every instruction the first time, those that changed later, and always what others wrote. Then comes the summary, right above the question: what the program does, what leaves, what its models use and what changed.
+
+Every line that starts with `|` is text of the program. A program cannot write a line without that mark, so nothing it says can pass for the summary.
+
+The approval is tied to the **digest**, a number computed from the exact content. If anything changes, the digest changes and the approval is not valid.
+
+## When a program changes
+
+A new version shows the difference with the one you approved. Here only the file to write has changed:
+
+<Terminal from="approvals/difference" />
+
+It also shows every instruction that changed, before and after. A new sentence for a model gives no new permission, but it can change what the program does, so read it.
+
+`--dry-run` shows the same without asking and without leaving anything pending.
+
+## Without a terminal
+
+A script has nobody to ask. The command ends with code 3 and gives the digest. The same command with `--digest <hash>` approves that content and no other.
+
+<Terminal from="first-run/digest" />
+
+What waits for an answer is in the inbox, with the summary of each program and the command that shows its texts:
+
+<Terminal from="approvals/inbox" />
+
+## When a program asks
+
+A program asks a person only if a line says so, with `Ask the operator`. The job waits, and takes no room, until someone answers:
+
+<Terminal from="approvals/question" />
+<Terminal from="approvals/answer" />
+
+The answer is confidential, unless you add `--public`.
+
+## Who can approve
+
+Whoever reaches the control socket. If the daemon runs as you, that is any process of yours, and **that includes an agent that you run**. If this matters to you, use the [system service](/install/#as-a-system-service) and run agents with another user.
+
+## Take it back
+
+`%ctl% driver revoke <digest>` revokes a driver or a node. `%ctl% program remove <name>` removes a program.

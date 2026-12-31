@@ -1,0 +1,69 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start",
+  "steps": [
+    {
+      "id": "request",
+      "run": "cd ~/programs && %ctl% run ask/ask.%extension% --json",
+      "shown": "%ctl% run ask/ask.%extension% --json",
+      "exit": 3
+    },
+    {
+      "id": "inbox",
+      "run": "%ctl% inbox"
+    },
+    {
+      "id": "approve",
+      "run": "cd ~/programs && %ctl% program install ask/ask.%extension%",
+      "shown": "%ctl% program install ask/ask.%extension%",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "detach",
+      "run": "%ctl% run ask --detach"
+    },
+    {
+      "run": "sleep 1"
+    },
+    {
+      "id": "question",
+      "run": "%ctl% inbox"
+    },
+    {
+      "id": "answer",
+      "run": "%ctl% inbox answer %entry% Thursday",
+      "values": {
+        "entry": "%ctl% inbox | awk '/^question/ {print $1}'"
+      }
+    },
+    {
+      "run": "sleep 1"
+    },
+    {
+      "id": "output",
+      "run": "%ctl% job output 1"
+    },
+    {
+      "run": "sed 's#orders/sent.txt#orders/week.txt#' ~/programs/ask/ask.%extension% > ~/programs/ask/new.%extension% && mkdir -p ~/programs/v2 && mv ~/programs/ask/new.%extension% ~/programs/v2/ask.%extension%"
+    },
+    {
+      "id": "difference",
+      "run": "cd ~/programs && %ctl% program install v2/ask.%extension%",
+      "shown": "%ctl% program install v2/ask.%extension%",
+      "answers": [
+        "n"
+      ],
+      "exit": 3
+    },
+    {
+      "id": "dry-run",
+      "run": "cd ~/programs && %ctl% program install v2/ask.%extension% --dry-run",
+      "shown": "%ctl% program install v2/ask.%extension% --dry-run"
+    },
+    {
+      "id": "answer-help",
+      "run": "%ctl% inbox answer --help"
+    }
+  ]
+}

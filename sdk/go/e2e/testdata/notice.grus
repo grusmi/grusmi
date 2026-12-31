@@ -1,0 +1,7 @@
+Program notice
+Goal: Let the operator know who arrived
+Input who: a person
+
+Tell the operator {who}
+Tell the operator "that is all"
+Return who

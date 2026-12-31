@@ -1,0 +1,11 @@
+[[case]]
+name = "a complaint is saved and told"
+inputs = { message = "The flour arrived wet.", file = "ana.txt" }
+
+[[case.reply]]
+step = "Write one line"
+result = "Ana wants a refund for wet flour."
+
+[case.expect]
+calls = ["fs.write complaints/ana.txt"]
+told = ["Ana wants a refund for wet flour."]

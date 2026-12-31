@@ -1,0 +1,48 @@
+[[case]]
+name = "an urgent problem reaches the operator"
+inputs = { file = "1.txt" }
+
+[case.files.fs]
+"inbox/1.txt" = "The oven stopped and we open in an hour."
+
+[[case.reply]]
+step = "Decide what"
+result = "problem"
+
+[[case.reply]]
+step = "Rate"
+result = { urgency = 5, reason = "they open in an hour" }
+
+[[case.reply]]
+step = "Name the products"
+result = ["oven"]
+
+[case.expect]
+output = { urgency = 5, reason = "they open in an hour" }
+skipped = ["Save {products}"]
+
+[[case]]
+name = "a thank-you note is only sorted"
+inputs = { file = "2.txt" }
+
+[case.files.fs]
+"inbox/2.txt" = "Great bread, thank you."
+
+[[case.reply]]
+step = "Decide what"
+result = "thanks"
+
+[[case.reply]]
+step = "Rate"
+result = { urgency = 1, reason = "nothing to do" }
+
+[[case.reply]]
+step = "Name the products"
+result = ["bread"]
+
+[case.expect]
+output = { urgency = 1, reason = "nothing to do" }
+told = []
+
+[case.expect.files.fs]
+"sorted/2.txt" = '["bread"]'
