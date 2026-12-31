@@ -46,7 +46,7 @@ A program is a text file (.grus, or .g for short):
 
 const PROSE: &str = "# grusmi: manual for agents
 
-grusmi is the command of Grusmi, the agent kernel: it runs programs on its daemon, grusmid. What a program (.grus) may do is written in its own lines; inside those limits it runs without asking anyone, and outside them it is blocked, not asked about.
+grusmi is the command of Grusmi, the kernel for programs that reason: it runs programs on its daemon, grusmid. What a program (.grus) may do is written in its own lines; inside those limits it runs without asking anyone, and outside them it is blocked, not asked about.
 
 ## Work
 

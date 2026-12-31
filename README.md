@@ -2,7 +2,7 @@
 
 # Grusmi
 
-The agent kernel. It is a Linux daemon, written in Rust, that runs programs that use AI models. You write what each program does in plain lines, and those lines are its only permissions: whatever they do not name is blocked.
+The kernel for programs that reason: they use a model as a source of compute, the way others use the processor. It is a Linux daemon, written in Rust. You write what each program does in plain lines, and those lines are its only permissions: whatever they do not name is blocked.
 
 ```text
 Program customers
