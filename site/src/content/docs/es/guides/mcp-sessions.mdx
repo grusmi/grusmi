@@ -1,5 +1,5 @@
 ---
-source: '940468773893'
+source: '6c00c8edda02'
 title: Iniciar sesión en un servidor MCP
 description: Usa un servidor que pide tu cuenta, como Notion o Slack, sin dar sus claves a ningún programa ni modelo.
 ---
@@ -9,7 +9,7 @@ import Terminal from '../../../../components/Terminal.astro';
 Algunos servidores no aceptan una clave. Piden que una persona inicie sesión con el navegador, y dan claves que duran unas horas. %name% lo guarda como una **sesión**: una pieza aparte, con nombre, que usan uno o varios nodos.
 
 :::note
-Una persona lo ha usado con Notion, en una cuenta: iniciar sesión, una búsqueda y dos renovaciones. No se escribió nada allí. Con Slack solo se ha probado el primer paso, hasta `Go on?`. Lo que no se ha probado está marcado abajo.
+Una persona lo ha usado con Notion, en una cuenta: iniciar sesión, una búsqueda, dos renovaciones y cerrar la sesión. No se escribió nada allí. Con Slack solo se ha probado el primer paso, hasta `Go on?`. Lo que no se ha probado está marcado abajo.
 :::
 
 Lee antes [Usar un servidor MCP](/es/guides/mcp/). Esta página solo cuenta qué cambia cuando el servidor pide una cuenta.
@@ -108,7 +108,7 @@ Si el servidor no permite cerrarla desde fuera, lo dice. Ciérrala en los ajuste
 
 No creas nada en Notion. %name% se presenta con una página pública, `%site%/oauth/client.json`, y Notion la lee. Hay un programa completo con sus pruebas en `examples/meeting-brief`.
 
-Notion dice qué usuario eres y el nombre del espacio de trabajo, así que la aprobación queda atada a ellos. Una clave dura 8 horas, y cada renovación cambia las dos claves. Su documentación dice que una sesión dura 180 días como máximo.
+Notion dice qué usuario eres y el nombre del espacio de trabajo, así que la aprobación queda atada a ellos. Una clave dura 8 horas, y cada renovación cambia las dos claves. Al cerrar la sesión, Notion las anuló. Su documentación dice que una sesión dura 180 días como máximo.
 
 El único permiso, `default`, es amplio: [Notion dice](https://developers.notion.com/guides/mcp/mcp-security-best-practices) que una conexión llega a lo mismo que tú. Ofrece más de 60 herramientas, y algunas borran páginas. Lo que limita a un programa es el nodo: solo tiene las herramientas que tú escribes en él.
 

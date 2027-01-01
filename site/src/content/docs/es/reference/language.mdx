@@ -1,5 +1,5 @@
 ---
-source: 'fe376e38855a'
+source: '7764260a6c1b'
 title: El lenguaje
 description: Todas las líneas que puede tener un programa, sus tipos y sus límites.
 ---
@@ -60,7 +60,13 @@ Las ejecuta el daemon, sin modelo.
 | `Tell the operator <texto>` | Nada |
 | `Ask the operator <pregunta>, into <nombre>` | Nada |
 
-Si dos nodos ofrecen una acción, la línea lleva `, using <nodo>` antes de `as` e `into`: `Read a.txt, using vault, into note`. Una línea que termina en `, using` y el nombre de un nodo es siempre una de sus acciones: si ninguna encaja, no compila y ningún modelo la ve.
+Una línea encuentra su nodo en este orden:
+
+1. **Por la frase.** Solo cuentan los nodos que la ofrecen.
+2. **Por el sitio**, si la ofrecen varios. `Send {news} to ana@example.com` va por el nodo que admite esa dirección, y `Fetch https://…` por el que tiene ese equipo. Si ninguno va allí, la línea no compila, y el error dice a dónde va cada uno.
+3. **Por el nombre**, si todavía encajan varios. La línea lleva `, using <nodo>` antes de `as` e `into`: `Read a.txt, using vault, into note`.
+
+Una línea que termina en `, using` y el nombre de un nodo es siempre una de sus acciones: si ninguna encaja, no compila y ningún modelo la ve.
 
 Cada driver puede agregar las suyas. Una línea cuya primera palabra es `Read`, `Save`, `Fetch`, `Run`, `Send` o `Copy` es siempre una acción: si no encaja, no compila.
 
@@ -70,6 +76,8 @@ Cada driver puede agregar las suyas. Una línea cuya primera palabra es `Read`, 
 |---|---|
 | `Decide <pregunta>: <a>, <b> or <c>, into <nombre>` | Elige una de esas opciones |
 | Cualquier otro texto | Una instrucción para el modelo. Da texto, o el tipo que vaya después de `as` |
+
+Estas líneas no visitan nada. Si una nombra una dirección, o un lugar al que va un nodo, como en `Search docs.example about {topic}`, el modelo solo puede responder de memoria. La aprobación y `%ctl% test` te avisan, y te dicen qué línea sí va allí. Es solo un aviso: `Write why docs.example is useful` es una buena instrucción.
 
 ## Agentes
 

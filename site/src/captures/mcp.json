@@ -1,7 +1,7 @@
 {
   "driver": {
     "command": "grusmi driver install ~/drivers/mcp",
-    "output": "driver mcp version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     node_ops\n  operations:\n    (each node writes its own)\n  binary:    mcp\n  files:\n    2c8a110ed951  driver.toml\n    ffa327055b07  mcp\n  digest:    41a1b96c810bf9356018dcf3bfe0306e7b7eeb1f3c2457c29c49f4c862d97663\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mcp` at digest 41a1b96c810b? [y/N] y\ndriver mcp approved\ndigest 41a1b96c810bf9356018dcf3bfe0306e7b7eeb1f3c2457c29c49f4c862d97663",
+    "output": "driver mcp version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     node_ops\n  operations:\n    (each node writes its own)\n  binary:    mcp\n  files:\n    2c8a110ed951  driver.toml\n    9112b985abdd  mcp\n  digest:    19cebc6554dd7f41fe1a64c1ef799c60374c2c03c06a611c4a88ac82a6f8230b\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mcp` at digest 19cebc6554dd? [y/N] y\ndriver mcp approved\ndigest 19cebc6554dd7f41fe1a64c1ef799c60374c2c03c06a611c4a88ac82a6f8230b",
     "exit": 0
   },
   "tools": {
@@ -41,7 +41,7 @@
   },
   "cases": {
     "command": "grusmi node draft tracker --cases",
-    "output": "[nodes.tracker]\nconfidential = false\n\n[[nodes.tracker.ops]]\nname = \"search\"\nclass = \"observe\"\nmode = \"search\"\nexports = true\ndestinations = [\"repo\"]\nphrases = [\"Look up {query} in the issues of {repo}\"]\n\n[[nodes.tracker.ops]]\nname = \"comment\"\nclass = \"emit\"\nmode = \"comment\"\nexports = true\ndestinations = [\"repo\"]\nphrases = [\"Comment {body} on issue {number} of {repo}\"]",
+    "output": "[nodes.tracker]\nconfidential = false\nsettings = { repo = \"acme/shop\" }\n\n[[nodes.tracker.ops]]\nname = \"search\"\nclass = \"observe\"\nmode = \"search\"\nexports = true\ndestinations = [\"repo\"]\nphrases = [\"Look up {query} in the issues of {repo}\"]\n\n[[nodes.tracker.ops]]\nname = \"comment\"\nclass = \"emit\"\nmode = \"comment\"\nexports = true\ndestinations = [\"repo\"]\nphrases = [\"Comment {body} on issue {number} of {repo}\"]",
     "exit": 0
   },
   "compare": {

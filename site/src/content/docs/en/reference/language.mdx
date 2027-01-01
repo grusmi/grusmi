@@ -59,7 +59,13 @@ The daemon runs them, without a model.
 | `Tell the operator <text>` | Nothing |
 | `Ask the operator <question>, into <name>` | Nothing |
 
-If two nodes offer an action, the line ends with `, using <node>`, before `as` and `into`: `Read a.txt, using vault, into note`. A line that ends in `, using` and the name of a node is always one of its actions: if none fits, it does not compile and no model sees it.
+A line finds its node in this order:
+
+1. **By its phrase.** Only the nodes that offer it count.
+2. **By its place**, if several offer it. `Send {news} to ana@example.com` goes through the node that admits that address, and `Fetch https://…` through the one that has that host. If none goes there, the line does not compile, and the error says where each one goes.
+3. **By its name**, if several still fit. The line has `, using <node>` before `as` and `into`: `Read a.txt, using vault, into note`.
+
+A line that ends in `, using` and the name of a node is always one of its actions: if none fits, it does not compile and no model sees it.
 
 Each driver can add its own. A line whose first word is `Read`, `Save`, `Fetch`, `Run`, `Send` or `Copy` is always an action: if it does not fit, it does not compile.
 
@@ -69,6 +75,8 @@ Each driver can add its own. A line whose first word is `Read`, `Save`, `Fetch`,
 |---|---|
 | `Decide <question>: <a>, <b> or <c>, into <name>` | Chooses one of those options |
 | Any other text | An instruction for the model. It gives text, or the type after `as` |
+
+These lines visit nothing. If one names an address, or a place where a node goes, as in `Search docs.example about {topic}`, the model can only answer from memory. The approval and `%ctl% test` warn you, and tell you which line does go there. It is only a warning: `Write why docs.example is useful` is a good instruction.
 
 ## Agents
 

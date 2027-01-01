@@ -1,5 +1,5 @@
 ---
-source: '9e77b7fd28a5'
+source: '9f803b14a3ec'
 title: Probar un programa
 description: Ejecutar un programa con respuestas fijas, sin daemon, modelo ni red.
 ---
@@ -37,6 +37,7 @@ Lo mismo pasa con las respuestas: una de menos o una de más hace fallar el caso
 | Un sitio web | `[[case.http]]` con `url`, `body` y `status` |
 | Un comando | `[commands.<nombre>]` una vez, y `[[case.command]]` por cada respuesta |
 | Un sitio, en un nodo que no se llama `http` | `[nodes.<nombre>]` con `driver = "http"`, una vez |
+| A dónde va un nodo | `settings = { site = "docs.example" }` en su sección, con la clave del nodo real. Sin ella, a cualquier sitio |
 | Una persona | `[[case.operator]]` con `reply` |
 | Tu propio driver | `[[nodes.<nombre>.ops]]`, y `[[case.answer]]` por cada respuesta |
 

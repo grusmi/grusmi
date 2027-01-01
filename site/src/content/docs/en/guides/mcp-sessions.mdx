@@ -8,7 +8,7 @@ import Terminal from '../../../../components/Terminal.astro';
 Some servers take no key. They ask a person to sign in with the browser, and give keys that last a few hours. %name% keeps that as a **session**: a piece of its own, with a name, that one or more nodes use.
 
 :::note
-One person has used it with Notion, in one account: signing in, one search and two renewals. Nothing was written there. With Slack only the first step has been tried, up to `Go on?`. What has not been tried is marked below.
+One person has used it with Notion, in one account: signing in, one search, two renewals and ending the session. Nothing was written there. With Slack only the first step has been tried, up to `Go on?`. What has not been tried is marked below.
 :::
 
 Read [Use an MCP server](/guides/mcp/) first. This page only tells what changes when the server asks for an account.
@@ -107,7 +107,7 @@ If the server has no way to close it from outside, it says so. Close it in the s
 
 You create nothing in Notion. %name% shows up with a public page, `%site%/oauth/client.json`, and Notion reads it. There is a whole program with its tests in `examples/meeting-brief`.
 
-Notion says which user you are and the name of the workspace, so the approval is tied to them. A key lasts 8 hours, and each renewal changes both keys. Its documentation says that a session lasts 180 days at most.
+Notion says which user you are and the name of the workspace, so the approval is tied to them. A key lasts 8 hours, and each renewal changes both keys. When the session ended, Notion cancelled them. Its documentation says that a session lasts 180 days at most.
 
 The only permission, `default`, is wide: [Notion says](https://developers.notion.com/guides/mcp/mcp-security-best-practices) that a connection reaches what you can reach. It offers more than 60 tools, and some delete pages. What limits a program is the node: it only has the tools that you write in it.
 

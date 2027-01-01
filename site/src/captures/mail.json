@@ -1,7 +1,7 @@
 {
   "driver": {
     "command": "grusmi driver install ~/drivers/mail",
-    "output": "driver mail version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     (none)\n  operations:\n    mail.send (emit, public, effects, exports, destination to, mode send): Send a plain text email to an address the operator\n      … allowed\n      phrase: Send {text} to {to}\n      phrase: Send {text} to {to} about {subject}\n  binary:    mail\n  files:\n    0d6b1b933fc6  driver.toml\n    353d3cd051cc  mail\n  digest:    efb3af629234290ea29fcf79850d9afe5d3afae20bcfb72a8491e0bca4f17a17\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mail` at digest efb3af629234? [y/N] y\ndriver mail approved\ndigest efb3af629234290ea29fcf79850d9afe5d3afae20bcfb72a8491e0bca4f17a17",
+    "output": "driver mail version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     (none)\n  operations:\n    mail.send (emit, public, effects, exports, destination to, mode send): Send a plain text email to an address the operator\n      … allowed\n      phrase: Send {text} to {to}\n      phrase: Send {text} to {to} about {subject}\n  binary:    mail\n  files:\n    0d6b1b933fc6  driver.toml\n    481aa33a1e34  mail\n  digest:    e5f960c0ff4a73f0759e066d17d9247da80385718a4dfbd50430feda55f30e79\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mail` at digest e5f960c0ff4a? [y/N] y\ndriver mail approved\ndigest e5f960c0ff4a73f0759e066d17d9247da80385718a4dfbd50430feda55f30e79",
     "exit": 0
   },
   "node": {
@@ -26,7 +26,7 @@
   },
   "wrong-address": {
     "command": "grusmi program install eva.grus",
-    "output": "error[E_DAEMON]: line 7: the node `mail` does not admit eva@example.com for `mail.send`: its operator can add it to the setting `to`",
+    "output": "error[E_DAEMON]: line 7: mail does not go to eva@example.com, only to team@example.com: write that place, or its operator can add eva@example.com to its setting `to`",
     "exit": 1
   }
 }
