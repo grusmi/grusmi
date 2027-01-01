@@ -220,7 +220,7 @@ check_podman() {
   run cargo test --locked -p grusmid --test system_user -- --ignored --test-threads 1
   run podman pull --quiet "$sandbox_image"
   run cargo test --locked -p grusmi-sandbox --test container -- --ignored --test-threads 1
-  run cargo test --locked -p grusmid --test examples --test boxes -- --ignored --test-threads 1
+  run cargo test --locked -p grusmid --test examples --test boxes --test server_boxes -- --ignored --test-threads 1
 }
 
 case "${1:-}" in
