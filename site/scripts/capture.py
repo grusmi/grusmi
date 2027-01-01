@@ -26,6 +26,7 @@ AT_ONCE = 4
 TURN_FOR_BOXES = threading.Lock()
 BASE_IMAGE = "docker.io/library/alpine:3.20"
 ESCAPES = re.compile(r"\x1b\[([0-9;?]*)([a-zA-Z])")
+TO_SIGN_IN = re.compile(rb"(https://\S+[?&]state=\S+)\s[\s\S]*paste it here\.")
 WINDOW = struct.pack("HHHH", 50, 126, 0, 0)
 CHANGING = [
     (re.compile(r"\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?"), "<date>"),
@@ -34,6 +35,7 @@ CHANGING = [
     (re.compile(r"\bpid \d+"), "<pid>"),
     (re.compile(r"\b\d{2}:\d{2}(:\d{2})?\b"), "<time>"),
     (re.compile(r"abi \d+"), "<abi>"),
+    (re.compile(r"\b(state|code_challenge)=[\w-]+"), "<random>"),
     (re.compile(r"\b[0-9a-f]{12,64}\b"), "<digest>"),
     (re.compile(r"[ \t]+"), " "),
 ]
@@ -51,7 +53,15 @@ def is_asking(output):
     return bool(output) and not output.endswith(b"\n")
 
 
-def on_a_terminal(command, answers, environment):
+def open_in_a_browser(address, authority):
+    subprocess.Popen(
+        ["curl", "--silent", "--location", "--cacert", authority, address],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def on_a_terminal(command, answers, environment, authority=None):
     pid, terminal = pty.fork()
     if pid == 0:
         os.execvpe("bash", ["bash", "-c", f"sleep 0.2; {command}"], environment)
@@ -71,6 +81,10 @@ def on_a_terminal(command, answers, environment):
                 break
             output += chunk
             quiet_since = time.monotonic()
+            address = TO_SIGN_IN.search(output) if authority else None
+            if address:
+                open_in_a_browser(address[1].decode(), authority)
+                authority = None
         elif waiting and is_asking(output) and time.monotonic() - quiet_since > 0.7:
             os.write(terminal, waiting.pop(0).encode() + b"\n")
             quiet_since = time.monotonic()
@@ -157,7 +171,8 @@ def run_inside(scenario_path, results_path):
             facts[name] = piped(filled(source, facts), environment)[0].strip()
         command = filled(step["run"], facts)
         if step.get("terminal", False) or "answers" in step:
-            output, code = on_a_terminal(command, step.get("answers", []), environment)
+            answers, authority = step.get("answers", []), step.get("browser")
+            output, code = on_a_terminal(command, answers, environment, authority)
         else:
             output, code = piped(command, environment)
         if "id" in step:
