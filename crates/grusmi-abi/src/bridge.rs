@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use crate::destinations::{is_address, listed};
 use crate::device::{Manifest, OpClass, OpSpec, Phrase};
 use crate::exe::{Scope, reference_spans, valid_segment};
+use crate::server_box::BOX_SETTING;
 use crate::{Confidentiality, NodeManifest, join_with, valid_variable};
 
 pub const NODE_OPS_FLAG: &str = "node_ops";
@@ -62,6 +63,7 @@ pub struct NodeOp {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
     pub phrase: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub to: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hints: Vec<Hint>,
@@ -81,9 +83,15 @@ fn chosen_class<'de, D: Deserializer<'de>>(deserializer: D) -> Result<OpClass, D
     ))
     .map_err(|_| {
         de::Error::custom(format!(
-            "`{written}` is not a class: you decide it, and it is observe, emit or commit"
+            "`{written}` is not a class: you decide it, and it is observe, change, execute, emit or commit"
         ))
     })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    Remote,
+    Box,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -191,17 +199,18 @@ impl NodeOp {
         json!({ "type": "object", "properties": properties, "required": holes })
     }
 
-    fn spec(&self, confidentiality: Confidentiality) -> OpSpec {
+    fn spec(&self, confidentiality: Confidentiality, place: Place) -> OpSpec {
+        let to = (!self.to.is_empty()).then(|| self.to.clone());
         OpSpec {
             name: format!("{OPS_PREFIX}.{}", self.name),
             description: self.phrase.clone(),
             parameters: self.parameters(),
             confidentiality,
-            exports: self.class != OpClass::Commit,
+            exports: place == Place::Remote && self.class != OpClass::Commit,
             effects: self.class != OpClass::Observe,
             class: self.class,
             mode: self.mode.clone(),
-            destinations: vec![self.to.clone()],
+            destinations: to.into_iter().collect(),
             phrases: vec![self.phrase.clone()],
             returns: None,
         }
@@ -299,7 +308,8 @@ impl NodeOp {
         }
         Phrase::read(&self.phrase, &self.parameters())
             .map_err(|problem| format!("its phrase `{}` {problem}", self.phrase))?;
-        if !is_address(&self.to) || !holes.contains(&self.to.as_str()) {
+        let is_named = is_address(&self.to) && holes.contains(&self.to.as_str());
+        if !self.to.is_empty() && !is_named {
             return Err(format!(
                 "its phrase does not name {{{}}}, which `to` says receives the data",
                 self.to
@@ -384,27 +394,75 @@ impl NodeOp {
         Ok(())
     }
 
-    fn check(&self, settings: &BTreeMap<String, String>) -> Result<(), String> {
+    fn check_place(&self, place: Place) -> Result<(), String> {
+        let class = self.class.label();
+        let is_possible = match place {
+            Place::Remote => !matches!(self.class, OpClass::Change | OpClass::Execute),
+            Place::Box => self.class != OpClass::Emit,
+        };
+        match place {
+            Place::Remote if !is_possible => Err(format!(
+                "it is of class {class}, and what a remote server changes is outside this machine: its class is observe, emit or commit"
+            )),
+            Place::Box if !is_possible => Err(format!(
+                "it is of class {class}, and a server in a box has no way to send anything out: its class is observe, change, execute or commit"
+            )),
+            Place::Box if self.class != OpClass::Commit && !self.to.is_empty() => Err(
+                "it has `to`, and a server in a box sends nothing out: remove that line".to_owned(),
+            ),
+            _ if self.to.is_empty()
+                && (place == Place::Remote || self.class == OpClass::Commit) =>
+            {
+                Err(format!(
+                    "it is of class {class} and needs `to`: the word of its phrase that names {}",
+                    if place == Place::Remote {
+                        "who receives its data"
+                    } else {
+                        "what it changes for good"
+                    }
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn check(&self, settings: &BTreeMap<String, String>, place: Place) -> Result<(), String> {
         self.check_confirmed()?;
+        self.check_place(place)?;
         self.check_names()?;
         if let Some(mode) = self.mode.as_ref().filter(|mode| !valid_segment(mode)) {
             return Err(format!("its mode `{mode}` must be one lowercase word"));
         }
         self.check_split()?;
         self.check_holes()?;
+        if self.to.is_empty() {
+            return Ok(());
+        }
         self.check_destinations(settings)
     }
 }
 
 impl NodeManifest {
+    fn place_of_ops(&self) -> Place {
+        if self.server_box.is_some() {
+            Place::Box
+        } else {
+            Place::Remote
+        }
+    }
+
     pub fn check_ops(&self) -> Result<(), String> {
         let refused = |reason: String| format!("node `{}`: {reason}", self.name);
         if self.ops.len() > MOST_OPS {
             return Err(refused(format!("it has more than {MOST_OPS} operations")));
         }
-        if !self.ops.is_empty() && self.settings.contains_key(OPS_SETTING) {
+        let is_bridged = !self.ops.is_empty() || self.server_box.is_some();
+        let mut reserved = [OPS_SETTING, BOX_SETTING].into_iter();
+        if let Some(name) = reserved.find(|name| self.settings.contains_key(*name))
+            && is_bridged
+        {
             return Err(refused(format!(
-                "the setting `{OPS_SETTING}` belongs to the kernel"
+                "the setting `{name}` belongs to the kernel"
             )));
         }
         let mut seen = BTreeSet::new();
@@ -418,7 +476,7 @@ impl NodeManifest {
             if !seen.insert(&op.name) {
                 return Err(refused(format!("two operations are named `{}`", op.name)));
             }
-            op.check(&self.settings)
+            op.check(&self.settings, self.place_of_ops())
                 .map_err(|problem| refused(format!("operation `{}`: {problem}", op.name)))?;
         }
         Ok(())
@@ -435,7 +493,8 @@ impl NodeManifest {
             Confidentiality::Confidential
         };
         let ops = self.ops.iter();
-        ops.map(|op| op.spec(confidentiality)).collect()
+        ops.map(|op| op.spec(confidentiality, self.place_of_ops()))
+            .collect()
     }
 
     pub fn settings_with_ops(&self) -> BTreeMap<String, String> {
@@ -443,6 +502,9 @@ impl NodeManifest {
         if !self.ops.is_empty() {
             let ops = serde_json::to_string(&self.ops).expect("operations always serialize");
             settings.insert(OPS_SETTING.to_owned(), ops);
+        }
+        if self.server_box.is_some() {
+            settings.insert(BOX_SETTING.to_owned(), true.to_string());
         }
         settings
     }

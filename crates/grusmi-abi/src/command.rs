@@ -108,6 +108,25 @@ fn is_image_id(image: &str) -> bool {
     })
 }
 
+pub(crate) fn check_image(image: &str) -> Result<(), String> {
+    if is_image_id(image) {
+        return Ok(());
+    }
+    Err(format!(
+        "image must be the id of a local image, as in {IMAGE_PREFIX}<{IMAGE_DIGITS} hexadecimal digits>, not `{image}`"
+    ))
+}
+
+pub(crate) fn short_image(image: &str) -> &str {
+    let digits = image.strip_prefix(IMAGE_PREFIX).unwrap_or(image);
+    digits.get(..SHORT_IMAGE).unwrap_or(digits)
+}
+
+pub(crate) fn shown_words(words: &[String]) -> String {
+    let words: Vec<String> = words.iter().map(|word| shown_word(word)).collect();
+    words.join(" ")
+}
+
 fn check_name(name: &str) -> Result<(), String> {
     let op = operation(name);
     if name.contains('.') || !valid_op(&op) {
@@ -234,12 +253,7 @@ impl Command {
     }
 
     fn check_box(&self) -> Result<(), String> {
-        if !is_image_id(&self.image) {
-            return Err(format!(
-                "image must be the id of a local image, as in {IMAGE_PREFIX}<{IMAGE_DIGITS} hexadecimal digits>, not `{}`",
-                self.image
-            ));
-        }
+        check_image(&self.image)?;
         if !self.free && self.run.first().is_none_or(String::is_empty) {
             return Err("run needs the program to run".to_owned());
         }
@@ -301,16 +315,14 @@ impl Command {
     }
 
     pub fn short_image(&self) -> &str {
-        let digits = self.image.strip_prefix(IMAGE_PREFIX).unwrap_or(&self.image);
-        digits.get(..SHORT_IMAGE).unwrap_or(digits)
+        short_image(&self.image)
     }
 
     pub fn terms(&self) -> String {
-        let words: Vec<String> = self.run.iter().map(|word| shown_word(word)).collect();
         let runs = if self.free {
             "whatever the agent writes".to_owned()
         } else {
-            words.join(" ")
+            shown_words(&self.run)
         };
         let place = match (self.on, self.free) {
             (CommandOn::Data, _) => String::new(),

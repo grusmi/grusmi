@@ -131,6 +131,7 @@ fn an_approval_keeps_the_node_behind_each_operation() {
         driver: "mail".to_owned(),
         settings: BTreeMap::from([("from".to_owned(), from.to_owned())]),
         secrets: BTreeSet::new(),
+        server_box: None,
         ops: Default::default(),
     };
     let (work, home) = (node("work"), node("home"));

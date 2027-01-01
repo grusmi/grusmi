@@ -5,9 +5,7 @@ use std::time::Duration;
 
 use bytes::{Buf, Bytes, BytesMut};
 use h2::{Reason, RecvStream, SendStream};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore};
 use tokio::time::{Instant, sleep_until};
 
@@ -150,7 +148,7 @@ async fn gather(stream: &mut RecvStream, claim: &Claim) -> Result<Gathered, Endi
 
 async fn upload(
     mut inlet: Inlet,
-    mut destination: OwnedWriteHalf,
+    mut destination: impl AsyncWrite + Unpin,
     meter: &Meter,
 ) -> Result<(), Ending> {
     loop {
@@ -262,7 +260,7 @@ impl Outbox {
 
 async fn download(
     driver: &mut Outbox,
-    mut destination: OwnedReadHalf,
+    mut destination: impl AsyncRead + Unpin,
     meter: &Meter,
 ) -> Result<(), Ending> {
     let mut buffer = BytesMut::new();
@@ -286,10 +284,9 @@ async fn download(
 async fn transfer(
     inlet: Inlet,
     driver: &mut Outbox,
-    destination: TcpStream,
+    (reader, writer): (impl AsyncRead + Unpin, impl AsyncWrite + Unpin),
     meter: &Meter,
 ) -> Ending {
-    let (reader, writer) = destination.into_split();
     let uploaded = Notify::new();
     let both = tokio::try_join!(
         async {
@@ -320,7 +317,7 @@ async fn transfer(
 pub(crate) async fn copy(
     inlet: Inlet,
     response: SendStream<Bytes>,
-    destination: TcpStream,
+    ends: (impl AsyncRead + Unpin, impl AsyncWrite + Unpin),
     idle: Duration,
     stopped: impl Future<Output = ()>,
 ) -> (Traffic, Ending) {
@@ -329,7 +326,7 @@ pub(crate) async fn copy(
     let ended = tokio::select! {
         biased;
         () = stopped => Ending::Stopped,
-        ended = transfer(inlet, &mut driver, destination, &meter) => ended,
+        ended = transfer(inlet, &mut driver, ends, &meter) => ended,
         () = meter.quiet_for(idle) => Ending::Idle,
     };
     if matches!(ended, Ending::Failed | Ending::Idle) {

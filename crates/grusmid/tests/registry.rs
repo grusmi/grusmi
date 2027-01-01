@@ -90,6 +90,7 @@ fn cloud(base_url: &str) -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: Some(CoreProperties::default()),
+        server_box: None,
         ops: Vec::new(),
     }
 }

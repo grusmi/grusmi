@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use grusmi_egress::{Dialer, Limits, Proxy, Quotas};
+use grusmi_egress::{BoxFuture, Dialer, Limits, Line, LocalServer, Proxy, Quotas};
 use h2::client::SendRequest;
 use h2::{Reason, RecvStream, SendStream};
 use http::{Method, Request, Response};
@@ -861,6 +861,7 @@ async fn piled_up(
         rules: vec!["a.test".parse().unwrap()],
         limits: Limits::default(),
         dialer: Dialer::new(network(server)),
+        server: None,
     }
     .serve(daemon);
     let mut settings = vec![0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 4];
@@ -1201,4 +1202,92 @@ async fn a_descriptor_sent_by_the_driver_is_discarded() {
     let mut watched = watched;
     let read = timeout(PATIENCE, watched.read(&mut [0; 1])).await;
     assert_eq!(read.unwrap().unwrap(), 0);
+}
+
+struct Shelf {
+    lines: std::sync::Mutex<Vec<Line>>,
+}
+
+impl LocalServer for Shelf {
+    fn open(&self) -> BoxFuture<'_, Option<Line>> {
+        Box::pin(async { self.lines.lock().unwrap().pop() })
+    }
+}
+
+fn local_line() -> (
+    Line,
+    tokio::io::DuplexStream,
+    tokio::sync::oneshot::Receiver<()>,
+) {
+    let (near, far) = tokio::io::duplex(64 * 1024);
+    let (reader, writer) = tokio::io::split(near);
+    let (held, gone) = tokio::sync::oneshot::channel::<()>();
+    let line = Line {
+        reader: Box::new(reader),
+        writer: Box::new(writer),
+        held: Box::new(held),
+    };
+    (line, far, gone)
+}
+
+fn with_a_server(lines: Vec<Line>, limits: Limits) -> (UnixStream, grusmi_egress::ProxyHandle) {
+    let (driver, daemon) = UnixStream::pair().unwrap();
+    let proxy = Proxy {
+        node: "stock".to_owned(),
+        rules: Vec::new(),
+        limits,
+        dialer: Dialer::new(network(nowhere())),
+        server: Some(Arc::new(Shelf {
+            lines: std::sync::Mutex::new(lines),
+        })),
+    };
+    (driver, proxy.serve(daemon))
+}
+
+#[tokio::test]
+async fn a_local_server_is_one_more_destination_and_the_only_one() {
+    let (line, mut server, gone) = local_line();
+    let (stream, _proxy) = with_a_server(vec![line], Limits::default());
+    let driver = driver(stream).await;
+    let mut tunnel = open(&driver, "box:1").await;
+    tunnel.send("{\"id\":1}\n");
+    let mut heard = [0; 9];
+    server.read_exact(&mut heard).await.unwrap();
+    assert_eq!(&heard, b"{\"id\":1}\n");
+    server.write_all(b"answer\n").await.unwrap();
+    assert_eq!(tunnel.receive().await.unwrap().unwrap(), "answer\n");
+    for other in ["a.test:443", "box:2", "box:443", "127.0.0.1:1"] {
+        assert_eq!(refusal(&driver, other).await.1, "not listed", "{other}");
+    }
+    drop(tunnel);
+    assert!(timeout(PATIENCE, gone).await.unwrap().is_err());
+    assert_eq!(
+        refusal(&driver, "box:1").await,
+        (503, "no local server".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn a_server_that_ends_closes_its_line_and_a_quiet_one_does_not() {
+    let (line, server, gone) = local_line();
+    let limits = Limits {
+        idle: MINUTE,
+        ..Limits::default()
+    };
+    let (stream, proxy) = with_a_server(vec![line], limits);
+    let driver = driver(stream).await;
+    let mut tunnel = open(&driver, "box:1").await;
+    skip(10 * MINUTE).await;
+    tunnel.send("still here\n");
+    drop(server);
+    assert!(tunnel.receive().await.is_none_or(|end| end.is_err()));
+    drop(proxy);
+    assert!(timeout(PATIENCE, gone).await.unwrap().is_err());
+}
+
+#[tokio::test]
+async fn without_a_local_server_its_name_is_a_host_like_any_other() {
+    let (stream, _proxy) = serve(&["a.test"], Limits::default(), &network(nowhere()));
+    let driver = driver(stream).await;
+    assert_eq!(refusal(&driver, "box:1").await.1, "not listed");
 }

@@ -9,6 +9,7 @@ use crate::device::OpSpec;
 use crate::join_with;
 use crate::network::{HTTP_DRIVER, MAIL_DRIVER};
 use crate::node::{FILES_DRIVER, NodeManifest};
+use crate::server_box::ServerBox;
 
 const NOT_SET: &str = "not set";
 const NONE: &str = "none";
@@ -21,6 +22,8 @@ pub struct NodeIdentity {
     pub settings: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub secrets: BTreeSet<String>,
+    #[serde(default, rename = "box", skip_serializing_if = "Option::is_none")]
+    pub server_box: Option<ServerBox>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub ops: BTreeSet<NodeOp>,
 }
@@ -48,6 +51,7 @@ impl NodeManifest {
             commit: _,
             isolation: _,
             core: _,
+            server_box,
             ops: declared,
         } = self;
         let receivers: BTreeSet<&String> = ops
@@ -64,6 +68,7 @@ impl NodeManifest {
                 .map(|(name, value)| (name.clone(), value.clone()))
                 .collect(),
             secrets: secrets.iter().cloned().collect(),
+            server_box: server_box.clone(),
             ops: declared.iter().map(NodeOp::identified).collect(),
         }
     }
@@ -101,6 +106,18 @@ impl NodeIdentity {
         names.into_iter().filter_map(change).collect()
     }
 
+    fn change_of_box(&self, before: &NodeIdentity) -> Option<String> {
+        match (&before.server_box, &self.server_box) {
+            (Some(old), Some(new)) => {
+                let fields = join_with(&new.changes_since(old), "and");
+                (!fields.is_empty()).then(|| format!("its box has another {fields}"))
+            }
+            (None, Some(new)) => Some(format!("its server is now in {new}")),
+            (Some(_), None) => Some("its server is no longer in a box".to_owned()),
+            (None, None) => None,
+        }
+    }
+
     pub fn changes_since(&self, before: &NodeIdentity) -> Vec<String> {
         let mut changes = Vec::new();
         if self.driver != before.driver {
@@ -125,6 +142,7 @@ impl NodeIdentity {
                 self.secrets_told()
             ));
         }
+        changes.extend(self.change_of_box(before));
         changes.extend(self.changes_of_ops(before));
         changes
     }
@@ -140,6 +158,9 @@ impl fmt::Display for NodeIdentity {
             0 => {}
             1 => write!(formatter, ", secret {}", self.secrets_told())?,
             _ => write!(formatter, ", secrets {}", self.secrets_told())?,
+        }
+        if let Some(server_box) = &self.server_box {
+            write!(formatter, ", {server_box}")?;
         }
         for op in &self.ops {
             write!(formatter, ", {} calls {} ({})", op.name, op.tool, op.tag())?;

@@ -99,6 +99,7 @@ fn an_identity_tells_the_account_and_what_changed_in_it() {
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .into(),
         secrets: BTreeSet::from(["a".to_owned(), "b".to_owned()]),
+        server_box: None,
         ops: BTreeSet::new(),
     };
     assert_eq!(

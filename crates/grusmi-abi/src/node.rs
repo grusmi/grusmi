@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::bridge::NodeOp;
+use crate::server_box::ServerBox;
 use crate::{
     CacheKind, Confidentiality, CoreId, CoreSize, CoreSpec, Cost, DriverClass, Dur, Feature,
     Isolation, VISION,
@@ -139,6 +140,8 @@ pub struct NodeManifest {
     pub isolation: Isolation,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core: Option<CoreProperties>,
+    #[serde(default, rename = "box", skip_serializing_if = "Option::is_none")]
+    pub server_box: Option<ServerBox>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ops: Vec<NodeOp>,
 }

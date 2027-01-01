@@ -21,7 +21,7 @@ const CPUS: u32 = 1;
 const TEMPORARY_KIB_PER_MEMORY_MIB: u64 = 512;
 const OWNER_OF_WHAT_IS_MOUNTED: &str = "--user=0:0";
 const TIME_WITHOUT_DAEMON: u64 = 10;
-const CODES_OF_PODMAN: RangeInclusive<i32> = 125..=127;
+pub(crate) const CODES_OF_PODMAN: RangeInclusive<i32> = 125..=127;
 const NO_SUCH_PROGRAM: i32 = 127;
 const HARMLESS: &str = "true";
 const TRIAL_MEMORY_MB: NonZeroU64 = NonZeroU64::new(64).unwrap();
@@ -40,6 +40,8 @@ pub enum Access {
     Discarded,
     Kept,
     ReadOnly,
+    Shared,
+    SharedToRead,
 }
 
 impl Access {
@@ -48,6 +50,8 @@ impl Access {
             Access::Discarded => "O",
             Access::Kept => "Z",
             Access::ReadOnly => "ro,Z",
+            Access::Shared => "z",
+            Access::SharedToRead => "ro,z",
         }
     }
 }
@@ -205,21 +209,21 @@ async fn feed(mut stdin: ChildStdin, input: &[u8]) -> Result<(), Interrupted> {
     }
 }
 
-struct Running {
-    name: String,
+pub(crate) struct Running {
+    pub(crate) name: String,
     client: Option<Child>,
     live: Option<Live>,
 }
 
 impl Running {
-    async fn wait(&mut self) -> io::Result<ExitStatus> {
+    pub(crate) async fn wait(&mut self) -> io::Result<ExitStatus> {
         match &mut self.client {
             Some(client) => client.wait().await,
             None => Err(io::ErrorKind::NotFound.into()),
         }
     }
 
-    async fn remove(mut self) {
+    pub(crate) async fn remove(mut self) {
         let (told, removed) = oneshot::channel();
         self.end(Some(told));
         let _ = removed.await;
@@ -375,7 +379,7 @@ impl Boxes {
         )))
     }
 
-    fn start(
+    pub(crate) fn start(
         &self,
         spec: &BoxSpec,
         held: Held,
@@ -454,17 +458,29 @@ impl Boxes {
     }
 
     async fn started(&self, name: &str) -> bool {
-        let output = self.ask(&state_of(name)).await;
-        output.is_ok_and(|output| has_started(&output))
+        is_started(&self.program, name).await
     }
 
     async fn ask(&self, arguments: &[&str]) -> Result<Output, BoxError> {
-        client(&self.program)
-            .args(arguments)
-            .stdin(Stdio::null())
-            .kill_on_drop(true)
-            .output()
-            .await
-            .map_err(|error| spawn_error(&self.program, &error))
+        ask(&self.program, arguments).await
     }
+
+    pub(crate) fn program(&self) -> &str {
+        &self.program
+    }
+}
+
+pub(crate) async fn is_started(program: &str, name: &str) -> bool {
+    let output = ask(program, &state_of(name)).await;
+    output.is_ok_and(|output| has_started(&output))
+}
+
+async fn ask(program: &str, arguments: &[&str]) -> Result<Output, BoxError> {
+    client(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output()
+        .await
+        .map_err(|error| spawn_error(program, &error))
 }

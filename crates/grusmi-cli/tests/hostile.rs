@@ -309,6 +309,7 @@ fn what_a_program_would_send_never_adds_controls_or_lines_to_an_approval() {
                 driver: HOSTILE.to_owned(),
                 settings: [(HOSTILE.to_owned(), HOSTILE.to_owned())].into(),
                 secrets: [HOSTILE.to_owned()].into(),
+                server_box: None,
                 ops: [].into(),
             },
             sends: true,

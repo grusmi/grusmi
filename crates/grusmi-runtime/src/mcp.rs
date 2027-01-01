@@ -1,11 +1,13 @@
 use grusmi_abi::NodeManifest;
-use grusmi_abi::device::OpClass;
+use grusmi_abi::bridge::OPS_SETTING;
 use grusmi_abi::mcp::fixed_headers;
-use grusmi_abi::network::{Network, network_rules};
+use grusmi_abi::network::{MCP_DRIVER, Network, network_rules};
+use grusmi_abi::server_box::{BOX_SETTING, ServerBox};
 
-use crate::config::{required_setting, setting, takes_secrets};
+use crate::config::{setting, takes_secrets};
 
 const LONGEST_CALL: u64 = 60 * 60;
+const ONLY_REMOTE: [&str; 3] = ["url", "headers", "ca_file"];
 
 fn check_url(node: &NodeManifest, network: &Network) -> Result<(), String> {
     let url = setting(node, "url").unwrap_or_default();
@@ -31,14 +33,10 @@ fn check_time(node: &NodeManifest) -> Result<(), String> {
     }
 }
 
-fn check_remote_classes(node: &NodeManifest) -> Result<(), String> {
-    let stays = |class: OpClass| matches!(class, OpClass::Change | OpClass::Execute);
-    match node.ops.iter().find(|op| stays(op.class)) {
-        Some(op) => Err(format!(
-            "operation `{}` is of class {}, and what a remote server changes is outside this machine: its class is observe, emit or commit",
-            op.name,
-            op.class.label()
-        )),
+fn check_reserved(node: &NodeManifest) -> Result<(), String> {
+    let mut reserved = [OPS_SETTING, BOX_SETTING].into_iter();
+    match reserved.find(|name| setting(node, name).is_some()) {
+        Some(name) => Err(format!("the setting `{name}` belongs to the kernel")),
         None => Ok(()),
     }
 }
@@ -50,14 +48,64 @@ fn check_secrets(node: &NodeManifest) -> Result<(), String> {
     }
 }
 
+fn check_remote(node: &NodeManifest, network: &Network) -> Result<(), String> {
+    let has_url = setting(node, "url").is_some_and(|url| !url.trim().is_empty());
+    if !has_url {
+        return Err(
+            "it needs the setting `url` of a remote server, or a section [box] with a local one"
+                .to_owned(),
+        );
+    }
+    check_url(node, network)?;
+    fixed_headers(setting(node, "headers").unwrap_or_default())?;
+    check_secrets(node)
+}
+
+fn check_local(node: &NodeManifest, server_box: &ServerBox) -> Result<(), String> {
+    if let Some(name) = ONLY_REMOTE
+        .into_iter()
+        .find(|name| setting(node, name).is_some())
+    {
+        return Err(format!(
+            "it has a section [box] and also the setting `{name}`, which is only for a remote server"
+        ));
+    }
+    if !node.network.is_empty() {
+        return Err("a server in a box has no network: remove `network`".to_owned());
+    }
+    if !node.secrets.is_empty() {
+        return Err("a server in a box receives no secret: remove `secrets`".to_owned());
+    }
+    if !node.paths.is_empty() {
+        return Err(
+            "`paths` is for the files of the driver: give folders to its server with [[box.folders]]"
+                .to_owned(),
+        );
+    }
+    server_box
+        .check()
+        .map_err(|reason| format!("[box]: {reason}"))
+}
+
 pub(crate) fn check_mcp_node(node: &NodeManifest) -> Result<(), String> {
-    required_setting(node, "url")?;
     takes_secrets(node)?;
     let network = network_rules(node)?;
-    check_url(node, &network)
+    let place = match &node.server_box {
+        Some(server_box) => check_local(node, server_box),
+        None => check_remote(node, &network),
+    };
+    place
         .and_then(|()| check_time(node))
-        .and_then(|()| fixed_headers(setting(node, "headers").unwrap_or_default()).map(drop))
-        .and_then(|()| check_remote_classes(node))
-        .and_then(|()| check_secrets(node))
+        .and_then(|()| check_reserved(node))
         .map_err(|reason| format!("node `{}`: {reason}", node.name))
+}
+
+pub(crate) fn check_no_box(node: &NodeManifest) -> Result<(), String> {
+    if node.server_box.is_none() || node.driver == MCP_DRIVER {
+        return Ok(());
+    }
+    Err(format!(
+        "node `{}`: only the driver {MCP_DRIVER} has a section [box], and this one is `{}`",
+        node.name, node.driver
+    ))
 }

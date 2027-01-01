@@ -752,6 +752,7 @@ async fn nobody_adds_the_node_of_the_commands_from_outside() {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
+        server_box: None,
         ops: Vec::new(),
     };
     let add = Call::NodeAdd {

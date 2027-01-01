@@ -68,6 +68,7 @@ fn bare_node(draft: &Draft, url: &str) -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
+        server_box: None,
         ops: Vec::new(),
     }
 }

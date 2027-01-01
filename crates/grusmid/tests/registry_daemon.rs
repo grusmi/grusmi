@@ -45,6 +45,7 @@ fn extra(name: &str, ceiling: Confidentiality) -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: Some(CoreProperties::default()),
+        server_box: None,
         ops: Vec::new(),
     }
 }
@@ -582,6 +583,7 @@ async fn driver_remove_refuses_a_driver_in_use() {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
+        server_box: None,
         ops: Vec::new(),
     };
     daemon

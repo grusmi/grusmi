@@ -138,6 +138,7 @@ fn core_node() -> NodeManifest {
             images: true,
             ..CoreProperties::default()
         }),
+        server_box: None,
         ops: Vec::new(),
     }
 }

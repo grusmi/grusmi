@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use grusmi_abi::network::{Host, NetworkRule, split_authority};
+use grusmi_abi::server_box::{BOX_HOST, BOX_PORT};
 use h2::server::{Builder, SendResponse};
 use http::{HeaderValue, Method, Request, Response, StatusCode};
 use tokio::net::{TcpStream, UnixStream};
@@ -15,6 +16,7 @@ use tracing::subscriber::NoSubscriber;
 
 use crate::decision::{REFUSAL_HEADER, Refusal, decide, reachable};
 use crate::dialer::{Budget, Dialer};
+use crate::line::{Line, LocalServer};
 use crate::tunnel::{Ending, Inlet, Traffic, copy};
 use crate::unread::{Counted, Ledger};
 
@@ -51,6 +53,7 @@ pub struct Proxy {
     pub rules: Vec<NetworkRule>,
     pub limits: Limits,
     pub dialer: Arc<Dialer>,
+    pub server: Option<Arc<dyn LocalServer>>,
 }
 
 #[must_use = "dropping the handle closes every tunnel"]
@@ -75,7 +78,12 @@ impl Proxy {
                 ..limits
             },
             dialer,
+            server: None,
         }
+    }
+
+    pub fn with_server(self, server: Option<Arc<dyn LocalServer>>) -> Proxy {
+        Proxy { server, ..self }
     }
 
     pub fn serve(self, stream: UnixStream) -> ProxyHandle {
@@ -96,6 +104,8 @@ struct Gate {
     budget: Arc<Budget>,
 }
 
+type Way = (NetworkRule, Option<Arc<dyn LocalServer>>);
+
 struct Refused<'r> {
     refusal: Refusal,
     status: u16,
@@ -114,6 +124,7 @@ impl<'r> Refused<'r> {
 
 struct Opening {
     rule: NetworkRule,
+    server: Option<Arc<dyn LocalServer>>,
     inlet: Inlet,
     respond: SendResponse<Bytes>,
 }
@@ -167,7 +178,7 @@ async fn run(gate: Arc<Gate>, stream: UnixStream, mut closing: oneshot::Receiver
 }
 
 impl Gate {
-    fn admit(&self, request: &Request<()>) -> Result<&NetworkRule, Refused<'_>> {
+    fn admit(&self, request: &Request<()>) -> Result<Way, Refused<'_>> {
         if request.method() != Method::CONNECT {
             return Err(Refused {
                 refusal: Refusal::Malformed,
@@ -176,7 +187,22 @@ impl Gate {
             });
         }
         let (host, port) = target(request).ok_or_else(|| Refused::new(Refusal::Malformed, None))?;
-        decide(&self.proxy.rules, &host, port).map_err(|refusal| Refused::new(refusal, None))
+        let own = NetworkRule {
+            host: Host::Name(BOX_HOST.to_owned()),
+            port: BOX_PORT,
+            private: true,
+        };
+        if let Some(server) = self
+            .proxy
+            .server
+            .clone()
+            .filter(|_| own.admits(&host, port))
+        {
+            return Ok((own, Some(server)));
+        }
+        decide(&self.proxy.rules, &host, port)
+            .map(|rule| (rule.clone(), None))
+            .map_err(|refusal| Refused::new(refusal, None))
     }
 
     fn receive(
@@ -189,9 +215,10 @@ impl Gate {
         let start = Instant::now();
         match self.admit(request) {
             Err(refused) => self.refuse(respond, &refused, start),
-            Ok(rule) => {
+            Ok((rule, server)) => {
                 let opening = Opening {
-                    rule: rule.clone(),
+                    rule,
+                    server,
                     inlet,
                     respond,
                 };
@@ -208,6 +235,7 @@ impl Gate {
     ) {
         let Opening {
             rule,
+            server,
             mut inlet,
             mut respond,
         } = opening;
@@ -216,9 +244,9 @@ impl Gate {
             _ = stopped.changed() => Err(Ending::Stopped),
             _ = poll_fn(|context| respond.poll_reset(context)) => Err(Ending::Cancelled),
             ending = inlet.collect() => Err(ending),
-            dialed = self.open(&rule) => Ok(dialed),
+            dialed = self.open(&rule, server.as_deref()) => Ok(dialed),
         };
-        let (destination, permit) = match dialed {
+        let (line, permit) = match dialed {
             Err(ending) => return self.abandon(&rule, ending, start),
             Ok(Err(refusal)) => {
                 return self.refuse(respond, &Refused::new(refusal, Some(&rule)), start);
@@ -228,13 +256,20 @@ impl Gate {
         let Ok(response) = respond.send_response(Response::new(()), false) else {
             return self.abandon(&rule, Ending::Cancelled, start);
         };
-        let _ = destination.set_nodelay(true);
         let closing = async {
             let _ = stopped.changed().await;
         };
-        let idle = self.proxy.limits.idle;
-        let (traffic, ending) = copy(inlet, response, destination, idle, closing).await;
-        drop(permit);
+        let idle = match server {
+            Some(_) => Duration::MAX,
+            None => self.proxy.limits.idle,
+        };
+        let Line {
+            reader,
+            writer,
+            held,
+        } = line;
+        let (traffic, ending) = copy(inlet, response, (reader, writer), idle, closing).await;
+        drop((held, permit));
         let admitted = self.budget.tunnels().admit(Instant::now());
         if let Some(suppressed) = admitted {
             self.report(&rule, ending, traffic, start, suppressed);
@@ -282,12 +317,20 @@ impl Gate {
         at_port(addresses, port)
     }
 
-    async fn open(&self, rule: &NetworkRule) -> Result<(TcpStream, OwnedSemaphorePermit), Refusal> {
+    async fn open(
+        &self,
+        rule: &NetworkRule,
+        server: Option<&dyn LocalServer>,
+    ) -> Result<(Line, OwnedSemaphorePermit), Refusal> {
         let place = Arc::clone(&self.permits).acquire_owned();
-        match timeout(PLACE_GRACE, place).await {
-            Ok(Ok(permit)) => Ok((self.dial(rule).await?, permit)),
-            _ => Err(Refusal::TooMany),
-        }
+        let Ok(Ok(permit)) = timeout(PLACE_GRACE, place).await else {
+            return Err(Refusal::TooMany);
+        };
+        let line = match server {
+            Some(server) => server.open().await.ok_or(Refusal::NoServer)?,
+            None => self.dial(rule).await?.into(),
+        };
+        Ok((line, permit))
     }
 
     async fn dial(&self, rule: &NetworkRule) -> Result<TcpStream, Refusal> {

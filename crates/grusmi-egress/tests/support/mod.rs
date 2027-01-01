@@ -178,6 +178,7 @@ pub fn serve_with(
         rules: rules.iter().map(|rule| rule.parse().unwrap()).collect(),
         limits,
         dialer: Arc::clone(dialer),
+        server: None,
     };
     (driver, proxy.serve(daemon))
 }

@@ -12,16 +12,18 @@ pub enum Refusal {
     Unreachable,
     TooMany,
     Malformed,
+    NoServer,
 }
 
 impl Refusal {
-    pub const ALL: [Refusal; 6] = [
+    pub const ALL: [Refusal; 7] = [
         Refusal::NotListed,
         Refusal::Unresolved,
         Refusal::Private,
         Refusal::Unreachable,
         Refusal::TooMany,
         Refusal::Malformed,
+        Refusal::NoServer,
     ];
 
     pub fn label(self) -> &'static str {
@@ -32,6 +34,7 @@ impl Refusal {
             Refusal::Unreachable => "unreachable",
             Refusal::TooMany => "too many tunnels",
             Refusal::Malformed => "malformed request",
+            Refusal::NoServer => "no local server",
         }
     }
 
@@ -47,6 +50,7 @@ impl Refusal {
             Refusal::Unresolved | Refusal::Unreachable => 502,
             Refusal::TooMany => 429,
             Refusal::Malformed => 400,
+            Refusal::NoServer => 503,
         }
     }
 }

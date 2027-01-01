@@ -46,6 +46,7 @@ fn node() -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: Some(properties()),
+        server_box: None,
         ops: Vec::new(),
     }
 }

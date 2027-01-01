@@ -1260,6 +1260,7 @@ fn an_approval_shows_the_account_behind_each_node_before_and_now() {
             driver: "mail".to_owned(),
             settings: [("from".to_owned(), from.to_owned())].into(),
             secrets: ["smtp".to_owned()].into(),
+            server_box: None,
             ops: [].into(),
         },
         sends: true,

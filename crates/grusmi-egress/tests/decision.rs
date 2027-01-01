@@ -188,6 +188,7 @@ fn every_refusal_has_a_status_and_a_label_that_reads_back() {
         (Refusal::Unreachable, 502, "unreachable"),
         (Refusal::TooMany, 429, "too many tunnels"),
         (Refusal::Malformed, 400, "malformed request"),
+        (Refusal::NoServer, 503, "no local server"),
     ];
     assert_eq!(Refusal::ALL.len(), expected.len());
     for (refusal, status, label) in expected {

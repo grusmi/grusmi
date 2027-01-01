@@ -38,6 +38,7 @@ mod resource;
 pub mod review;
 pub mod schedule;
 mod schema;
+pub mod server_box;
 mod terminal;
 mod time;
 mod tracker;
