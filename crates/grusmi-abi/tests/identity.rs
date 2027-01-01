@@ -100,6 +100,7 @@ fn an_identity_tells_the_account_and_what_changed_in_it() {
             .into(),
         secrets: BTreeSet::from(["a".to_owned(), "b".to_owned()]),
         server_box: None,
+        signed_in: None,
         ops: BTreeSet::new(),
     };
     assert_eq!(

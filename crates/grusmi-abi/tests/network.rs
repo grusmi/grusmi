@@ -34,6 +34,8 @@ fn node(driver: &str, settings: &[(&str, &str)], network: &[&str]) -> NodeManife
         isolation: Isolation::Full,
         core: None,
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     }
 }

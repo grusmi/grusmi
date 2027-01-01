@@ -8,6 +8,7 @@ use crate::destinations::{is_address, listed};
 use crate::device::{Manifest, OpClass, OpSpec, Phrase};
 use crate::exe::{Scope, reference_spans, valid_segment};
 use crate::server_box::BOX_SETTING;
+use crate::session::SESSION_SETTING;
 use crate::{Confidentiality, NodeManifest, join_with, valid_variable};
 
 pub const NODE_OPS_FLAG: &str = "node_ops";
@@ -456,8 +457,9 @@ impl NodeManifest {
         if self.ops.len() > MOST_OPS {
             return Err(refused(format!("it has more than {MOST_OPS} operations")));
         }
-        let is_bridged = !self.ops.is_empty() || self.server_box.is_some();
-        let mut reserved = [OPS_SETTING, BOX_SETTING].into_iter();
+        let is_bridged =
+            !self.ops.is_empty() || self.server_box.is_some() || self.session.is_some();
+        let mut reserved = [OPS_SETTING, BOX_SETTING, SESSION_SETTING].into_iter();
         if let Some(name) = reserved.find(|name| self.settings.contains_key(*name))
             && is_bridged
         {
@@ -505,6 +507,9 @@ impl NodeManifest {
         }
         if self.server_box.is_some() {
             settings.insert(BOX_SETTING.to_owned(), true.to_string());
+        }
+        if let Some(session) = &self.session {
+            settings.insert(SESSION_SETTING.to_owned(), session.clone());
         }
         settings
     }

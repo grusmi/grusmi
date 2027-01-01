@@ -11,6 +11,7 @@ use egress::Capture;
 use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec};
 use grusmi_abi::registry::DriverState;
 use grusmi_abi::{Confidentiality, Finish, ToolCall};
+use grusmi_driver::redact::Late;
 use grusmi_driver::{
     Limits, Running, StartError, Starter, Supervised, Supervisor, contract, serve_core,
     serve_device,
@@ -304,6 +305,7 @@ fn plan(manifest: Manifest) -> Supervised {
                 SECRET.as_bytes().to_vec(),
             )]))
         }),
+        late: Late::default(),
         limits: limits(120, 1_800),
         confidentiality: Confidentiality::Public,
     }

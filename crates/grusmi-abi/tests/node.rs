@@ -47,6 +47,8 @@ fn node() -> NodeManifest {
         isolation: Isolation::Full,
         core: Some(properties()),
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     }
 }

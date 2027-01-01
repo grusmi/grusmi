@@ -39,6 +39,7 @@ pub mod review;
 pub mod schedule;
 mod schema;
 pub mod server_box;
+pub mod session;
 mod terminal;
 mod time;
 mod tracker;

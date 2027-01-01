@@ -1,11 +1,14 @@
 #![deny(clippy::print_stdout)]
 
 mod answer;
+mod challenge;
+mod keys;
 mod line;
 mod link;
 mod schema;
 mod session;
 mod settings;
+mod sign_in;
 mod tools;
 mod wire;
 
@@ -20,6 +23,7 @@ use grusmi_abi::bridge::{
 use grusmi_abi::destinations::{admits, listed};
 use grusmi_abi::device::{DriverClass, Manifest, OpClass};
 use grusmi_abi::network::MCP_DRIVER;
+use grusmi_abi::session::{ASK_OP, LOOK_OP};
 use grusmi_driver::redact::Redactor;
 use grusmi_egress::EgressSlot;
 use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, Driver, DriverError};
@@ -28,10 +32,12 @@ use tokio::net::UnixStream;
 use tokio::time::timeout;
 
 use crate::answer::Unusable;
+use crate::keys::Keys;
 use crate::link::Source;
 use crate::schema::{header_value, headers, required, typed};
 use crate::session::{Known, Session};
 use crate::settings::Settings;
+use crate::sign_in::SignIn;
 use crate::tools::Tool;
 use crate::wire::{HEADER_MISMATCH, Trouble, Wire};
 
@@ -52,6 +58,7 @@ pub fn mcp_manifest() -> Manifest {
 pub struct Mcp {
     egress: EgressSlot,
     bridge: RwLock<Option<Arc<Bridge>>>,
+    sign_in: RwLock<Option<Arc<SignIn>>>,
 }
 
 struct Bridge {
@@ -170,6 +177,20 @@ impl Bridge {
         }
     }
 
+    fn hide(&self, error: DriverError) -> DriverError {
+        match &self.redactor {
+            Some(redactor) => redactor.error(error),
+            None => error,
+        }
+    }
+
+    fn hidden(&self, text: String) -> String {
+        match &self.redactor {
+            Some(redactor) => redactor.snippet(&text, text.len()),
+            None => text,
+        }
+    }
+
     async fn after(&self, trouble: &Trouble) {
         match trouble {
             Trouble::Refused {
@@ -191,7 +212,7 @@ impl Bridge {
     ) -> Result<Result<Value, Trouble>, DriverError> {
         let known = match self.session.known().await {
             Ok(known) => known,
-            Err(trouble) => return Err(self.told(&trouble, false)),
+            Err(trouble) => return Err(self.hide(self.told(&trouble, false))),
         };
         let tool = match checked(op, &known) {
             Ok(tool) => tool,
@@ -232,14 +253,13 @@ impl Bridge {
                 called = self.attempt(op, values, is_sent).await?;
             }
         }
-        let result = called.map_err(|trouble| self.told(&trouble, has_effects))?;
+        let result = called.map_err(|trouble| self.hide(self.told(&trouble, has_effects)))?;
         match answer::text(&result) {
-            Ok(text) => Ok(match &self.redactor {
-                Some(redactor) => redactor.snippet(&text, text.len()),
-                None => text,
-            }),
-            Err(Unusable::Unclear(reason)) if has_effects => Err(in_doubt(&reason)),
-            Err(Unusable::Failed(reason) | Unusable::Unclear(reason)) => Err(permanent(reason)),
+            Ok(text) => Ok(self.hidden(text)),
+            Err(Unusable::Unclear(reason)) if has_effects => Err(self.hide(in_doubt(&reason))),
+            Err(Unusable::Failed(reason) | Unusable::Unclear(reason)) => {
+                Err(self.hide(permanent(reason)))
+            }
         }
     }
 
@@ -272,8 +292,11 @@ impl Bridge {
         let survey = timeout(self.timeout, self.session.survey())
             .await
             .map_err(|_| permanent("the server did not answer in time"))?
-            .map_err(|trouble| self.told(&trouble, false))?;
-        serde_json::to_string(&survey).map_err(|error| permanent(error.to_string()))
+            .map_err(|trouble| self.hide(self.told(&trouble, false)))?;
+        let survey = serde_json::to_string(&survey);
+        survey
+            .map(|survey| self.hidden(survey))
+            .map_err(|error| permanent(error.to_string()))
     }
 }
 
@@ -282,7 +305,18 @@ impl Mcp {
         Mcp {
             egress: EgressSlot::new(egress),
             bridge: RwLock::default(),
+            sign_in: RwLock::default(),
         }
+    }
+
+    async fn signs_in(&self, op: &str) -> Result<String, DriverError> {
+        let sign_in = self
+            .sign_in
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .ok_or_else(|| permanent("the driver has no session to start"))?;
+        sign_in.perform(op).await.map_err(permanent)
     }
 
     fn bridge(&self) -> Result<Arc<Bridge>, DriverError> {
@@ -298,11 +332,19 @@ impl Mcp {
         settings: &BTreeMap<String, String>,
         secrets: &BTreeMap<String, Vec<u8>>,
     ) -> Result<(), DriverError> {
-        let read = Settings::read(settings, secrets).map_err(permanent)?;
         let egress = self.egress.open().await.map_err(permanent)?;
+        let sign_in = SignIn::read(settings, secrets, egress.clone()).map_err(permanent)?;
+        if let Some(sign_in) = sign_in {
+            *self.sign_in.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(sign_in));
+            return Ok(());
+        }
+        let read = Settings::read(settings, secrets).map_err(permanent)?;
+        let keys = read.session.map(|name| Keys::new(name, egress.clone()));
+        let late = keys.as_ref().map(|keys| keys.late.clone());
+        let has_secrets = !secrets.is_empty() || late.is_some();
         let source = match read.url {
             Some(url) => {
-                let wire = Wire::new(url, read.headers, egress, read.roots.as_deref());
+                let wire = Wire::new(url, read.headers, egress, read.roots.as_deref(), keys);
                 Source::Remote(Arc::new(wire.map_err(permanent)?))
             }
             None => Source::Local(egress),
@@ -315,7 +357,8 @@ impl Mcp {
             session: Session::new(source),
             admitted: admitted.collect(),
             timeout: read.timeout,
-            redactor: (!secrets.is_empty()).then(|| Redactor::new(secrets)),
+            redactor: has_secrets
+                .then(|| Redactor::new(secrets).with_late(late.unwrap_or_default())),
             ops: read
                 .ops
                 .into_iter()
@@ -343,6 +386,7 @@ impl Driver for Mcp {
     fn shutdown(&self) -> BoxFuture<'_, ()> {
         Box::pin(async {
             *self.bridge.write().unwrap_or_else(PoisonError::into_inner) = None;
+            *self.sign_in.write().unwrap_or_else(PoisonError::into_inner) = None;
         })
     }
 }
@@ -350,6 +394,9 @@ impl Driver for Mcp {
 impl DeviceDriver for Mcp {
     fn call<'a>(&'a self, call: &'a DeviceCall) -> BoxFuture<'a, Result<String, DriverError>> {
         Box::pin(async move {
+            if [LOOK_OP, ASK_OP].contains(&call.op.as_str()) {
+                return self.signs_in(&call.op).await;
+            }
             let bridge = self.bridge()?;
             if call.op == SURVEY_OP {
                 return bridge.survey().await;

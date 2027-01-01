@@ -29,7 +29,7 @@ use grusmi_hal::DeviceDriver;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::commands::{BoxesFile, CommandFile, CopiesFile, check_not_run, node_commands, run_node};
-use crate::mcp::{check_mcp_node, check_no_box};
+use crate::mcp::{check_mcp_node, check_only_mcp};
 use crate::policy::{
     ProfileFile, check_profiles, check_rule_name, profile_warnings, resolve_policy,
 };
@@ -397,7 +397,7 @@ pub fn check_node(node: &NodeManifest) -> Result<(), String> {
     check_who_brings_ops(node)?;
     if node.name != RUN_NODE || node.driver != RUN_DRIVER {
         check_not_run(node)?;
-        check_no_box(node)?;
+        check_only_mcp(node)?;
     }
     match node.class {
         DriverClass::Core => check_core_node(node)?,

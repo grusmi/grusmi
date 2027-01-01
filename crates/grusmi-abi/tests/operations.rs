@@ -132,6 +132,7 @@ fn an_approval_keeps_the_node_behind_each_operation() {
         settings: BTreeMap::from([("from".to_owned(), from.to_owned())]),
         secrets: BTreeSet::new(),
         server_box: None,
+        signed_in: None,
         ops: Default::default(),
     };
     let (work, home) = (node("work"), node("home"));

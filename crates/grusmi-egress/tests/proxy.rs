@@ -862,6 +862,7 @@ async fn piled_up(
         limits: Limits::default(),
         dialer: Dialer::new(network(server)),
         server: None,
+        session: None,
     }
     .serve(daemon);
     let mut settings = vec![0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 4];
@@ -1240,6 +1241,7 @@ fn with_a_server(lines: Vec<Line>, limits: Limits) -> (UnixStream, grusmi_egress
         server: Some(Arc::new(Shelf {
             lines: std::sync::Mutex::new(lines),
         })),
+        session: None,
     };
     (driver, proxy.serve(daemon))
 }
@@ -1290,4 +1292,31 @@ async fn without_a_local_server_its_name_is_a_host_like_any_other() {
     let (stream, _proxy) = serve(&["a.test"], Limits::default(), &network(nowhere()));
     let driver = driver(stream).await;
     assert_eq!(refusal(&driver, "box:1").await.1, "not listed");
+}
+
+#[tokio::test]
+async fn a_session_is_a_destination_only_for_who_has_one() {
+    let (line, mut keys, _gone) = local_line();
+    let (driver_end, daemon_end) = UnixStream::pair().unwrap();
+    let proxy = Proxy::new(
+        "notion".to_owned(),
+        Vec::new(),
+        MINUTE,
+        Dialer::new(network(nowhere())),
+    );
+    let _proxy = proxy
+        .with_session(Some(Arc::new(Shelf {
+            lines: std::sync::Mutex::new(vec![line]),
+        })))
+        .serve(daemon_end);
+    let driver_end = driver(driver_end).await;
+    let mut tunnel = open(&driver_end, "session:1").await;
+    keys.write_all(b"key\n").await.unwrap();
+    assert_eq!(tunnel.receive().await.unwrap().unwrap(), "key\n");
+    for other in ["box:1", "session:2", "session:443"] {
+        assert_eq!(refusal(&driver_end, other).await.1, "not listed", "{other}");
+    }
+    let (stream, _proxy) = with_a_server(Vec::new(), Limits::default());
+    let without = driver(stream).await;
+    assert_eq!(refusal(&without, "session:1").await.1, "not listed");
 }

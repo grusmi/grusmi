@@ -310,6 +310,7 @@ fn what_a_program_would_send_never_adds_controls_or_lines_to_an_approval() {
                 settings: [(HOSTILE.to_owned(), HOSTILE.to_owned())].into(),
                 secrets: [HOSTILE.to_owned()].into(),
                 server_box: None,
+                signed_in: None,
                 ops: [].into(),
             },
             sends: true,

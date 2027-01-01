@@ -3,6 +3,7 @@
 #[path = "../../../grusmi-egress/tests/support/mod.rs"]
 pub mod egress;
 pub mod local;
+pub mod office;
 pub mod server;
 
 use std::collections::BTreeMap;

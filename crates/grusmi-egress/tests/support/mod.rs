@@ -179,6 +179,7 @@ pub fn serve_with(
         limits,
         dialer: Arc::clone(dialer),
         server: None,
+        session: None,
     };
     (driver, proxy.serve(daemon))
 }

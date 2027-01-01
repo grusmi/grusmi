@@ -229,6 +229,7 @@ impl Counter {
             limits: Limits::default(),
             dialer: Dialer::new(Arc::new(HostNetwork)),
             server: Some(Arc::new(shop.clone())),
+            session: None,
         };
         Counter {
             mcp: Arc::new(Mcp::new(driver)),

@@ -5,6 +5,7 @@ use std::time::Duration;
 use grusmi_abi::bridge::{NodeOp, OPS_SETTING};
 use grusmi_abi::mcp::fixed_headers;
 use grusmi_abi::server_box::BOX_SETTING;
+use grusmi_abi::session::SESSION_SETTING;
 use http::header::AUTHORIZATION;
 use http::{HeaderName, HeaderValue, Uri};
 
@@ -16,6 +17,7 @@ pub(crate) struct Settings {
     pub(crate) url: Option<Uri>,
     pub(crate) headers: Headers,
     pub(crate) roots: Option<PathBuf>,
+    pub(crate) session: Option<String>,
     pub(crate) timeout: Duration,
     pub(crate) ops: Vec<NodeOp>,
 }
@@ -76,6 +78,7 @@ impl Settings {
             url,
             headers,
             roots: settings.get("ca_file").map(PathBuf::from),
+            session: settings.get(SESSION_SETTING).cloned(),
             timeout: timeout(settings)?,
             ops: ops(settings)?,
         })

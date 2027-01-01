@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use grusmi_driver::redact::{Redactor, lines};
+use grusmi_driver::redact::{Late, Redactor, lines};
 use grusmi_hal::DriverError;
 use tokio::io::{AsyncRead, AsyncWriteExt, ReadBuf};
 use tokio::net::UnixStream;
@@ -284,4 +284,32 @@ async fn a_driver_that_floods_its_log_is_read_slowly() {
     let read = read.load(Ordering::SeqCst);
     assert!(read <= 11 * 1024 * 1024, "{read}");
     assert!((1_000..=1_111).contains(&seen), "{seen}");
+}
+
+#[tokio::test]
+async fn a_secret_learned_later_is_hidden_from_then_on() {
+    let late = Late::default();
+    let redactor = redactor(&["first-hunter2"]).with_late(late.clone());
+    let learn = |text: &str| {
+        late.learn(&BTreeMap::from([(
+            "token".to_owned(),
+            text.as_bytes().to_vec(),
+        )]));
+    };
+    assert_eq!(redactor.text("a token-hunter2 b"), "a token-hunter2 b");
+    learn("token-hunter2");
+    learn("other-hunter2");
+    let said = "first-hunter2, token-hunter2 and other-hunter2";
+    let hidden = "[secret], [secret] and [secret]";
+    assert_eq!(redactor.text(said), hidden);
+    assert_eq!(redactor.snippet(said, said.len()), hidden);
+    let error = DriverError::Permanent {
+        reason: said.to_owned(),
+    };
+    let expected = DriverError::Permanent {
+        reason: hidden.to_owned(),
+    };
+    assert_eq!(redactor.error(error), expected);
+    let line = format!("{said}\n");
+    assert_eq!(logged(&redactor, &[line.as_bytes()]).await, [hidden]);
 }

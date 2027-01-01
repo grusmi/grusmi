@@ -10,6 +10,7 @@ use std::task::{Context, Poll};
 use bytes::Bytes;
 use grusmi_abi::network::Host;
 use grusmi_abi::server_box::{BOX_HOST, BOX_PORT};
+use grusmi_abi::session::{SESSION_HOST, SESSION_PORT};
 use http::{Method, Request, Response, Uri};
 use http_body_util::Empty;
 use hyper::body::Incoming;
@@ -231,9 +232,19 @@ impl Egress {
     pub async fn local_server(
         &self,
     ) -> Result<impl AsyncRead + AsyncWrite + Send + Unpin + use<>, EgressError> {
+        self.inner(BOX_HOST, BOX_PORT).await
+    }
+
+    pub async fn session(
+        &self,
+    ) -> Result<impl AsyncRead + AsyncWrite + Send + Unpin + use<>, EgressError> {
+        self.inner(SESSION_HOST, SESSION_PORT).await
+    }
+
+    async fn inner(&self, host: &str, port: u16) -> Result<TokioIo<Tunnel>, EgressError> {
         let uri = Uri::builder()
             .scheme("http")
-            .authority(format!("{BOX_HOST}:{BOX_PORT}"))
+            .authority(format!("{host}:{port}"))
             .path_and_query("/")
             .build()
             .map_err(|error| EgressError::Tunnel(error.to_string()))?;

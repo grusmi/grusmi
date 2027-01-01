@@ -46,6 +46,8 @@ fn extra(name: &str, ceiling: Confidentiality) -> NodeManifest {
         isolation: Isolation::Full,
         core: Some(CoreProperties::default()),
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     }
 }
@@ -584,6 +586,8 @@ async fn driver_remove_refuses_a_driver_in_use() {
         isolation: Isolation::Full,
         core: None,
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     };
     daemon

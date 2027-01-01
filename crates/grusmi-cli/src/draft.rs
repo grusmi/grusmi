@@ -127,6 +127,8 @@ fn bare_node(draft: &Draft) -> Result<NodeManifest, Failure> {
         isolation: Isolation::Full,
         core: None,
         server_box,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     })
 }

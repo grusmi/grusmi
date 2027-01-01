@@ -376,6 +376,8 @@ fn manifest(isolation: Isolation) -> NodeManifest {
         isolation,
         core: Some(CoreProperties::default()),
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     }
 }

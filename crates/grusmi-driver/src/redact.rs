@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::io;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use grusmi_abi::{misleads_a_terminal, with_the_misleading};
@@ -17,6 +18,7 @@ const SECOND: Duration = Duration::from_secs(1);
 const SHORTEST_PIECE: usize = 6;
 const SHORTEST_CUT: usize = 4;
 const WIDEST_ESCAPE: usize = 12;
+const MOST_LATE: usize = 8;
 const STANDARD: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const URL_SAFE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
@@ -36,10 +38,30 @@ impl From<char> for Letter {
 }
 
 #[derive(Clone, Default)]
+pub struct Late(Arc<RwLock<VecDeque<Redactor>>>);
+
+impl Late {
+    pub fn learn(&self, secrets: &BTreeMap<String, Vec<u8>>) {
+        let mut learned = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        while learned.len() >= MOST_LATE {
+            learned.pop_front();
+        }
+        learned.push_back(Redactor::new(secrets));
+    }
+
+    pub fn cover(&self, text: String) -> String {
+        let learned = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let cover = |text: String, known: &Redactor| known.cover(&text, text.len());
+        learned.iter().fold(text, cover)
+    }
+}
+
+#[derive(Clone, Default)]
 pub struct Redactor {
     secrets: Vec<Vec<Letter>>,
     needles: Vec<String>,
     longest: usize,
+    late: Late,
 }
 
 fn base64(bytes: &[u8], alphabet: &[u8; 64]) -> String {
@@ -211,7 +233,12 @@ impl Redactor {
             longest: needles.first().map_or(0, String::len).max(widest),
             secrets: whole.into_iter().map(letters).collect(),
             needles,
+            late: Late::default(),
         }
+    }
+
+    pub fn with_late(self, late: Late) -> Redactor {
+        Redactor { late, ..self }
     }
 
     fn hidden(&self, rest: &str) -> Option<usize> {
@@ -247,9 +274,10 @@ impl Redactor {
     }
 
     fn cover_all(&self, text: &str) -> String {
+        let whole = |text: &str| self.late.cover(self.cover(text, text.len()));
         match text.strip_suffix(TRUNCATED) {
-            Some(body) => self.cover(body, body.len()) + TRUNCATED,
-            None => self.cover(text, text.len()),
+            Some(body) => whole(body) + TRUNCATED,
+            None => whole(text),
         }
     }
 
@@ -258,7 +286,7 @@ impl Redactor {
     }
 
     pub fn snippet(&self, text: &str, limit: usize) -> String {
-        self.cover(text, limit)
+        self.late.cover(self.cover(text, limit))
     }
 
     fn each_text(error: DriverError, clean: impl Fn(&str) -> String) -> DriverError {
@@ -301,7 +329,7 @@ impl Redactor {
         } else {
             text.len()
         };
-        self.cover(&text, complete.min(LINE_LIMIT))
+        self.late.cover(self.cover(&text, complete.min(LINE_LIMIT)))
     }
 }
 

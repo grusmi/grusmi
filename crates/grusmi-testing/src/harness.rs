@@ -139,6 +139,8 @@ fn core_node() -> NodeManifest {
             ..CoreProperties::default()
         }),
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     }
 }

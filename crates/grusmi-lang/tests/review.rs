@@ -744,6 +744,7 @@ fn behind(driver: &str, name: &str, value: &str) -> NodeIdentity {
         settings: [(name.to_owned(), value.to_owned())].into(),
         secrets: [].into(),
         server_box: None,
+        signed_in: None,
         ops: [].into(),
     }
 }

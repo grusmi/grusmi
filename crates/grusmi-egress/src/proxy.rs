@@ -6,6 +6,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use grusmi_abi::network::{Host, NetworkRule, split_authority};
 use grusmi_abi::server_box::{BOX_HOST, BOX_PORT};
+use grusmi_abi::session::{SESSION_HOST, SESSION_PORT};
 use h2::server::{Builder, SendResponse};
 use http::{HeaderValue, Method, Request, Response, StatusCode};
 use tokio::net::{TcpStream, UnixStream};
@@ -54,6 +55,7 @@ pub struct Proxy {
     pub limits: Limits,
     pub dialer: Arc<Dialer>,
     pub server: Option<Arc<dyn LocalServer>>,
+    pub session: Option<Arc<dyn LocalServer>>,
 }
 
 #[must_use = "dropping the handle closes every tunnel"]
@@ -79,11 +81,32 @@ impl Proxy {
             },
             dialer,
             server: None,
+            session: None,
         }
     }
 
     pub fn with_server(self, server: Option<Arc<dyn LocalServer>>) -> Proxy {
         Proxy { server, ..self }
+    }
+
+    pub fn with_session(self, session: Option<Arc<dyn LocalServer>>) -> Proxy {
+        Proxy { session, ..self }
+    }
+
+    fn inner(&self, host: &Host, port: u16) -> Option<(NetworkRule, Arc<dyn LocalServer>)> {
+        let ways = [
+            (BOX_HOST, BOX_PORT, &self.server),
+            (SESSION_HOST, SESSION_PORT, &self.session),
+        ];
+        ways.into_iter().find_map(|(name, at, server)| {
+            let own = NetworkRule {
+                host: Host::Name(name.to_owned()),
+                port: at,
+                private: true,
+            };
+            let server = server.clone().filter(|_| own.admits(host, port))?;
+            Some((own, server))
+        })
     }
 
     pub fn serve(self, stream: UnixStream) -> ProxyHandle {
@@ -187,17 +210,7 @@ impl Gate {
             });
         }
         let (host, port) = target(request).ok_or_else(|| Refused::new(Refusal::Malformed, None))?;
-        let own = NetworkRule {
-            host: Host::Name(BOX_HOST.to_owned()),
-            port: BOX_PORT,
-            private: true,
-        };
-        if let Some(server) = self
-            .proxy
-            .server
-            .clone()
-            .filter(|_| own.admits(&host, port))
-        {
+        if let Some((own, server)) = self.proxy.inner(&host, port) {
             return Ok((own, Some(server)));
         }
         decide(&self.proxy.rules, &host, port)

@@ -10,6 +10,7 @@ use crate::join_with;
 use crate::network::{HTTP_DRIVER, MAIL_DRIVER};
 use crate::node::{FILES_DRIVER, NodeManifest};
 use crate::server_box::ServerBox;
+use crate::session::SignedIn;
 
 const NOT_SET: &str = "not set";
 const NONE: &str = "none";
@@ -24,6 +25,8 @@ pub struct NodeIdentity {
     pub secrets: BTreeSet<String>,
     #[serde(default, rename = "box", skip_serializing_if = "Option::is_none")]
     pub server_box: Option<ServerBox>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed_in: Option<SignedIn>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub ops: BTreeSet<NodeOp>,
 }
@@ -52,6 +55,8 @@ impl NodeManifest {
             isolation: _,
             core: _,
             server_box,
+            session: _,
+            signed_in,
             ops: declared,
         } = self;
         let receivers: BTreeSet<&String> = ops
@@ -69,6 +74,7 @@ impl NodeManifest {
                 .collect(),
             secrets: secrets.iter().cloned().collect(),
             server_box: server_box.clone(),
+            signed_in: signed_in.clone(),
             ops: declared.iter().map(NodeOp::identified).collect(),
         }
     }
@@ -118,6 +124,15 @@ impl NodeIdentity {
         }
     }
 
+    fn changes_of_the_account(&self, before: &NodeIdentity) -> Vec<String> {
+        match (&before.signed_in, &self.signed_in) {
+            (Some(old), Some(new)) => new.changes_since(old),
+            (None, Some(new)) => vec![format!("it now signs in as {new}")],
+            (Some(old), None) => vec![format!("it no longer signs in as {old}")],
+            (None, None) => Vec::new(),
+        }
+    }
+
     pub fn changes_since(&self, before: &NodeIdentity) -> Vec<String> {
         let mut changes = Vec::new();
         if self.driver != before.driver {
@@ -143,6 +158,7 @@ impl NodeIdentity {
             ));
         }
         changes.extend(self.change_of_box(before));
+        changes.extend(self.changes_of_the_account(before));
         changes.extend(self.changes_of_ops(before));
         changes
     }
@@ -161,6 +177,9 @@ impl fmt::Display for NodeIdentity {
         }
         if let Some(server_box) = &self.server_box {
             write!(formatter, ", {server_box}")?;
+        }
+        if let Some(signed_in) = &self.signed_in {
+            write!(formatter, ", signed in as {signed_in}")?;
         }
         for op in &self.ops {
             write!(formatter, ", {} calls {} ({})", op.name, op.tool, op.tag())?;

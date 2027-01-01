@@ -427,6 +427,7 @@ fn daemon_without_a_log(root: mpsc::Sender<PathBuf>) -> Channel {
                 limits: Limits::default(),
                 dialer: Dialer::new(network),
                 server: None,
+                session: None,
             }
             .serve(UnixStream::from_std(daemon).unwrap());
             root.send(authority.root()).unwrap();

@@ -159,6 +159,8 @@ pub(crate) fn run_node(
         isolation: Isolation::Full,
         core: None,
         server_box: None,
+        session: None,
+        signed_in: None,
         ops: Vec::new(),
     }))
 }

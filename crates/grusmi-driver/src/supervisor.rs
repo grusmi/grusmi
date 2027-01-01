@@ -21,7 +21,7 @@ use tonic::transport::Channel;
 
 use crate::client::{OPEN_DEADLINE, RemoteCore, RemoteDevice, connect_announced, handshake};
 use crate::error::Failure;
-use crate::redact::{self, Redactor};
+use crate::redact::{self, Late, Redactor};
 use crate::restarts::{Next, Window};
 use crate::stream::{Produced, produce};
 
@@ -75,6 +75,7 @@ pub struct Supervised {
     pub ops: Vec<OpSpec>,
     pub settings: BTreeMap<String, String>,
     pub secrets: SecretReader,
+    pub late: Late,
     pub limits: Limits,
     pub confidentiality: Confidentiality,
 }
@@ -472,7 +473,7 @@ impl Shared {
         closing: &mut watch::Receiver<bool>,
     ) -> Result<Launched, StartError> {
         let secrets = (self.plan.secrets)().map_err(StartError::Permanent)?;
-        let redactor = Redactor::new(&secrets);
+        let redactor = Redactor::new(&secrets).with_late(self.plan.late.clone());
         let clean = |error| match error {
             StartError::Permanent(reason) => StartError::Permanent(redactor.text(&reason)),
             StartError::Transient(reason) => StartError::Transient(redactor.text(&reason)),
@@ -862,6 +863,10 @@ impl Supervisor {
 
     pub fn view(&self) -> ProcessView {
         self.shared.view()
+    }
+
+    pub async fn start(&self) -> Result<(), DriverError> {
+        self.shared.ready().await.map(drop)
     }
 
     pub async fn stop(&self) {

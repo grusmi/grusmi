@@ -191,6 +191,12 @@ fn check_suggestion(node: &NodeManifest, manifest: &Manifest) -> Result<(), Stri
                 .to_owned(),
         );
     }
+    if node.session.is_some() || node.signed_in.is_some() {
+        return Err(
+            "it cannot use a session: only the person who installs says with which account"
+                .to_owned(),
+        );
+    }
     if !node.isolation.is_full() {
         return Err("it cannot ask for less isolation".to_owned());
     }

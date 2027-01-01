@@ -285,6 +285,10 @@ impl NetworkRule {
     pub fn admits(&self, host: &Host, port: u16) -> bool {
         self.host == *host && self.port == port
     }
+
+    pub fn is_of_an_own_network(&self) -> bool {
+        self.host.is_private() || is_local_name(&self.host)
+    }
 }
 
 impl FromStr for NetworkRule {
