@@ -1,0 +1,7 @@
+Program meeting-brief
+Goal: prepare a meeting with what your notes already say
+Input topic (public): what the meeting is about
+
+Look up {topic} in mcp.notion.com, into pages
+Write what was decided about {topic}, what is still open and who has to answer, with only what {pages} says, into brief
+Return brief

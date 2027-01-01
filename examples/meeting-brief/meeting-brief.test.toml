@@ -1,0 +1,41 @@
+[nodes.notion]
+confidential = true
+
+[[nodes.notion.ops]]
+name = "search"
+class = "observe"
+mode = "search"
+exports = true
+destinations = ["site"]
+phrases = ["Look up {query} in {site}"]
+
+[[case]]
+name = "the brief comes from the notes"
+inputs = { topic = "the new oven" }
+
+[[case.answer]]
+op = "notion.search"
+text = "{\"results\":[{\"title\":\"Oven\",\"text\":\"We buy it in March. Luis asks for the price of the gas one.\"}]}"
+
+[[case.reply]]
+step = "Write what was decided"
+result = "Decided: buy it in March. Open: gas or electric. Luis brings the price."
+
+[case.expect]
+output = "Decided: buy it in March. Open: gas or electric. Luis brings the price."
+calls = ["notion.search"]
+told = []
+
+[[case]]
+name = "without a session it stops before any model reads anything"
+inputs = { topic = "the new oven" }
+
+[[case.answer]]
+op = "notion.search"
+error = "your session notion ended: sign in again with grusmi session start notion"
+
+[case.expect]
+status = "failed"
+failure_contains = "sign in again with grusmi session start notion"
+calls = ["notion.search"]
+skipped = ["Write what was decided"]
