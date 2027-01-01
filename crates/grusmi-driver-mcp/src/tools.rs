@@ -58,11 +58,12 @@ fn hints(annotations: Option<&Value>) -> Vec<Hint> {
             .and_then(Value::as_bool)
             == Some(value)
     };
+    let reads = says("readOnlyHint", true);
     let table = [
-        (Hint::ReadOnly, says("readOnlyHint", true)),
-        (Hint::Additive, says("destructiveHint", false)),
+        (Hint::ReadOnly, reads),
+        (Hint::Additive, !reads && says("destructiveHint", false)),
         (Hint::Destructive, says("destructiveHint", true)),
-        (Hint::Idempotent, says("idempotentHint", true)),
+        (Hint::Idempotent, !reads && says("idempotentHint", true)),
     ];
     let said = table.into_iter().filter(|(_, said)| *said);
     said.map(|(hint, _)| hint).collect()

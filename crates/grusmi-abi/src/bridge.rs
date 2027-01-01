@@ -31,22 +31,23 @@ pub enum Hint {
 }
 
 impl Hint {
-    pub fn told(self) -> &'static str {
+    fn told(self) -> &'static str {
         match self {
-            Hint::ReadOnly => "says it only reads",
-            Hint::Additive => "says it only adds",
-            Hint::Destructive => "says it can destroy",
-            Hint::Idempotent => "says repeating it changes nothing",
+            Hint::ReadOnly => "only reads",
+            Hint::Additive => "only adds",
+            Hint::Destructive => "can destroy",
+            Hint::Idempotent => "changes nothing more when repeated",
         }
     }
 }
 
 pub fn hints_told(hints: &[Hint]) -> String {
-    let mut told: Vec<String> = hints.iter().map(|hint| hint.told().to_owned()).collect();
-    if !hints.contains(&Hint::ReadOnly) {
-        told.insert(0, "does not say it only reads".to_owned());
-    }
-    told.join(", ")
+    let told: Vec<String> = hints.iter().map(|hint| hint.told().to_owned()).collect();
+    let says = (!told.is_empty()).then(|| format!("says it {}", join_with(&told, "and")));
+    let silence =
+        (!hints.contains(&Hint::ReadOnly)).then(|| "does not say it only reads".to_owned());
+    let both: Vec<String> = silence.into_iter().chain(says).collect();
+    join_with(&both, "and")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

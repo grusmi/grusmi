@@ -136,6 +136,31 @@ async fn a_survey_calls_no_tool_and_takes_hints_as_hints() {
     assert!(server.calls().is_empty());
 }
 
+#[tokio::test]
+async fn a_hint_that_means_nothing_next_to_another_is_not_told() {
+    for (said, expected) in [
+        (
+            json!({ "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true }),
+            vec![Hint::ReadOnly],
+        ),
+        (
+            json!({ "readOnlyHint": true, "destructiveHint": true }),
+            vec![Hint::ReadOnly, Hint::Destructive],
+        ),
+        (
+            json!({ "destructiveHint": false, "idempotentHint": true }),
+            vec![Hint::Additive, Hint::Idempotent],
+        ),
+        (json!({ "readOnlyHint": "yes" }), vec![]),
+        (json!("all of them"), vec![]),
+    ] {
+        let server = Server::with(vec![with(|tool| tool["annotations"] = said)]).await;
+        let desk = Desk::closed(&server);
+        desk.configure(&support::draft(), None).await;
+        assert_eq!(desk.survey().await.unwrap().tools[0].hints, expected);
+    }
+}
+
 fn with(change: impl FnOnce(&mut Value)) -> Value {
     let mut tool = search();
     change(&mut tool);

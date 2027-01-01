@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use grusmi_abi::bridge::{
-    Hint, NodeOp, Standing, Survey, SurveyedTool, hints_told, is_a_hole_name,
+    Hint, NodeOp, ParameterKind, Standing, Survey, SurveyedTool, hints_told, is_a_hole_name,
 };
 use grusmi_abi::control::{Call, DIGEST_MISMATCH};
 use grusmi_abi::device::OpClass;
@@ -160,9 +160,13 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
     let mut arguments = BTreeMap::new();
     let mut suggested = vec![CLASS.to_owned(), PHRASE.to_owned()];
     let mut notes = Vec::new();
+    let has_required = tool.parameters.iter().any(|parameter| parameter.required);
+    let mut is_missing_one = !has_required;
     for parameter in &tool.parameters {
         let (name, kind) = (&parameter.name, parameter.kind);
-        if !parameter.required {
+        let is_the_only_one = is_missing_one && kind == ParameterKind::Text;
+        is_missing_one &= !is_the_only_one;
+        if !parameter.required && !is_the_only_one {
             notes.push(format!(
                 "`{}` also takes `{name}` ({}); it is not sent unless you write it in arguments",
                 tool.name,
@@ -341,9 +345,13 @@ pub fn compared(node: &NodeManifest, survey: &Survey) -> Drafted {
 }
 
 fn signature(tool: &SurveyedTool) -> String {
-    let names: Vec<String> = tool
+    let (required, optional): (Vec<_>, Vec<_>) = tool
         .parameters
         .iter()
+        .partition(|parameter| parameter.required);
+    let names: Vec<String> = required
+        .into_iter()
+        .chain(optional)
         .map(|parameter| {
             let mark = if parameter.required { "" } else { "?" };
             format!("{}{mark}", parameter.name)
@@ -432,7 +440,9 @@ fn op_lines(op: &NodeOp) -> Vec<String> {
         lines.push(format!("arguments = {}", inline(&op.arguments)));
     }
     if !op.hints.is_empty() {
-        lines.push(format!("hints = {}", json!(op.hints)));
+        let hints = op.hints.iter().map(|hint| json!(hint));
+        let hints: Vec<String> = hints.map(|hint| hint.to_string()).collect();
+        lines.push(format!("hints = [{}]", hints.join(", ")));
     }
     lines.push(format!("fingerprint = {}", quoted(&op.fingerprint)));
     lines.extend(

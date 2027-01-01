@@ -346,7 +346,16 @@ fn what_the_server_says_only_adds_warnings() {
     );
     op.class = OpClass::Commit;
     assert!(op.warnings().is_empty());
-    assert_eq!(hints_told(&[]), "does not say it only reads");
+    for (hints, told) in [
+        (vec![], "does not say it only reads"),
+        (vec![Hint::ReadOnly], "says it only reads"),
+        (
+            vec![Hint::Destructive, Hint::Idempotent],
+            "does not say it only reads and says it can destroy and changes nothing more when repeated",
+        ),
+    ] {
+        assert_eq!(hints_told(&hints), told);
+    }
 }
 
 fn surveyed(op: &NodeOp) -> SurveyedTool {
