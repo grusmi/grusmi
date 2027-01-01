@@ -14,7 +14,7 @@ use grusmi_abi::NodeManifest;
 use grusmi_abi::control::{Call, JobStatus};
 use grusmi_abi::inbox::InboxItem;
 use grusmi_abi::registry::Status;
-use grusmi_abi::session::{SessionEnded, Wanted};
+use grusmi_abi::session::{PUBLIC_CLIENT, SessionEnded, Wanted};
 use nodes::entry;
 use office::{RESOURCE_DATA, SERVER_DATA, say};
 use serde_json::{Value, json};
@@ -309,6 +309,52 @@ async fn an_app_of_your_own_goes_with_its_secret() {
     assert_eq!(row.client_secret.as_deref(), Some("app"));
     let file = bench.state.path().join("sessions/shop.json");
     assert!(!fs::read_to_string(file).unwrap().contains("app-hunter2"));
+    bench.close().await;
+}
+
+#[tokio::test]
+async fn an_app_of_your_own_never_goes_to_another_place_by_itself() {
+    let keys = tempfile::TempDir::new().unwrap();
+    let key = keys.path().join("app");
+    fs::write(&key, "app-hunter2-secret\n").unwrap();
+    let bench = Bench::with(&format!("[secrets.app]\nfrom_file = {key:?}\n")).await;
+    bench.office.change(|script| {
+        script.secret = Some("app-hunter2-secret".to_owned());
+    });
+    let own = Wanted {
+        client: Some("A1234.5678".to_owned()),
+        client_secret: Some("app".to_owned()),
+        ..bench.wanted()
+    };
+    bench.sign_in_as(&own).await;
+    let again = Wanted {
+        name: "shop".to_owned(),
+        ..Wanted::default()
+    };
+    let offer = bench.offered(&again).await.unwrap();
+    assert_eq!(offer.client, "A1234.5678");
+    assert_eq!(offer.client_secret.as_deref(), Some("app"));
+    let other = format!("{}/other", bench.office.base);
+    let moved = json!({
+        "issuer": other,
+        "authorization_endpoint": format!("{other}/authorize"),
+        "token_endpoint": format!("{other}/token"),
+        "code_challenge_methods_supported": ["S256"],
+        "client_id_metadata_document_supported": true,
+    });
+    bench.office.change(|script| {
+        script.resource = json!({ "authorization_servers": [other] });
+        let page = format!("{SERVER_DATA}/other");
+        script.pages.insert(page, say(200, &moved));
+    });
+    let offer = bench.offered(&again).await.unwrap();
+    assert_eq!(offer.client, PUBLIC_CLIENT);
+    assert_eq!(offer.client_secret, None);
+    let told = offer.changes.join("\n");
+    assert!(told.contains("its issuer was"), "{told}");
+    assert!(told.contains("its app was A1234.5678"), "{told}");
+    let offer = bench.offered(&own).await.unwrap();
+    assert_eq!(offer.client_secret.as_deref(), Some("app"));
     bench.close().await;
 }
 

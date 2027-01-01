@@ -30,7 +30,7 @@ Before the browser opens, you see four things:
 | `permissions` | What you let it do |
 | `as client` | With which name %name% shows up there |
 
-The server chooses those addresses. They stay fixed in the session, and renewing it uses no others. If one of them changes, signing in again shows the difference.
+The server chooses those addresses. They stay fixed in the session, and renewing it uses no others. If one of them changes, signing in again shows the difference. If it is another service that gives the keys, your own app and its secret do not go there: you give them again with `--client`.
 
 ### With the browser in another machine
 

@@ -713,7 +713,8 @@ impl Sessions {
                 rule_of_another(&endpoint, &allowed)?;
             }
         }
-        terms.app = app_for(&wanted, known.map(|terms| &terms.app), &signing)?;
+        let same_issuer = known.filter(|terms| terms.signing.issuer == signing.issuer);
+        terms.app = app_for(&wanted, same_issuer.map(|terms| &terms.app), &signing)?;
         if let Some((secret, _)) = &terms.app.secret {
             self.secrets.reveal(secret)?;
         }
