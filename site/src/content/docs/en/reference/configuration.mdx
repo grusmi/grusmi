@@ -40,6 +40,9 @@ This file passes that check. Copy only what you need: almost everything has a de
 | `files` | `root`, required. `confidential`, `"true"` by default |
 | `http` | `hosts`, with commas. `timeout_secs`. `ca_file` |
 | `mail` | `server`, `from` and `to`, required. `user`, `confidential`, `timeout_secs`, `ca_file` |
+| `mcp` | `url`, required, and one setting for each place of its operations, such as `site`. `headers`, as `Name: value; Name: value`. `confidential`, `timeout_secs`, `ca_file` |
+
+A node of `mcp` also declares its operations, in `[[ops]]`. Each key is in [the guide](/guides/mcp/#2-write-the-node).
 
 ## `[nodes.core]`
 

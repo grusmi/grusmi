@@ -1,0 +1,7 @@
+Program follow-up
+Goal: ask for what is missing in the issues about a topic
+Input topic (public): what the issues are about
+
+Look up {topic} in the issues of acme/shop, into issues
+Write one question that asks for what is missing in {issues}, into question
+Comment {question} on issue "12" of acme/shop

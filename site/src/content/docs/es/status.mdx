@@ -1,5 +1,5 @@
 ---
-source: 'a5ad80796c63'
+source: '4172a64d88ff'
 title: Estado del proyecto
 description: Hasta dónde ha llegado el proyecto, qué se ha probado y qué se sabe que no funciona.
 ---
@@ -36,6 +36,7 @@ En la nube, unas pocas ejecuciones de cada programa salieron bien con un modelo 
 - **El servicio del sistema no se ha instalado en una máquina real con SELinux.**
 - **Los paquetes de otras personas** solo se han agregado desde servidores de prueba locales y carpetas, no desde una versión real de GitHub.
 - **El correo** solo se ha probado con un servidor de prueba local.
+- **Los servidores MCP** se han probado con uno real, sin clave y solo para leer. Las claves, las herramientas que escriben y los servidores con una revisión anterior solo se han probado con servidores de prueba locales. Los servidores locales y los que piden iniciar sesión todavía no funcionan.
 - **El registro completo se queda en memoria.** Un bucle de 1.000 vueltas ocupa unos 100 MiB.
 - **Los archivos de cada trabajo no se borran nunca.** Solo sus imágenes.
 - **Si un nodo cambia mientras un trabajo lo usa**, volver a leer de él falla con `unknown device operation`.

@@ -23,6 +23,7 @@
       "guides/packages",
       "guides/commands",
       "guides/mail",
+      "guides/mcp",
       "guides/schedules",
       "guides/tests",
       "guides/drivers",

@@ -1,0 +1,59 @@
+[nodes.tracker]
+confidential = false
+
+[[nodes.tracker.ops]]
+name = "search"
+class = "observe"
+mode = "search"
+exports = true
+destinations = ["repo"]
+phrases = ["Look up {query} in the issues of {repo}"]
+
+[[nodes.tracker.ops]]
+name = "comment"
+class = "emit"
+mode = "comment"
+exports = true
+destinations = ["repo"]
+phrases = ["Comment {body} on issue {number} of {repo}"]
+
+[[case]]
+name = "it asks once"
+inputs = { topic = "printer" }
+
+[[case.answer]]
+op = "tracker.search"
+text = "#12 The printer does not start"
+
+[[case.reply]]
+step = "Write one question"
+result = "Which printer is it?"
+
+[[case.answer]]
+op = "tracker.comment"
+text = "commented on #12"
+
+[case.expect]
+calls = ["tracker.search", "tracker.comment"]
+told = []
+
+[[case]]
+name = "a comment in doubt is not sent again"
+inputs = { topic = "printer" }
+
+[[case.answer]]
+op = "tracker.search"
+text = "#12 The printer does not start"
+
+[[case.reply]]
+step = "Write one question"
+result = "Which printer is it?"
+
+[[case.answer]]
+op = "tracker.comment"
+error = "EINTR: the answer was cut; it may have taken effect"
+
+[case.expect]
+status = "failed"
+failure_contains = "it may have taken effect"
+calls = ["tracker.search", "tracker.comment"]

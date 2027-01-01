@@ -1,5 +1,5 @@
 ---
-source: '011b33b04b7a'
+source: '73564484000e'
 title: Configuración
 description: Cada sección de daemon.toml, con sus valores por defecto.
 ---
@@ -41,6 +41,9 @@ Este archivo pasa esa revisión. Copia solo lo que necesites: casi todo tiene un
 | `files` | `root`, obligatorio. `confidential`, `"true"` por defecto |
 | `http` | `hosts`, con comas. `timeout_secs`. `ca_file` |
 | `mail` | `server`, `from` y `to`, obligatorios. `user`, `confidential`, `timeout_secs`, `ca_file` |
+| `mcp` | `url`, obligatorio, y un ajuste por cada lugar de sus operaciones, como `site`. `headers`, como `Nombre: valor; Nombre: valor`. `confidential`, `timeout_secs`, `ca_file` |
+
+Un nodo de `mcp` declara además sus operaciones, en `[[ops]]`. Cada clave está en [la guía](/es/guides/mcp/#2-escribe-el-nodo).
 
 ## `[nodes.core]`
 

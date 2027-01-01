@@ -1,0 +1,47 @@
+[nodes.tracker]
+confidential = false
+
+[[nodes.tracker.ops]]
+name = "search"
+class = "observe"
+mode = "search"
+exports = true
+destinations = ["repo"]
+phrases = ["Look up {query} in the issues of {repo}"]
+
+[[nodes.tracker.ops]]
+name = "comment"
+class = "emit"
+mode = "comment"
+exports = true
+destinations = ["repo"]
+phrases = ["Comment {body} on issue {number} of {repo}"]
+
+[[case]]
+name = "it asks for the model once"
+inputs = { topic = "printer" }
+
+[[case.reply]]
+step = "Find the issues"
+calls = [{ op = "tracker.search", query = "printer", repo = "acme/shop" }]
+
+[[case.reply]]
+step = "Find the issues"
+calls = [{ op = "tracker.comment", body = "Which model is it?", number = "12", repo = "acme/shop" }]
+
+[[case.reply]]
+step = "Find the issues"
+result = "Asked on #12."
+
+[[case.answer]]
+op = "tracker.search"
+text = "#12 The printer does not start"
+
+[[case.answer]]
+op = "tracker.comment"
+text = "commented on #12"
+
+[case.expect]
+output = "Asked on #12."
+calls = ["tracker.search", "tracker.comment"]
+told = []

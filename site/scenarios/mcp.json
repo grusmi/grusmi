@@ -1,0 +1,79 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/mcp.sh",
+  "steps": [
+    {
+      "id": "driver",
+      "run": "%ctl% driver install ~/drivers/mcp",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "tools",
+      "run": "%ctl% node draft tracker --mcp http://localhost:8090/mcp --network localhost:8090/private",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "draft",
+      "run": "%ctl% node draft tracker --mcp http://localhost:8090/mcp --network localhost:8090/private --tool search_issues --tool add_comment > tracker.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "file",
+      "run": "cat tracker.toml"
+    },
+    {
+      "id": "unconfirmed",
+      "run": "%ctl% node add tracker.toml",
+      "exit": 1
+    },
+    {
+      "id": "node",
+      "run": "cp ~/.site/scenarios/files/tracker.toml tracker.toml && %ctl% node add tracker.toml",
+      "shown": "%ctl% node add tracker.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run follow-up/follow-up.%extension% --input topic=printer",
+      "shown": "%ctl% run follow-up/follow-up.%extension% --input topic=printer",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "using",
+      "run": "printf 'Program wrong\\n\\nCount the issues about printers, using tracker, into total\\nReturn total\\n' > wrong.%extension% && %ctl% program install wrong.%extension%",
+      "shown": "%ctl% program install wrong.%extension%",
+      "exit": 1
+    },
+    {
+      "id": "cases",
+      "run": "%ctl% node draft tracker --cases"
+    },
+    {
+      "id": "compare",
+      "run": "touch ~/changed && %ctl% node draft tracker --compare > changed.toml",
+      "shown": "%ctl% node draft tracker --compare > changed.toml"
+    },
+    {
+      "id": "doctor",
+      "run": "%ctl% doctor | grep -A1 'server of'",
+      "shown": "%ctl% doctor"
+    },
+    {
+      "run": "%ctl% daemon stop >/dev/null && %ctl% daemon start >/dev/null"
+    },
+    {
+      "id": "blocked",
+      "run": "%ctl% run follow-up --input topic=printer",
+      "exit": 1
+    }
+  ]
+}

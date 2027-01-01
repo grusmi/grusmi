@@ -1,0 +1,152 @@
+---
+title: Use an MCP server
+description: Turn the tools of a remote MCP server into lines of a program, with a class, a place and an approval for each one.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+An MCP server offers tools. Here each tool that you choose becomes a line of a program, and the rest do not exist.
+
+One driver, `mcp`, is the bridge to all of them. Each server is a node: a file that says where it is, which tools it gives, how each line is written and what each one may do. You approve that file.
+
+:::note
+It has been used with one real server, the public documentation of Microsoft, only to read. Nothing with a key and nothing that writes has been tried against a real one: that part runs against local test servers.
+:::
+
+It works with remote servers, over HTTP. Servers that start as a local command and servers that ask you to log in do not work yet.
+
+## 1. See what it offers
+
+Install the bridge once:
+
+<Terminal from="mcp/driver" />
+
+Then ask the server for its tools. This installs nothing and calls none of them:
+
+<Terminal from="mcp/tools" />
+
+This output comes from a test server on the same machine. That is why it has `--network` and why it asks: an address of your own network, or one that receives a key, is only reached after a person accepts. For a public server, `%ctl% node draft docs --mcp https://learn.microsoft.com/api/mcp` is enough.
+
+What comes after `|` was written by the server. It is a hint. A server can say that it only reads and then write.
+
+## 2. Write the node
+
+Choose the tools that you need:
+
+<Terminal from="mcp/draft" />
+
+The file has a class and a phrase for each tool, marked as `suggested`. Until you check them, the node is refused:
+
+<Terminal from="mcp/unconfirmed" />
+
+This is the same file after a person corrected it:
+
+<Program src="scenarios/files/tracker.toml" />
+
+| Key | What it is |
+|---|---|
+| `name` | The name of the operation: here, `tracker.search` |
+| `tool` | The name of the tool in the server |
+| `class` | What you decide that it does |
+| `mode` | The word that an agent needs after `to` |
+| `phrase` | The line that programs write. Each `{name}` is a value |
+| `to` | Which of those values is the place. It has to match a setting with the same name |
+| `split` | How that place is divided, when the server wants it in several arguments |
+| `arguments` | What is sent. A text without `{name}` is a fixed value that no program can change |
+| `fingerprint` | The tool that you approve. The draft writes it, with `hints` and `text_fingerprint`: do not change them |
+
+### Choose the class
+
+| If the tool… | Class | If its answer is lost |
+|---|---|---|
+| only looks | `observe` | It is called once more |
+| sends or adds something | `emit` | It is not repeated |
+| deletes, pays or changes what was there | `commit` | It is not repeated |
+
+If you doubt, choose the stricter one. A tool that writes, marked as `observe`, can write twice.
+
+A `commit` also needs its name in the node, as in `commit = ["tracker.delete"]`. Without it, no program can use it.
+
+### Say whether its answers are confidential
+
+They are, unless the node has `confidential = "false"`. Leave it out for your own data, and set `max_confidentiality = "confidential"` if what you send there is confidential too.
+
+## 3. Approve it
+
+<Terminal from="mcp/node" />
+
+The approval covers the address, the settings, the names of the secrets and every operation with its fingerprint. If you change one of them, the node asks again, and so do the programs that use it.
+
+## 4. Use it
+
+<Program src="programs/follow-up/follow-up.%extension%" />
+
+<Terminal from="mcp/run" />
+
+The daemon calls the tools. The model writes the question and does not choose the repository or the issue.
+
+What a server answers is always untrusted data. The approval says so when that text is mixed with something that leaves.
+
+A line that names the node is one of its operations or does not compile. It never ends up in a model by mistake. This is the answer to `Count the issues about printers, using tracker, into total`:
+
+<Terminal from="mcp/using" />
+
+## Servers with a key
+
+Save the key in a file that only you can read, and name it in `daemon.toml`:
+
+```toml
+[secrets.tracker]
+from_file = "%configPath%/tracker-key"
+```
+
+Add `--secret tracker` to the draft. The bridge sends it as `Authorization: Bearer`, only to the address of the node. Programs and models never see it.
+
+- **Use one node to read and another to write**, each with its own key. Then a program that only reads cannot write, even if the server lies.
+- **Ask the server for less.** If it has a mode that only reads, turn it on. If it is a header, the draft takes it with `--header "X-Readonly: true"`.
+
+## An agent with these tools
+
+An agent names the node, its modes and the place:
+
+```program fragment
+Agent using tracker to search and comment to acme/shop, up to 10 actions and 2 messages, into done:
+```
+
+It reads what strangers wrote and can publish. At most it leaves two comments in that repository, with what it has read. When you know the steps beforehand, separate lines do the same and are easier to check.
+
+Each node goes to a single place in the line of an agent. That is why both operations above share `repo`.
+
+## When the server changes
+
+Before a tool is used, the bridge compares it with its fingerprint. It looks again every 10 minutes.
+
+- **Its parameters or its annotations changed**, or it is gone: it is blocked. That includes the descriptions inside its parameters.
+- **Only its title or its description changed**: it goes on working, and `doctor` tells you.
+
+Here the server added a parameter:
+
+<Terminal from="mcp/blocked" />
+<Terminal from="mcp/doctor" />
+<Terminal from="mcp/compare" />
+
+`changed.toml` is a new draft, with its mark `suggested`. Check it, remove the mark and add it again.
+
+## Test without the server
+
+`--cases` writes the node as a simulated one, for the file that `%ctl% test` reads:
+
+<Terminal from="mcp/cases" />
+
+Put your cases below it. There is a whole program with its tests in `examples/docs-search`.
+
+## Limits
+
+- An answer can have 1 MiB. If it is longer the line fails: it is not cut. One search in a real server gave 46 KB, which is a lot for a small model.
+- A call waits 110 seconds. `timeout_secs` changes it, up to an hour.
+- Only text. What is left out is told, such as `[left out: 1 image]`.
+- A line can fill text, numbers and true or false. A list or an object can only be a fixed value of the node.
+- Redirects are not followed.
+- Without resources, prompts, long tasks or servers that ask you something in the middle.
+- Revision 2026-07-28 of MCP, and 2025-11-25 and 2025-06-18 for servers that do not have it. Not the old transport with SSE.

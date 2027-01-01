@@ -59,7 +59,7 @@ The daemon runs them, without a model.
 | `Tell the operator <text>` | Nothing |
 | `Ask the operator <question>, into <name>` | Nothing |
 
-If two nodes offer an action, the line ends with `, using <node>`, before `as` and `into`: `Read a.txt, using vault, into note`.
+If two nodes offer an action, the line ends with `, using <node>`, before `as` and `into`: `Read a.txt, using vault, into note`. A line that ends in `, using` and the name of a node is always one of its actions: if none fits, it does not compile and no model sees it.
 
 Each driver can add its own. A line whose first word is `Read`, `Save`, `Fetch`, `Run`, `Send` or `Copy` is always an action: if it does not fit, it does not compile.
 

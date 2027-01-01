@@ -221,5 +221,10 @@
     {
       "result": "Deliveries leave at nine today."
     }
+  ],
+  "Write one question that asks": [
+    {
+      "result": "Which printer is it, and what do its lights show?"
+    }
   ]
 }

@@ -1,0 +1,8 @@
+Program ask-back
+Goal: complete the issues that lack a detail
+Input topic (public): what the issues are about
+
+Agent using tracker to search and comment to acme/shop, up to 10 actions and 2 messages, into done:
+  Find the issues about {topic} that do not say which model it is.
+  Ask for it in a comment, once in each one.
+Return done

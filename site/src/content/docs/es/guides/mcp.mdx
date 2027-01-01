@@ -1,0 +1,153 @@
+---
+source: 'fddd719d389f'
+title: Usar un servidor MCP
+description: Convierte las herramientas de un servidor MCP remoto en líneas de un programa, con una clase, un lugar y una aprobación para cada una.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Un servidor MCP ofrece herramientas. Aquí, cada herramienta que eliges se convierte en una línea de un programa, y las demás no existen.
+
+Un solo driver, `mcp`, es el puente con todos ellos. Cada servidor es un nodo: un archivo que dice dónde está, qué herramientas da, cómo se escribe cada línea y qué puede hacer cada una. Ese archivo lo apruebas tú.
+
+:::note
+Se ha usado con un servidor real, la documentación pública de Microsoft, solo para leer. Nada con clave ni nada que escriba se ha probado con uno real: esa parte se ejecuta con servidores de prueba locales.
+:::
+
+Funciona con servidores remotos, por HTTP. Los servidores que se lanzan como un comando local y los que piden iniciar sesión todavía no funcionan.
+
+## 1. Mira qué ofrece
+
+Instala el puente una vez:
+
+<Terminal from="mcp/driver" />
+
+Después pide al servidor sus herramientas. Esto no instala nada ni llama a ninguna:
+
+<Terminal from="mcp/tools" />
+
+Esta salida es la de un servidor de prueba en la misma máquina. Por eso lleva `--network` y por eso pregunta: a una dirección de tu propia red, o a una que recibe una clave, solo se llega cuando una persona acepta. Para un servidor público basta con `%ctl% node draft docs --mcp https://learn.microsoft.com/api/mcp`.
+
+Lo que va después de `|` lo escribió el servidor. Es una pista. Un servidor puede decir que solo lee y después escribir.
+
+## 2. Escribe el nodo
+
+Elige las herramientas que necesitas:
+
+<Terminal from="mcp/draft" />
+
+El archivo trae una clase y una frase para cada herramienta, marcadas como `suggested`. Hasta que las revises, el nodo se rechaza:
+
+<Terminal from="mcp/unconfirmed" />
+
+Este es el mismo archivo después de que una persona lo corrigió:
+
+<Program src="scenarios/files/tracker.toml" />
+
+| Clave | Qué es |
+|---|---|
+| `name` | El nombre de la operación: aquí, `tracker.search` |
+| `tool` | El nombre de la herramienta en el servidor |
+| `class` | Lo que tú decides que hace |
+| `mode` | La palabra que necesita un agente después de `to` |
+| `phrase` | La línea que escriben los programas. Cada `{nombre}` es un valor |
+| `to` | Cuál de esos valores es el lugar. Tiene que coincidir con un ajuste del mismo nombre |
+| `split` | Cómo se divide ese lugar, cuando el servidor lo quiere en varios argumentos |
+| `arguments` | Lo que se envía. Un texto sin `{nombre}` es un valor fijo que ningún programa puede cambiar |
+| `fingerprint` | La herramienta que apruebas. La escribe el borrador, con `hints` y `text_fingerprint`: no los cambies |
+
+### Elige la clase
+
+| Si la herramienta… | Clase | Si se pierde su respuesta |
+|---|---|---|
+| solo mira | `observe` | Se llama una vez más |
+| envía o agrega algo | `emit` | No se repite |
+| borra, paga o cambia lo que había | `commit` | No se repite |
+
+Si dudas, elige la más estricta. Una herramienta que escribe, marcada como `observe`, puede escribir dos veces.
+
+Un `commit` necesita además su nombre en el nodo, como en `commit = ["tracker.delete"]`. Sin él, ningún programa puede usarlo.
+
+### Di si sus respuestas son confidenciales
+
+Lo son, salvo que el nodo tenga `confidential = "false"`. No lo pongas si son datos tuyos, y escribe `max_confidentiality = "confidential"` si también es confidencial lo que envías ahí.
+
+## 3. Apruébalo
+
+<Terminal from="mcp/node" />
+
+La aprobación cubre la dirección, los ajustes, los nombres de los secretos y cada operación con su huella. Si cambias algo de eso, el nodo vuelve a preguntar, y también los programas que lo usan.
+
+## 4. Úsalo
+
+<Program src="programs/follow-up/follow-up.%extension%" />
+
+<Terminal from="mcp/run" />
+
+El daemon llama a las herramientas. El modelo escribe la pregunta y no elige ni el repositorio ni el issue.
+
+Lo que responde un servidor es siempre un dato no confiable. La aprobación lo dice cuando ese texto se mezcla con algo que sale.
+
+Una línea que nombra el nodo es una de sus operaciones o no compila. Nunca acaba en un modelo por error. Esta es la respuesta a `Count the issues about printers, using tracker, into total`:
+
+<Terminal from="mcp/using" />
+
+## Servidores con clave
+
+Guarda la clave en un archivo que solo tú puedas leer, y nómbrala en `daemon.toml`:
+
+```toml
+[secrets.tracker]
+from_file = "%configPath%/tracker-key"
+```
+
+Agrega `--secret tracker` al borrador. El puente la envía como `Authorization: Bearer`, solo a la dirección del nodo. Los programas y los modelos nunca la ven.
+
+- **Usa un nodo para leer y otro para escribir**, cada uno con su clave. Así, un programa que solo lee no puede escribir, aunque el servidor mienta.
+- **Pide menos al servidor.** Si tiene un modo de solo lectura, actívalo. Si es una cabecera, el borrador la acepta con `--header "X-Readonly: true"`.
+
+## Un agente con estas herramientas
+
+Un agente nombra el nodo, sus modos y el lugar:
+
+```program fragment
+Agent using tracker to search and comment to acme/shop, up to 10 actions and 2 messages, into done:
+```
+
+Lee lo que escribieron desconocidos y puede publicar. Como máximo deja dos comentarios en ese repositorio, con lo que haya leído. Cuando conoces los pasos de antemano, unas líneas separadas hacen lo mismo y se revisan mejor.
+
+En la línea de un agente, cada nodo va a un solo lugar. Por eso las dos operaciones de arriba comparten `repo`.
+
+## Cuando el servidor cambia
+
+Antes de usar una herramienta, el puente la compara con su huella. Vuelve a mirar cada 10 minutos.
+
+- **Cambiaron sus parámetros o sus anotaciones**, o ya no está: se bloquea. Eso incluye las descripciones que van dentro de sus parámetros.
+- **Solo cambió su título o su descripción**: sigue funcionando, y `doctor` te avisa.
+
+Aquí el servidor agregó un parámetro:
+
+<Terminal from="mcp/blocked" />
+<Terminal from="mcp/doctor" />
+<Terminal from="mcp/compare" />
+
+`changed.toml` es un borrador nuevo, con su marca `suggested`. Revísalo, quita la marca y agrégalo otra vez.
+
+## Prueba sin el servidor
+
+`--cases` escribe el nodo como uno simulado, para el archivo que lee `%ctl% test`:
+
+<Terminal from="mcp/cases" />
+
+Pon tus casos debajo. Hay un programa completo con sus pruebas en `examples/docs-search`.
+
+## Límites
+
+- Una respuesta puede tener 1 MiB. Si es más larga, la línea falla: no se recorta. Una búsqueda en un servidor real dio 46 KB, que es mucho para un modelo pequeño.
+- Una llamada espera 110 segundos. `timeout_secs` lo cambia, hasta una hora.
+- Solo texto. Lo que se deja fuera se dice, como `[left out: 1 image]`.
+- Una línea puede rellenar textos, números y verdadero o falso. Una lista o un objeto solo puede ser un valor fijo del nodo.
+- No se siguen las redirecciones.
+- Sin recursos, prompts, tareas largas ni servidores que te preguntan algo a mitad.
+- La revisión 2026-07-28 de MCP, y las 2025-11-25 y 2025-06-18 para servidores que no la tienen. No el transporte antiguo con SSE.

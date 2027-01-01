@@ -1,0 +1,62 @@
+{
+  "driver": {
+    "command": "grusmi driver install ~/drivers/mcp",
+    "output": "driver mcp version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     node_ops\n  operations:\n    (each node writes its own)\n  binary:    mcp\n  files:\n    2c8a110ed951  driver.toml\n    6b8f689f7f45  mcp\n  digest:    615ae777b95192cf41f1fd9aac6b8676c6392a02d059ea7765e1b71e4041a682\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mcp` at digest 615ae777b951? [y/N] y\ndriver mcp approved\ndigest 615ae777b95192cf41f1fd9aac6b8676c6392a02d059ea7765e1b71e4041a682",
+    "exit": 0
+  },
+  "tools": {
+    "command": "grusmi node draft tracker --mcp http://localhost:8090/mcp --network localhost:8090/private",
+    "output": "To list its tools, reach localhost:8090, an address of your own network? [y/N] y\ntracker: http://localhost:8090/mcp speaks MCP 2026-07-28 and has 3 tools\nwhat the server says about them is a hint, not a proof\n| add_comment (body, number, owner, repo)  does not say it only reads and says it only adds\n| delete_issue (number, owner, repo)       does not say it only reads\n| search_issues (owner, query, repo)       says it only reads\nnext: grusmi node draft tracker --mcp http://localhost:8090/mcp --network localhost:8090/private --tool search_issues > tracker.toml",
+    "exit": 0
+  },
+  "draft": {
+    "command": "grusmi node draft tracker --mcp http://localhost:8090/mcp --network localhost:8090/private --tool search_issues --tool add_comment > tracker.toml",
+    "output": "To list its tools, reach localhost:8090, an address of your own network? [y/N] y\nthe server describes `search_issues`:\n| Search the issues of a repository\n`search_issues` says it only reads: its class is suggested as observe\nthe server describes `add_comment`:\n| Add a comment to an issue\n`add_comment` does not say it only reads and says it only adds: its class is suggested as emit\nnothing is installed; the class and the phrase are only a suggestion: correct them and remove each line `suggested`",
+    "exit": 0
+  },
+  "file": {
+    "command": "cat tracker.toml",
+    "output": "name = \"tracker\"\ndriver = \"mcp\"\nclass = \"device\"\nmax_confidentiality = \"public\"\nnetwork = [\"localhost:8090/private\"]\n\n[settings]\nconfidential = \"true\"\nsite = \"localhost\"\nurl = \"http://localhost:8090/mcp\"\n\n[[ops]]\nname = \"search_issues\"\ntool = \"search_issues\"\nsuggested = [\"class\", \"phrase\"]\nclass = \"observe\"\nmode = \"search\"\nphrase = \"Search issues with {owner} and {query} and {repo} in {site}\"\nto = \"site\"\narguments = { owner = \"{owner}\", query = \"{query}\", repo = \"{repo}\" }\nhints = [\"read_only\"]\nfingerprint = \"sha256:b0cc00a2e4b728a78c2a7db4419014712212699160ba301c8b64e6ac99e97408\"\ntext_fingerprint = \"sha256:3b5427cf2bd53bfd8bc9a3aae20e08beb45b9b016d493bc03e63119ee5a1243c\"\n\n[[ops]]\nname = \"add_comment\"\ntool = \"add_comment\"\nsuggested = [\"class\", \"phrase\"]\nclass = \"emit\"\nmode = \"add\"\nphrase = \"Add comment with {body} and {number} and {owner} and {repo} in {site}\"\nto = \"site\"\narguments = { body = \"{body}\", number = \"{number}\", owner = \"{owner}\", repo = \"{repo}\" }\nhints = [\"additive\"]\nfingerprint = \"sha256:132c2bc671cbb8fb2961e029e40dd606016a966aaa12dbb13abe16af98526b31\"\ntext_fingerprint = \"sha256:01b05eb4fabb148b011ba5c2048c52578810760cabcff15a21d16a9a137b41b8\"",
+    "exit": 0
+  },
+  "unconfirmed": {
+    "command": "grusmi node add tracker.toml",
+    "output": "error[E_DAEMON]: node `tracker`: operation `search_issues`: its class and phrase are only a suggestion: check it, correct it and remove the line `suggested`",
+    "exit": 1
+  },
+  "node": {
+    "command": "grusmi node add tracker.toml",
+    "output": "node tracker (pending approval)\n  driver:              mcp\n  class:               device\n  max confidentiality: public\n  settings:\n    confidential = false\n    repo = acme/shop\n    url = http://localhost:8090/mcp\n  secrets:             (none)\n  network:             localhost:8090 (private)\n  paths:               (none)\n  operations:\n    tracker.search  observe, sends what it is given to acme/shop, mode search\n      line:   Look up {query} in the issues of {repo}\n      calls:  search_issues with owner = \"{owner}\", query = \"{query}\", repo = \"{name}\"\n|     server: says it only reads\n    tracker.comment  emit, sends what it is given to acme/shop, mode comment\n      line:   Comment {body} on issue {number} of {repo}\n      calls:  add_comment with body = \"{body}\", number = \"{number}\", owner = \"{owner}\", repo = \"{name}\"\n|     server: does not say it only reads and says it only adds\n  the class is what you decided; the server can lie about what a tool does\n  digest:              351ea53ec43040369fbd8b861d9d136070eb0e7b3bf336f89a3d87add0b3c830\n  requested by:        uid 1000 running /home/you/bin/grusmi\n\nAdd node `tracker` at digest 351ea53ec430? [y/N] y\nnode tracker approved\ndigest 351ea53ec43040369fbd8b861d9d136070eb0e7b3bf336f89a3d87add0b3c830",
+    "exit": 0
+  },
+  "run": {
+    "command": "grusmi run follow-up/follow-up.grus --input topic=printer",
+    "output": "instructions:\n|    Goal: ask for what is missing in the issues about a topic\n|    Input topic (public): what the issues are about\n| 5  Look up {topic} in the issues of acme/shop, into issues\n| 6  Write one question that asks for what is missing in {issues}, into question\n| 7  Comment {question} on issue \"12\" of acme/shop\n\nprogram follow-up (pending approval)\n  digest: d60faa8679e2a03c7ed70d9b8fd2b8424b51ffee360ad2ca2351c090a43d6ab5\n  does:\n    observe  tracker.search to acme/shop   line 5\n    emit     tracker.comment to acme/shop  line 7\n    in one run: at most 1 message to acme/shop\n  through:\n    tracker  mcp, confidential false, url http://localhost:8090/mcp, comment calls add_comment (0cb6efd2), search calls\n      … search_issues (3838ea1a)\n  public inputs: topic\n  data that leaves: none confidential\n    public  tracker to acme/shop, untrusted  line 7\n    public  topic to acme/shop, untrusted    lines 5, 7\n    public  model to acme/shop, untrusted    line 7\n    warning: what goes to acme/shop is mixed with untrusted text\n  models:\n    line 6  only thinks\n\nInstall program `follow-up` at digest d60faa8679e2? [y/N] y\nfollow-up  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   Look up {topic} in the issues of acme/shop                    → \"#12 The printer does not start. Opened …\"          0\n  ✓ L6   Write one question that asks for what is missing in {issues}  → \"Which printer is it, and what do its li…\"  model   0\n  ✓ L7   Comment {question} on issue \"12\" of acme/shop                 → \"commented on #12 of acme/shop\"                     0\n\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "using": {
+    "command": "grusmi program install wrong.grus",
+    "output": "error[E_DAEMON]: line 3: tracker is a node and this line is none of its actions: write it as Comment <body> on issue <number> of <repo> or Look up <query> in the issues of <repo>. To ask a model instead, do not name a node after , using.",
+    "exit": 1
+  },
+  "cases": {
+    "command": "grusmi node draft tracker --cases",
+    "output": "[nodes.tracker]\nconfidential = false\n\n[[nodes.tracker.ops]]\nname = \"search\"\nclass = \"observe\"\nmode = \"search\"\nexports = true\ndestinations = [\"repo\"]\nphrases = [\"Look up {query} in the issues of {repo}\"]\n\n[[nodes.tracker.ops]]\nname = \"comment\"\nclass = \"emit\"\nmode = \"comment\"\nexports = true\ndestinations = [\"repo\"]\nphrases = [\"Comment {body} on issue {number} of {repo}\"]",
+    "exit": 0
+  },
+  "compare": {
+    "command": "grusmi node draft tracker --compare > changed.toml",
+    "output": "search: the same\ncomment: CHANGED, it is blocked\n  it now requires `visibility` (text)\n| add_comment (body, number, owner, repo, visibility)",
+    "exit": 0
+  },
+  "doctor": {
+    "command": "grusmi doctor",
+    "output": "fail  server of tracker  it changed the tools of comment, and they are blocked\n      fix: grusmi node draft tracker --compare",
+    "exit": 0
+  },
+  "blocked": {
+    "command": "grusmi run follow-up --input topic=printer",
+    "output": "L5 started  Look up {topic} in the issues of acme/shop\ntool tracker.search finished\nL5 done     → \"#12 The printer does not start. Opened …\" · 0.1 s · $0.0000\nL6 started  Write one question that asks for what is missing in {issues}\nturn started on model\nL6 done     → \"Which printer is it, and what do its li…\" · model · 0.0 s · $0.0000\nL7 started  Comment {question} on issue \"12\" of acme/shop\ntool tracker.comment started\ntool tracker.comment finished\nL7 failed   → \"the operation `comment` is blocked: the…\" · 0.0 s · $0.0000\njob 2: failed\nreason: line 7: the operation `comment` is blocked: the server changed `add_comment` after this node was approved; see the change with grusmi node draft <node> --compare\nfiles: /home/you/.local/share/grusmi/jobs/2",
+    "exit": 1
+  }
+}
