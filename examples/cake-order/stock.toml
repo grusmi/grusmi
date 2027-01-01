@@ -1,0 +1,39 @@
+name = "stock"
+driver = "mcp"
+class = "device"
+max_confidentiality = "confidential"
+
+[settings]
+confidential = "true"
+
+[box]
+image = "sha256:<image>"
+run = ["stock-mcp", "/data"]
+memory_mb = 64
+
+[[box.folders]]
+path = "/home/you/bakery"
+at = "/data"
+change = true
+
+[[ops]]
+name = "count"
+tool = "count"
+class = "observe"
+mode = "count"
+phrase = "Count {product}"
+arguments = { product = "{product}" }
+hints = ["read_only"]
+fingerprint = "sha256:dac9118f3eb9c417efb465d0dc0a595a9b86273c9afcdfd2634a00ed7d550b2b"
+text_fingerprint = "sha256:4d087bed2623d6473ecdbb2a91d82ab2979a5379de06012c424af0bd73e0f4fa"
+
+[[ops]]
+name = "reserve"
+tool = "reserve"
+class = "change"
+mode = "reserve"
+phrase = "Set aside {amount} of {product}"
+arguments = { amount = "{amount}", product = "{product}" }
+hints = ["additive"]
+fingerprint = "sha256:3ec14051e2d308f6171bad2b62286eb8333539c565811b430bd558442f66f107"
+text_fingerprint = "sha256:b30b918fc019b6a85ce39a0a1072fa7855a76402a0aac8498d7962450b019f5c"

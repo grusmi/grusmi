@@ -1,0 +1,9 @@
+Program cake-order
+Goal: answer a customer of the bakery with what is really left
+Input order: what the customer asks for
+
+Agent using stock to count and reserve, up to 10 actions, as one of reserved, missing, into state:
+  Set aside what this order needs: {order}
+  If something is missing, reserve nothing.
+Write a short reply to {order}: its state is {state}, into reply
+Return reply

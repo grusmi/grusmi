@@ -639,7 +639,9 @@ pub fn case_section(node: &NodeManifest) -> String {
         let mode = spec.mode.iter();
         lines.extend(mode.map(|mode| format!("mode = {}", quoted(mode))));
         lines.extend(spec.exports.then(|| "exports = true".to_owned()));
-        lines.push(format!("destinations = {}", list(&spec.destinations)));
+        if !spec.destinations.is_empty() {
+            lines.push(format!("destinations = {}", list(&spec.destinations)));
+        }
         lines.push(format!("phrases = {}", list(&spec.phrases)));
     }
     lines.push(String::new());

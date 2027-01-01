@@ -1,0 +1,2 @@
+FROM scratch
+COPY stock-mcp /usr/local/bin/stock-mcp

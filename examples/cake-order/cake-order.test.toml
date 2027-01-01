@@ -1,0 +1,70 @@
+[nodes.stock]
+confidential = true
+
+[[nodes.stock.ops]]
+name = "count"
+class = "observe"
+mode = "count"
+phrases = ["Count {product}"]
+
+[[nodes.stock.ops]]
+name = "reserve"
+class = "change"
+mode = "reserve"
+phrases = ["Set aside {amount} of {product}"]
+
+[[case]]
+name = "what there is gets set aside"
+inputs = { order = "a cake with cream and two sponges" }
+
+[[case.answer]]
+op = "stock.count"
+text = "4 sponge left"
+
+[[case.answer]]
+op = "stock.reserve"
+text = "2 sponge set aside, 2 left"
+
+[[case.reply]]
+step = "Set aside what this order needs"
+calls = [{ op = "stock.count", product = "sponge" }]
+
+[[case.reply]]
+step = "Set aside what this order needs"
+calls = [{ op = "stock.reserve", product = "sponge", amount = "2" }]
+
+[[case.reply]]
+step = "Set aside what this order needs"
+result = "reserved"
+
+[[case.reply]]
+step = "Write a short reply"
+result = "Your cake is on its way."
+
+[case.expect]
+output = "Your cake is on its way."
+calls = ["stock.count", "stock.reserve"]
+
+[[case]]
+name = "when something is missing nothing is set aside"
+inputs = { order = "a cake with ten sponges" }
+
+[[case.answer]]
+op = "stock.count"
+text = "4 sponge left"
+
+[[case.reply]]
+step = "Set aside what this order needs"
+calls = [{ op = "stock.count", product = "sponge" }]
+
+[[case.reply]]
+step = "Set aside what this order needs"
+result = "missing"
+
+[[case.reply]]
+step = "Write a short reply"
+result = "We have four sponges left today."
+
+[case.expect]
+output = "We have four sponges left today."
+calls = ["stock.count"]

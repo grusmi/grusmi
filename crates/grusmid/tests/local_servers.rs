@@ -6,13 +6,15 @@ mod support;
 
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use grusmi_abi::NodeManifest;
+use grusmi_abi::bridge::Standing;
 use grusmi_abi::control::{Call, DIGEST_MISMATCH, JobStatus};
 use grusmi_abi::registry::RegistryView;
 use grusmi_sandbox::fingerprint;
+use grusmi_testkit::{Target, static_binary};
 use nodes::{add_node, entry, stopped};
 use stock::{ORDERS, Opening, Shop, WAITS, stock_server, survey};
 use support::{crash, decide, operator};
@@ -46,7 +48,9 @@ case "$1" in
       esac
       shift
     done
-    shift 3
+    shift 2
+    program="$1"
+    shift
     for word; do
       shift
       [ "$word" != /data ] || word="${volume%%:*}"
@@ -54,7 +58,7 @@ case "$1" in
     done
     echo "$$ $label" > "$here/live/$name"
     echo "$name" >> "$here/started"
-    exec "$here/stock" "$@" ;;
+    exec "$here/${program##*/}" "$@" ;;
 esac
 "#;
 
@@ -346,6 +350,37 @@ async fn an_image_runs_for_a_survey_only_when_a_person_accepts_it() {
         .push("--chatty".to_owned());
     let refused = survey(shop.handle(), &other, false).await.unwrap_err();
     assert_eq!(refused.code, DIGEST_MISMATCH);
+    stopped(shop.daemon).await;
+}
+
+#[tokio::test]
+async fn the_example_has_the_tools_that_its_server_offers() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/cake-order");
+    let machine = Machine::new();
+    let server = static_binary("stock-mcp", Target::Bin("stock-mcp"));
+    symlink(server, machine.tool("stock-mcp")).unwrap();
+    let shop = Shop::unprovided(&machine.opening(&[], 4)).await;
+    let bakery = shop.shelf.path().canonicalize().unwrap();
+    let shelf = bakery.join("stock.txt");
+    fs::copy(example.join("bakery/stock.txt"), &shelf).unwrap();
+    let node = fs::read_to_string(example.join("stock.toml")).unwrap();
+    let node = node
+        .replace("sha256:<image>", IMAGE)
+        .replace("/home/you/bakery", bakery.to_str().unwrap());
+    let node: NodeManifest = toml::from_str(&node).unwrap();
+    let surveyed = survey(shop.handle(), &node, true).await.unwrap();
+    for op in &node.ops {
+        assert!(matches!(surveyed.standing_of(op), Standing::Same), "{op:?}");
+        assert!(surveyed.missing_in(op).is_empty(), "{op:?}");
+    }
+    add_node(shop.handle(), &node).await;
+    let said = shop.answer(
+        "sets",
+        "Set aside \"3\" of \"sponge\", into said\nReturn said",
+    );
+    assert_eq!(said.await, "3 sponge set aside, 1 left");
+    let left = fs::read_to_string(shelf).unwrap();
+    assert_eq!(left, "cherries 3\ncream 10\nsponge 1\n");
     stopped(shop.daemon).await;
 }
 

@@ -183,7 +183,7 @@ fn a_draft_of_a_local_server_sends_nothing_out() {
     assert!(notes.contains("ends with the job"), "{notes}");
     let cases = case_section(&drafted.node);
     assert!(
-        cases.contains("class = \"change\"\nmode = \"create\"\ndestinations = []\n"),
+        cases.contains("class = \"change\"\nmode = \"create\"\nphrases = ["),
         "{cases}"
     );
     assert!(!cases.contains("exports"), "{cases}");
@@ -323,16 +323,21 @@ phrases = ["Use purge in {site}"]
 }
 
 #[test]
-fn the_example_is_a_confirmed_node_and_simulates_what_it_declares() {
-    let example = |file: &str| {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/docs-search");
-        std::fs::read_to_string(folder.join(file)).unwrap()
-    };
-    let file = example("docs.toml");
-    let node: NodeManifest = toml::from_str(&file).unwrap();
-    node.check_ops().unwrap();
-    assert_eq!(node_file(&node), file);
-    assert!(example("docs-search.test.toml").starts_with(&case_section(&node)));
+fn each_example_is_a_confirmed_node_and_simulates_what_it_declares() {
+    for (folder, node, cases) in [
+        ("docs-search", "docs.toml", "docs-search.test.toml"),
+        ("cake-order", "stock.toml", "cake-order.test.toml"),
+    ] {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(folder);
+        let file = std::fs::read_to_string(folder.join(node)).unwrap();
+        let cases = std::fs::read_to_string(folder.join(cases)).unwrap();
+        let node: NodeManifest = toml::from_str(&file).unwrap();
+        node.check_ops().unwrap();
+        assert_eq!(node_file(&node), file);
+        assert!(cases.starts_with(&case_section(&node)), "{file}");
+    }
 }
 
 #[test]
