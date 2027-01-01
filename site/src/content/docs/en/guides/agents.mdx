@@ -16,6 +16,7 @@ An agent is the only step where a model has tools. It looks, decides, acts and r
 - `to change` adds what the driver groups under that name. Each driver has its own: the one for mail has `send`, and a game may have `play`.
 - `up to` is the limit: actions, minutes or hours, or both. It is required.
 - The indented lines are the objective. They have to say everything, because an agent does not receive the `Goal` of the program.
+- The model is told its resources: each folder, host or address of the line, with the tools that work there. It is not told what else exists.
 
 <Refused name="agent-without-limit" />
 

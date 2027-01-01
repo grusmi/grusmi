@@ -358,8 +358,16 @@ async fn the_words_of_a_server_reach_a_model_only_as_data() {
     let ended = finished(shop.handle().attach(job).await.unwrap()).await;
     assert_eq!(ended.status, JobStatus::Done, "{ended:?}");
     let last = model.bodies().pop().unwrap();
+    let order = last["messages"][1]["content"].as_str().unwrap();
+    assert!(
+        order.contains("\nWhere each tool works:\n- docs.example: tracker.search\n"),
+        "{order}"
+    );
     let written = last.to_string();
-    assert!(written.contains("Look up {query} in {site}"), "{written}");
+    assert!(
+        written.contains("Look up {query} in docs.example"),
+        "{written}"
+    );
     assert!(!written.contains("from the description"), "{written}");
     let told: Vec<&str> = last["messages"]
         .as_array()

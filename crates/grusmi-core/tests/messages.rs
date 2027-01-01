@@ -37,9 +37,12 @@ fn send() -> OpSpec {
     }
 }
 
+const PAGE: &str = "Page {who} with {text}";
+
 fn page() -> OpSpec {
     OpSpec {
         name: "pager.page".to_owned(),
+        description: PAGE.to_owned(),
         parameters: json!({
             "type": "object",
             "properties": { "text": { "type": "string" }, "who": { "type": "string" } },
@@ -47,7 +50,7 @@ fn page() -> OpSpec {
         }),
         mode: Some("page".to_owned()),
         destinations: vec!["who".to_owned()],
-        phrases: vec!["Page {who} with {text}".to_owned()],
+        phrases: vec![PAGE.to_owned()],
         ..send()
     }
 }
@@ -187,6 +190,24 @@ fn an_agent_with_one_address_is_not_offered_the_destination() {
 }
 
 #[test]
+fn a_description_that_names_its_destination_is_completed_with_it() {
+    let described = |resources: &str| {
+        let (_, step) = agent(resources, "5 actions and 2 messages");
+        let mut tools = request(&step).tools;
+        tools.retain(|tool| tool.name == "pager.page");
+        tools.remove(0).description
+    };
+    assert_eq!(
+        described("pager to page to ana@example.com"),
+        "Page ana@example.com with {text}"
+    );
+    assert_eq!(
+        described("pager to page to ana@example.com and team@example.com"),
+        PAGE
+    );
+}
+
+#[test]
 fn an_agent_with_several_addresses_picks_one_of_them() {
     let (_, step) = agent(BOTH, "5 actions and 2 messages");
     let tool = mail_tool(&step);
@@ -269,7 +290,9 @@ fn an_agent_is_told_how_many_messages_it_may_send() {
     let (_, step) = agent(TEAM, "5 minutes and 1 message");
     let prompt = request(&step).messages[1].text.clone().unwrap();
     assert!(
-        prompt.contains("Tell them.\nYou may send at most 1 message.\n"),
+        prompt.contains(
+            "Tell them.\nWhere each tool works:\n- team@example.com: mail.send\nYou may send at most 1 message.\n"
+        ),
         "{prompt}"
     );
 }

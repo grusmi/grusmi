@@ -81,10 +81,15 @@ fn addressed(tool: &ToolSpec, parameter: &str, addresses: &[&str]) -> ToolSpec {
     let mut tool = tool.clone();
     if let [only] = addresses {
         without(&mut tool.parameters, parameter);
-        tool.description = format!(
-            "{}. It always goes to {only}.",
-            tool.description.trim_end_matches('.')
-        );
+        let hole = format!("{{{parameter}}}");
+        tool.description = if tool.description.contains(&hole) {
+            tool.description.replace(&hole, only)
+        } else {
+            format!(
+                "{}. It always goes to {only}.",
+                tool.description.trim_end_matches('.')
+            )
+        };
     } else {
         choosing(&mut tool.parameters, parameter, addresses);
     }

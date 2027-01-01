@@ -158,6 +158,16 @@ fn fixing(resources: &str) -> String {
 }
 
 #[test]
+fn an_agent_with_a_copy_is_told_its_other_places() {
+    let (_, step) = started(&fixing("work to change, keys/"));
+    let prompt = request(&step).messages[1].text.clone().unwrap();
+    assert!(
+        prompt.contains("\nWhere each tool works:\n- keys/: vault.read\nwork/ is your own"),
+        "{prompt}"
+    );
+}
+
+#[test]
 fn an_agent_is_told_where_its_copy_is() {
     let (_, step) = started(&fixing("work to change"));
     let request = request(&step);
@@ -169,6 +179,7 @@ fn an_agent_is_told_where_its_copy_is() {
         "{prompt}"
     );
     assert!(!prompt.contains("Variable work"), "{prompt}");
+    assert!(!prompt.contains("Where each tool works"), "{prompt}");
     let tools: Vec<&str> = request
         .tools
         .iter()

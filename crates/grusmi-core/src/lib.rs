@@ -14,6 +14,7 @@ pub mod memory;
 mod pager;
 mod parts;
 mod pcb;
+mod places;
 mod policy;
 pub mod process;
 mod refusal;

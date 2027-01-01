@@ -1,5 +1,7 @@
 #[path = "support/nodes.rs"]
 mod nodes;
+#[path = "support/provider.rs"]
+mod provider;
 #[path = "support/stock.rs"]
 mod stock;
 mod support;
@@ -17,10 +19,11 @@ use grusmi_abi::device::OpClass;
 use grusmi_abi::registry::RegistryView;
 use grusmi_sandbox::fingerprint;
 use grusmi_testkit::{Target, static_binary};
-use nodes::{add_node, entry, stopped};
-use serde_json::from_value;
+use nodes::{add_node, core, entry, manifest, stopped};
+use provider::{Provider, Turn};
+use serde_json::{from_value, json};
 use stock::{ORDERS, Opening, Shop, WAITS, stock_server, survey};
-use support::{crash, decide, operator};
+use support::{crash, decide, install_driver, openai, operator};
 use tempfile::TempDir;
 use tokio::time::{Instant, sleep};
 
@@ -201,6 +204,32 @@ async fn only_what_looks_is_called_again_when_the_server_falls() {
     assert!(told.contains("it ended with code 3"), "{told}");
     assert_eq!(machine.started(), 3);
     machine.is_empty().await;
+    stopped(shop.daemon).await;
+}
+
+#[tokio::test]
+async fn an_agent_has_no_places_for_the_tools_of_a_local_server() {
+    let model = Provider::start([
+        Turn::Call("stock.count", json!({ "product": "yeast" })),
+        Turn::Exit("done"),
+    ])
+    .await;
+    let machine = Machine::new();
+    let shop = machine.shop(&[]).await;
+    install_driver(shop.handle(), openai()).await;
+    add_node(shop.handle(), &manifest(&core("small", model.port))).await;
+    let body = "Agent using stock to count and reserve, up to 5 actions, into said:\n  Say how much yeast is left.\nReturn said";
+    assert_eq!(shop.answer("counts", body).await, "done");
+    let first = &model.bodies()[0];
+    let order = first["messages"][1]["content"].as_str().unwrap();
+    assert!(!order.contains("Where each tool works"), "{order}");
+    let tools = first["tools"].as_array().unwrap().iter();
+    let told: Vec<&str> = tools
+        .filter_map(|tool| tool["function"]["description"].as_str())
+        .collect();
+    for sentence in ["Count {product}", "Set aside {amount} of {product}"] {
+        assert!(told.contains(&sentence), "{told:?}");
+    }
     stopped(shop.daemon).await;
 }
 
