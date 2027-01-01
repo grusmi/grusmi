@@ -554,6 +554,15 @@ impl Survey {
         self.tools.iter().find(|tool| tool.name == name)
     }
 
+    pub fn missing_in(&self, op: &NodeOp) -> Vec<&SurveyedParameter> {
+        let parameters = self.tool(&op.tool).map(|tool| tool.parameters.iter());
+        parameters
+            .into_iter()
+            .flatten()
+            .filter(|parameter| parameter.required && !op.arguments.contains_key(&parameter.name))
+            .collect()
+    }
+
     pub fn standing_of(&self, op: &NodeOp) -> Standing<'_> {
         let Some(tool) = self.tool(&op.tool) else {
             return Standing::Gone;

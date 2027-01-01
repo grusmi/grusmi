@@ -323,19 +323,28 @@ fn told_change(op: &NodeOp, tool: &SurveyedTool) -> Vec<String> {
     {
         told.push(format!("  it no longer takes {}", named(name)));
     }
-    let required = tool
-        .parameters
-        .iter()
-        .filter(|parameter| parameter.required);
-    for parameter in required.filter(|parameter| !op.arguments.contains_key(&parameter.name)) {
-        told.push(format!(
-            "  it now requires {} ({})",
-            named(&parameter.name),
-            parameter.kind.label()
-        ));
-    }
     told.push(format!("| {}", signature(tool)));
     told
+}
+
+pub(crate) fn missing_told(missing: &[&SurveyedParameter]) -> String {
+    let names = missing
+        .iter()
+        .map(|parameter| format!("{} ({})", named(&parameter.name), parameter.kind.label()));
+    join_with(&some_of(names.collect()), "and")
+}
+
+fn completed(op: NodeOp, missing: &[&SurveyedParameter]) -> NodeOp {
+    if missing.is_empty() {
+        return op;
+    }
+    let mut op = op;
+    let names = missing.iter().map(|parameter| parameter.name.clone());
+    op.arguments.extend(names.map(|name| (name, String::new())));
+    if !op.suggested.iter().any(|field| field == ARGUMENTS) {
+        op.suggested.push(ARGUMENTS.to_owned());
+    }
+    op
 }
 
 pub fn compared(node: &NodeManifest, survey: &Survey) -> Drafted {
@@ -349,10 +358,11 @@ pub fn compared(node: &NodeManifest, survey: &Survey) -> Drafted {
             text_fingerprint: Some(tool.text_fingerprint.clone()),
             ..op.clone()
         };
+        let missing = survey.missing_in(op);
         match survey.standing_of(op) {
             Standing::Same => {
                 notes.push(format!("{}: the same", op.name));
-                now.ops.push(op.clone());
+                now.ops.push(completed(op.clone(), &missing));
             }
             Standing::OtherText(tool) => {
                 notes.push(format!(
@@ -360,14 +370,15 @@ pub fn compared(node: &NodeManifest, survey: &Survey) -> Drafted {
                     op.name
                 ));
                 notes.push(format!("| {}", printable(&tool.description)));
-                now.ops.push(renewed(tool));
+                now.ops.push(completed(renewed(tool), &missing));
             }
             Standing::Changed(tool) => {
                 notes.extend(told_change(op, tool));
-                now.ops.push(NodeOp {
+                let renewed = NodeOp {
                     suggested: [CLASS, PHRASE, ARGUMENTS].map(str::to_owned).into(),
                     ..renewed(tool)
-                });
+                };
+                now.ops.push(completed(renewed, &missing));
             }
             Standing::Gone => {
                 notes.push(format!(
@@ -375,6 +386,13 @@ pub fn compared(node: &NodeManifest, survey: &Survey) -> Drafted {
                     op.name, op.tool
                 ));
             }
+        }
+        if !missing.is_empty() {
+            notes.push(format!(
+                "  the server requires {} and {} does not send it: every call fails until you write it in arguments",
+                missing_told(&missing),
+                op.name
+            ));
         }
     }
     Drafted { node: now, notes }

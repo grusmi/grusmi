@@ -28,6 +28,7 @@ use tokio::time::timeout;
 use crate::client::{Client, ClientError};
 use crate::context::{Context, Environment, Reach, reach};
 use crate::daemon::over_the_limit;
+use crate::draft::missing_told;
 use crate::error::{ErrorCode, Failure};
 use crate::live::printable;
 use crate::locations::{Locations, Mode, is_same_path};
@@ -696,6 +697,20 @@ pub fn server(node: &NodeManifest, survey: &Result<Survey, String>) -> Check {
         let detail = format!(
             "it changed the tools of {}, and they are blocked",
             join_with(&blocked, "and")
+        );
+        return bad(Health::Fail, name, detail, compare);
+    }
+    let incomplete: Vec<String> = node
+        .ops
+        .iter()
+        .map(|op| (op, survey.missing_in(op)))
+        .filter(|(_, missing)| !missing.is_empty())
+        .map(|(op, missing)| format!("{} does not send {}", op.name, missing_told(&missing)))
+        .collect();
+    if !incomplete.is_empty() {
+        let detail = format!(
+            "{}, which the server requires: every call fails",
+            join_with(&incomplete, "and")
         );
         return bad(Health::Fail, name, detail, compare);
     }

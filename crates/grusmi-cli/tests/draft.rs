@@ -304,13 +304,38 @@ fn a_comparison_says_what_changed_and_asks_to_confirm_it_again() {
         "docs_search: CHANGED, it is blocked",
         "before, the server says it only reads; now it does not say it only reads",
         "it no longer takes `query`",
-        "it now requires `text` (text)",
+        "the server requires `text` (text) and docs_search does not send it",
         "purge: GONE",
     ] {
         assert!(notes.contains(expected), "{expected}: {notes}");
     }
     assert_eq!(changed.node.ops.len(), 1);
     assert!(changed.node.check_ops().unwrap_err().contains("suggestion"));
+}
+
+#[test]
+fn an_argument_that_the_node_does_not_send_is_told_before_any_call() {
+    let mut node = confirmed();
+    node.ops[0].arguments.clear();
+    node.ops[0].phrase = "Use docs search in {site}".to_owned();
+    node.check_ops().unwrap();
+    let said = compared(&node, &survey());
+    let notes = said.notes.join("\n");
+    assert!(
+        notes.contains("docs_search: the same\n  the server requires `query` (text) and docs_search does not send it: every call fails"),
+        "{notes}"
+    );
+    assert_eq!(said.node.ops[0].arguments["query"], "");
+    assert!(said.node.check_ops().unwrap_err().contains("arguments"));
+    let check = server(&node, &Ok(survey()));
+    assert_eq!(check.status, Health::Fail);
+    assert_eq!(
+        check.detail,
+        "docs_search does not send `query` (text), which the server requires: every call fails"
+    );
+    let mut reworded = survey();
+    reworded.tools[0].text_fingerprint = fingerprint("d");
+    assert_eq!(server(&node, &Ok(reworded)).status, Health::Fail);
 }
 
 #[test]
