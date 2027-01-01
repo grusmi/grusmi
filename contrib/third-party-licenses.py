@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = "x86_64-unknown-linux-musl"
 SHIPPED = {"grusmi-cli", "grusmid", "grusmi-fake-model", "grusmi-launcher"}
-SHIPPED |= {f"grusmi-driver-{name}" for name in ("openai", "gemini", "anthropic", "http", "mail")}
+SHIPPED |= {f"grusmi-driver-{name}" for name in ("openai", "gemini", "anthropic", "http", "mail", "mcp")}
 NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE")
 RULE = "=" * 78
 

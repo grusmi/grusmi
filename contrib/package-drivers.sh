@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly repo
-readonly drivers=(openai gemini anthropic http mail)
+readonly drivers=(openai gemini anthropic http mail mcp)
 
 usage() {
   echo "usage: contrib/package-drivers.sh <folder> [--release]" >&2

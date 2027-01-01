@@ -65,7 +65,7 @@ check_packages() {
   trap "rm -r '$folder'" EXIT
   run contrib/package-drivers.sh "$folder" --release
   check_static "$folder/grusmi-launcher"
-  for driver in openai gemini anthropic http mail; do
+  for driver in openai gemini anthropic http mail mcp; do
     check_static "$folder/$driver/$driver"
     "$folder/$driver/$driver" --manifest | cmp - "$folder/$driver/driver.toml" || fail "$driver has another manifest"
     (($(stat --format %s "$folder/$driver/$driver") < package_limit)) || fail "$driver does not fit in a package"
