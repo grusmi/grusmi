@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use grusmi_abi::inbox::InboxItem;
+use grusmi_abi::network::NetworkRule;
 use grusmi_abi::session::{
     ASK_OP, Ask, AskTask, Asked, BrowserAnswer, CLIENT_SECRET, CODE, Grant, LOOK_OP, LookTask,
     Looked, REDIRECT_PORTS, REFRESH, SecureAddress, SessionBegun, SessionEnded, SessionGranted,
@@ -110,6 +111,12 @@ fn is_within(since_ms: u64, now_ms: u64, limit_ms: u64) -> bool {
         .is_some_and(|passed| passed < limit_ms)
 }
 
+fn rule_if_own(terms: &Terms, place: &SecureAddress) -> Option<NetworkRule> {
+    let url: SecureAddress = terms.url.parse().ok()?;
+    let rule = rule_of_the_server(&url, &[]).ok()?;
+    place.is_at(&rule).then_some(rule)
+}
+
 fn read<T: DeserializeOwned>(text: &str) -> Result<T, String> {
     serde_json::from_str(text).map_err(|_| "the driver mcp gave an odd answer".to_owned())
 }
@@ -208,7 +215,7 @@ impl Sessions {
     ) -> Result<Asked, String> {
         let place: SecureAddress = address.parse()?;
         let rule = rule_of_another(&place, &declared(&terms.network)?)
-            .or_else(|problem| self.rule_if_own(terms, &place).ok_or(problem))?;
+            .or_else(|problem| rule_if_own(terms, &place).ok_or(problem))?;
         let secret = match &terms.app.secret {
             None => None,
             Some((name, way)) => {
@@ -228,16 +235,6 @@ impl Sessions {
         let network = vec![rule.to_string()];
         self.run(terms, network, (ASK_OP, &task), secrets, before)
             .await
-    }
-
-    fn rule_if_own(
-        &self,
-        terms: &Terms,
-        place: &SecureAddress,
-    ) -> Option<grusmi_abi::network::NetworkRule> {
-        let url: SecureAddress = terms.url.parse().ok()?;
-        let rule = rule_of_the_server(&url, &[]).ok()?;
-        place.is_at(&rule).then_some(rule)
     }
 
     fn save(&self, session: &Arc<Session>, change: impl FnOnce(&mut Kept)) -> Result<(), String> {
