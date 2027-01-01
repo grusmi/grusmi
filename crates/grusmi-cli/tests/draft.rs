@@ -113,6 +113,8 @@ fn a_draft_is_a_node_that_is_worth_nothing_until_it_is_confirmed() {
     read.check_ops().unwrap();
     assert_eq!(read.ops[0].phrase, "Use docs search with {query} in {site}");
     assert_eq!(read.ops[1].phrase, "Use purge in {site}");
+    assert_eq!(read.ops[0].mode.as_deref(), Some("search"));
+    assert_eq!(read.ops[1].mode, None);
 }
 
 #[test]

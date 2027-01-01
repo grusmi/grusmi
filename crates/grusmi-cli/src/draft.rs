@@ -127,6 +127,14 @@ fn capitalized(word: &str) -> String {
     first.into_iter().chain(letters).collect()
 }
 
+fn suggested_mode(tool: &str, class: OpClass) -> Option<String> {
+    let words = words_of(tool);
+    let verb = words
+        .into_iter()
+        .find(|word| VERBS.contains(&word.as_str()));
+    verb.or_else(|| (class == OpClass::Observe).then(|| "read".to_owned()))
+}
+
 fn suggested_phrase(tool: &str, holes: &[String]) -> String {
     let words = words_of(tool);
     let start = match words.as_slice() {
@@ -188,7 +196,7 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
         tool: tool.name.clone(),
         suggested,
         class: suggested_class(&tool.hints),
-        mode: None,
+        mode: suggested_mode(&tool.name, suggested_class(&tool.hints)),
         phrase: suggested_phrase(&tool.name, &holes),
         to: SITE.to_owned(),
         hints: tool.hints.clone(),
