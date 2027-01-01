@@ -1,0 +1,57 @@
+{
+  "boxes": true,
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/mcp-local.sh",
+  "steps": [
+    {
+      "id": "image",
+      "run": "cd ~/examples/cake-order && podman build --quiet --tag stock-mcp .",
+      "shown": "podman build --quiet --tag stock-mcp ."
+    },
+    {
+      "id": "tools",
+      "values": {
+        "image": "podman image inspect --format '{{.Id}}' stock-mcp"
+      },
+      "run": "%ctl% node draft stock --mcp-box sha256:%image% --run \"stock-mcp /data\" --folder ~/bakery:/data:change",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "draft",
+      "run": "%ctl% node draft stock --mcp-box sha256:%image% --run \"stock-mcp /data\" --folder ~/bakery:/data:change --tool count --tool reserve > stock.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "node",
+      "run": "sed \"s/<image>/%image%/; s#/home/you#$HOME#\" ~/examples/cake-order/stock.toml > stock.toml && %ctl% node add stock.toml",
+      "shown": "%ctl% node add stock.toml",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "run",
+      "run": "cd ~/examples/cake-order && %ctl% run cake-order.%extension% --input order=\"a cake with cream and two sponges\"",
+      "shown": "%ctl% run cake-order.%extension% --input order=\"a cake with cream and two sponges\"",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "stock",
+      "run": "cat ~/bakery/stock.txt"
+    },
+    {
+      "id": "absent",
+      "run": "podman rmi --force stock-mcp >/dev/null 2>&1; printf 'Program left\\n\\nCount \"cream\", into left\\nReturn left\\n' > left.%extension% && %ctl% run left.%extension%",
+      "shown": "%ctl% run left.%extension%",
+      "answers": [
+        "y"
+      ],
+      "exit": 1
+    }
+  ]
+}

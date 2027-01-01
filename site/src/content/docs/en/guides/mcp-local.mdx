@@ -1,0 +1,114 @@
+---
+title: Run a local MCP server
+description: Give a program the tools of an MCP server that runs on your machine, in a container without network and with only the folders that you choose.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Many MCP servers are programs that start on your machine. Here they run in a Podman container, with no network, none of your keys and only the folders that you write.
+
+The rest is the same as with a remote server: [each tool that you choose is a line](/guides/mcp/), with its class and your approval. This page is about what changes.
+
+:::note
+It has been used with two real servers, the ones for files and for memory of the MCP project, and with the one of this page. An agent with a local 4B model used it once, and it went well.
+:::
+
+You need Podman, a daemon of your own and the bridge: `%ctl% driver install ~/drivers/mcp`. The [system service](/install/#as-a-system-service) cannot start containers.
+
+## 1. Have the image
+
+The server has to be inside an image that is already on your machine. %name% never downloads one, and it does not run `npx` or any other command of your machine.
+
+This is the image of `examples/cake-order`, with the stock of a bakery:
+
+<Terminal from="mcp-local/image" />
+
+That number is its id, and it is what you approve. A tag such as `latest` does not work.
+
+To use a server that someone published, install it when you build the image. Later there is no network to do it.
+
+## 2. See what it offers
+
+<Terminal from="mcp-local/tools" />
+
+This runs the image, so a person has to accept. The container ends when it has answered.
+
+| Option | What it is |
+|---|---|
+| `--mcp-box` | The id of the image |
+| `--run` | The program of the image that serves, with its words. No shell reads it |
+| `--folder` | A folder that it can read. `~/bakery:/data` puts it in `/data`. With `:change` at the end, it can also write in it. Repeat it for several |
+| `--memory-mb` | The most memory that it can use: 256 if you do not say it |
+
+## 3. Write the node
+
+<Terminal from="mcp-local/draft" />
+
+This is the file after a person corrected it, before writing the image in it:
+
+<Program src="examples/cake-order/stock.toml" />
+
+The section `[box]` has what you gave to the draft. [The other keys](/guides/mcp/#2-write-the-node) are the same as in a remote server, except `to`.
+
+### Choose the class
+
+| If the tool… | Class | If its answer is lost |
+|---|---|---|
+| only looks | `observe` | It is called once more |
+| changes its memory or its folders | `change` | It is not repeated |
+| runs code | `execute` | It is not repeated |
+| destroys what you cannot get back | `commit` | It is not repeated |
+
+There is no `emit`: nothing can leave the container. Only a `commit` needs `to`, with the word of its line that says what it changes for good.
+
+If you doubt, choose the stricter one.
+
+## 4. Approve it and use it
+
+<Terminal from="mcp-local/node" />
+
+The approval covers the image, the program, the memory and the folders. If you change one of them, the node asks again, and so do the programs that use it.
+
+<Program src="examples/cake-order/cake-order.%extension%" />
+
+<Terminal from="mcp-local/run" />
+
+The server also has `empty`, which deletes everything. It is not in the node, so for the agent it does not exist.
+
+## What lasts
+
+- **Each job has its own container.** It starts with the first action that needs it and ends with the job. Two jobs at once have two, and neither sees what the other keeps in memory.
+- **What the server keeps in memory is lost** when the job ends. It is also lost if the daemon restarts in the middle: the job goes on with a new container.
+- **What has to last goes in a folder** with `change = true`. Two jobs can write in it at the same time, and only the server can put order there.
+- **Nothing is left behind.** If the daemon dies, the next one removes the containers that were left before it starts another.
+
+## The folders
+
+- The server only reads them, unless the node says `change = true`.
+- The path has to be whole and cannot go through a symbolic link.
+- A folder with files of the daemon, its configuration or one of its secrets is refused. So are those of the system, such as `/proc` or `/run`. Your whole home folder is usually one of the first.
+
+:::caution[With SELinux, the folder changes its label]
+In Fedora and others with SELinux, a container cannot open your folders as they are. The daemon changes the label of the folder and of everything in it, and it stays like that. Any other container of your user can then open it. Give a folder only for this, not one that another service uses.
+:::
+
+## When something fails
+
+The line says why the server is not there:
+
+<Terminal from="mcp-local/absent" />
+
+If it ends on its own, the reason has its code and the end of what it wrote to its errors, between quotes and as data. If it goes over its memory, it says so.
+
+`%ctl% doctor` starts each server to compare its tools, as it does with the remote ones.
+
+## Limits
+
+- Without network. A server that looks something up on the internet does not work.
+- It receives no secrets. To give it a variable that is not one, start with `env`: `--run "env MODE=read my-server /data"`.
+- It writes in `/tmp`, in memory, and in the folders with `change = true`. The rest of the image is only to read.
+- One CPU and 128 processes.
+- Four servers at once. Another job waits up to 30 seconds for a place, and then its line fails. `servers_at_once`, in `[boxes]`, changes the number.
+- A container lasts 24 hours at most.
+- [Answers, times and what a line can fill](/guides/mcp/#limits) have the same limits as in a remote server.

@@ -226,5 +226,43 @@
     {
       "result": "Which printer is it, and what do its lights show?"
     }
+  ],
+  "Set aside what this order needs": [
+    {
+      "calls": [
+        {
+          "name": "stock.count",
+          "arguments": {
+            "product": "sponge"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "stock.reserve",
+          "arguments": {
+            "product": "sponge",
+            "amount": "2"
+          }
+        },
+        {
+          "name": "stock.reserve",
+          "arguments": {
+            "product": "cream",
+            "amount": "1"
+          }
+        }
+      ]
+    },
+    {
+      "result": "reserved"
+    }
+  ],
+  "Write a short reply to": [
+    {
+      "result": "Your cake with cream and two sponges is set aside. See you on Friday!"
+    }
   ]
 }

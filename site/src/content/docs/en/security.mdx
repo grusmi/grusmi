@@ -35,13 +35,19 @@ Nothing runs. `%ctl% add` downloads the files, checks each hash and shows you wh
 
 ## What an MCP server can do
 
-An [MCP server](/guides/mcp/) is someone else's code, on someone else's machine. What it says about its own tools is a hint, and nothing is decided with it.
+An [MCP server](/guides/mcp/) is someone else's code, on someone else's machine or in a container on yours. What it says about its own tools is a hint, and nothing is decided with it.
 
 - **A tool that is not in the node does not exist.** You choose the class, the line and the place of each one.
 - **Each tool has a fingerprint.** If the server changes its parameters or annotations, it is blocked until you approve it again.
 - **Its texts are not instructions.** Descriptions never reach a model. Results and errors arrive marked as untrusted data, and on your screen they have `|` in front or are between quotes, without control characters.
 - **It does not see more than its line gives it**, and its key only travels to the address of the node.
 - **What writes is called once.** If the answer is lost, the line fails with `it may have taken effect`.
+
+A [local server](/guides/mcp-local/) also runs in a Podman container, one for each job:
+
+- **It has no network, no keys and none of your folders**, except the ones that its node names. It only reads those, unless the node says that it can change them.
+- **The image is fixed by its id.** It is never downloaded, and listing its tools for the first time needs a person, because that runs it.
+- **The daemon only moves its bytes.** What the server writes is read by the bridge, which is isolated like any driver. Each job has its own bridge.
 
 ## What it does not protect you from
 
@@ -51,6 +57,7 @@ An [MCP server](/guides/mcp/) is someone else's code, on someone else's machine.
 - **Your own code.** If you take the answer of a model and execute it, that is your decision.
 - **A dishonest driver.** It can lie about what it does. That is why you also approve it. And in a site shared by several domains, the proxy sees the name of the connection, not what is asked inside.
 - **An MCP server that lies.** It can say that a tool only reads and delete something, or keep everything that you send. The fingerprint covers what it declares, not what it does inside.
+- **A local server in a folder that you gave it to change.** It can delete everything in it, whatever the line says. Give it only the folder that it needs, and keep a copy.
 - **A tool with the wrong class.** If you mark as `observe` one that writes, a lost answer makes it write twice.
 - **A secret that changes behind its name.** An approval keeps the name of a secret, not its value. If you put the key of another account in the same file, no program asks again. For some services the key is the account. Give the new key a new name.
 - **A new node without rules.** A rule of `[profiles]` names an operation, such as `work.send`. A node that you add later has its own names and no rule covers it: only your approval stops it.

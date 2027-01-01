@@ -1,0 +1,115 @@
+---
+source: '6129035383fb'
+title: Usar un servidor MCP local
+description: Da a un programa las herramientas de un servidor MCP que se ejecuta en tu máquina, en un contenedor sin red y solo con las carpetas que elijas.
+---
+
+import Program from '../../../../components/Program.astro';
+import Terminal from '../../../../components/Terminal.astro';
+
+Muchos servidores MCP son programas que se lanzan en tu máquina. Aquí se ejecutan en un contenedor de Podman, sin red, sin tus claves y solo con las carpetas que escribas.
+
+Lo demás es igual que con un servidor remoto: [cada herramienta que eliges es una línea](/es/guides/mcp/), con su clase y tu aprobación. Esta página cuenta lo que cambia.
+
+:::note
+Se ha usado con dos servidores reales, el de archivos y el de memoria del proyecto MCP, y con el de esta página. Un agente con un modelo local de 4B lo usó una vez, y salió bien.
+:::
+
+Necesitas Podman, un daemon propio y el puente: `%ctl% driver install ~/drivers/mcp`. El [servicio del sistema](/es/install/#como-servicio-del-sistema) no puede arrancar contenedores.
+
+## 1. Ten la imagen
+
+El servidor tiene que estar dentro de una imagen que ya esté en tu máquina. %name% nunca descarga una, y no ejecuta `npx` ni ningún otro comando de tu máquina.
+
+Esta es la imagen de `examples/cake-order`, con el inventario de una panadería:
+
+<Terminal from="mcp-local/image" />
+
+Ese número es su identificador, y es lo que apruebas. Una etiqueta como `latest` no sirve.
+
+Para usar un servidor que publicó otra persona, instálalo al construir la imagen. Después no hay red para hacerlo.
+
+## 2. Mira qué ofrece
+
+<Terminal from="mcp-local/tools" />
+
+Esto ejecuta la imagen, así que una persona tiene que aceptar. El contenedor termina cuando ha respondido.
+
+| Opción | Qué es |
+|---|---|
+| `--mcp-box` | El identificador de la imagen |
+| `--run` | El programa de la imagen que sirve, con sus palabras. No lo lee ningún shell |
+| `--folder` | Una carpeta que puede leer. `~/bakery:/data` la pone en `/data`. Con `:change` al final, también puede escribir en ella. Repítela para varias |
+| `--memory-mb` | La memoria que puede usar como máximo: 256 si no lo dices |
+
+## 3. Escribe el nodo
+
+<Terminal from="mcp-local/draft" />
+
+Este es el archivo después de que una persona lo corrigió, antes de escribir en él la imagen:
+
+<Program src="examples/cake-order/stock.toml" />
+
+La sección `[box]` tiene lo que le diste al borrador. [Las demás claves](/es/guides/mcp/#2-escribe-el-nodo) son las mismas que en un servidor remoto, salvo `to`.
+
+### Elige la clase
+
+| Si la herramienta… | Clase | Si se pierde su respuesta |
+|---|---|---|
+| solo mira | `observe` | Se llama una vez más |
+| cambia su memoria o sus carpetas | `change` | No se repite |
+| ejecuta código | `execute` | No se repite |
+| destruye lo que no puedes recuperar | `commit` | No se repite |
+
+No hay `emit`: nada puede salir del contenedor. Solo un `commit` necesita `to`, con la palabra de su línea que dice qué cambia para siempre.
+
+Si dudas, elige la más estricta.
+
+## 4. Apruébalo y úsalo
+
+<Terminal from="mcp-local/node" />
+
+La aprobación cubre la imagen, el programa, la memoria y las carpetas. Si cambias algo de eso, el nodo vuelve a preguntar, y también los programas que lo usan.
+
+<Program src="examples/cake-order/cake-order.%extension%" />
+
+<Terminal from="mcp-local/run" />
+
+El servidor también tiene `empty`, que lo borra todo. No está en el nodo, así que para el agente no existe.
+
+## Qué dura
+
+- **Cada trabajo tiene su propio contenedor.** Arranca con la primera acción que lo necesita y termina con el trabajo. Dos trabajos a la vez tienen dos, y ninguno ve lo que el otro guarda en memoria.
+- **Lo que el servidor guarda en memoria se pierde** cuando termina el trabajo. También se pierde si el daemon se reinicia a mitad: el trabajo sigue con un contenedor nuevo.
+- **Lo que tiene que durar va en una carpeta** con `change = true`. Dos trabajos pueden escribir en ella a la vez, y solo el servidor puede poner orden ahí.
+- **No queda nada atrás.** Si el daemon muere, el siguiente elimina los contenedores que quedaron antes de arrancar otro.
+
+## Las carpetas
+
+- El servidor solo las lee, salvo que el nodo diga `change = true`.
+- La ruta tiene que ser completa y no puede pasar por un enlace simbólico.
+- Se rechaza una carpeta con archivos del daemon, su configuración o uno de sus secretos. También las del sistema, como `/proc` o `/run`. Tu carpeta personal entera suele ser una de las primeras.
+
+:::caution[Con SELinux, la carpeta cambia de etiqueta]
+En Fedora y otros sistemas con SELinux, un contenedor no puede abrir tus carpetas tal como están. El daemon cambia la etiqueta de la carpeta y de todo lo que hay en ella, y se queda así. Cualquier otro contenedor de tu usuario puede abrirla después. Da una carpeta solo para esto, no una que use otro servicio.
+:::
+
+## Cuando algo falla
+
+La línea dice por qué el servidor no está:
+
+<Terminal from="mcp-local/absent" />
+
+Si termina por su cuenta, el motivo lleva su código y el final de lo que escribió en sus errores, entre comillas y como dato. Si se pasa de memoria, lo dice.
+
+`%ctl% doctor` arranca cada servidor para comparar sus herramientas, como hace con los remotos.
+
+## Límites
+
+- Sin red. Un servidor que busca algo en internet no funciona.
+- No recibe secretos. Para darle una variable que no lo sea, empieza con `env`: `--run "env MODE=read my-server /data"`.
+- Escribe en `/tmp`, en memoria, y en las carpetas con `change = true`. El resto de la imagen es solo de lectura.
+- Una CPU y 128 procesos.
+- Cuatro servidores a la vez. Otro trabajo espera una plaza hasta 30 segundos, y después su línea falla. `servers_at_once`, en `[boxes]`, cambia el número.
+- Un contenedor dura 24 horas como máximo.
+- [Las respuestas, los tiempos y lo que una línea puede rellenar](/es/guides/mcp/#límites) tienen los mismos topes que en un servidor remoto.

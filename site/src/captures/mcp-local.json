@@ -1,0 +1,37 @@
+{
+  "image": {
+    "command": "podman build --quiet --tag stock-mcp .",
+    "output": "5287e3f0e9c7b609d889e265788556879947f3e7810daf5eff0d5366101004c1",
+    "exit": 0
+  },
+  "tools": {
+    "command": "grusmi node draft stock --mcp-box sha256:5287e3f0e9c7b609d889e265788556879947f3e7810daf5eff0d5366101004c1 --run \"stock-mcp /data\" --folder ~/bakery:/data:change",
+    "output": "To list its tools, run `stock-mcp /data` of the image 5287e3f0e9c7 in a box without network that changes /home/you/bakery? [y/N] y\nstock: `stock-mcp /data`, in a box of 5287e3f0e9c7, speaks MCP 2026-07-28 and has 4 tools\nwhat the server says about them is a hint, not a proof\n| count (product)            says it only reads\n| empty ()                   does not say it only reads and says it can destroy\n| list ()                    says it only reads\n| reserve (amount, product)  does not say it only reads and says it only adds\nnext: grusmi node draft stock --mcp-box sha256:5287e3f0e9c7b609d889e265788556879947f3e7810daf5eff0d5366101004c1 --run 'stock-mcp /data' --folder /home/you/bakery:/data:change --tool count > stock.toml",
+    "exit": 0
+  },
+  "draft": {
+    "command": "grusmi node draft stock --mcp-box sha256:5287e3f0e9c7b609d889e265788556879947f3e7810daf5eff0d5366101004c1 --run \"stock-mcp /data\" --folder ~/bakery:/data:change --tool count --tool reserve > stock.toml",
+    "output": "To list its tools, run `stock-mcp /data` of the image 5287e3f0e9c7 in a box without network that changes /home/you/bakery? [y/N] y\nthe server describes `count`:\n| How many of a product are left\n`count` says it only reads: its class is suggested as observe\nthe server describes `reserve`:\n| Set some of a product aside\n`reserve` does not say it only reads and says it only adds: its class is suggested as change\neach job has its own box: what the server keeps in memory ends with the job\nnothing is installed; the class and the phrase are only a suggestion: correct them and remove each line `suggested`",
+    "exit": 0
+  },
+  "node": {
+    "command": "grusmi node add stock.toml",
+    "output": "node stock (pending approval)\n  driver:              mcp\n  class:               device\n  max confidentiality: confidential\n  settings:\n    confidential = true\n  secrets:             (none)\n  network:             (none)\n  paths:               (none)\n  server:              in a box without network, one for each job\n    image:             sha256:5287e3f0e9c7b609d889e265788556879947f3e7810daf5eff0d5366101004c1\n    runs:              stock-mcp /data\n    memory:            64 MiB at most\n    folder:            changes /home/you/bakery, as /data\n    note: where SELinux is on, its label lets every box of your user use these folders\n  operations:\n    stock.count  observe, sends nothing out, mode count\n      line:   Count {product}\n      calls:  count with product = \"{product}\"\n|     server: says it only reads\n    stock.reserve  change, sends nothing out, mode reserve\n      line:   Set aside {amount} of {product}\n      calls:  reserve with amount = \"{amount}\", product = \"{product}\"\n|     server: does not say it only reads and says it only adds\n  the class is what you decided; the server can lie about what a tool does\n  digest:              e83958483e7d874b5e69848f4904f31343ef7258c046e6b72c7f08db075ed8c9\n  requested by:        uid 1000 running /home/you/bin/grusmi\n\nAdd node `stock` at digest e83958483e7d? [y/N] y\nnode stock approved\ndigest e83958483e7d874b5e69848f4904f31343ef7258c046e6b72c7f08db075ed8c9",
+    "exit": 0
+  },
+  "run": {
+    "command": "grusmi run cake-order.grus --input order=\"a cake with cream and two sponges\"",
+    "output": "instructions:\n|    Goal: answer a customer of the bakery with what is really left\n|    Input order: what the customer asks for\n| 5  Agent using stock.count and stock.reserve, up to 10 actions, as one of reserved or missing, into state:\n|      Set aside what this order needs: {order}\n|      If something is missing, reserve nothing.\n| 8  Write a short reply to {order}: its state is {state}, into reply\n| 9  Return reply\n\nprogram cake-order (pending approval)\n  digest: c1ac266ce6aefd4fbfcc017bcaab8442676dbfd3ecbf74cc6b3951f0ee9320cd\n  does:\n    observe  stock.count    line 5\n    change   stock.reserve  line 5\n  data that leaves: none\n  models:\n    line 5  agent using stock to observe and reserve, up to 10 actions\n    line 8  only thinks\n\nInstall program `cake-order` at digest c1ac266ce6ae? [y/N] y\ncake-order  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   Set aside what this order needs: {order} If something is missing, reserve nothing.  → \"reserved\"\n      3 actions, 7 left\n  ✓ L8   Write a short reply to {order}: its state is {state}                                → \"Your cake with cream and two s\nYour cake with cream and two sponges is set aside. See you on Friday!\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "stock": {
+    "command": "cat ~/bakery/stock.txt",
+    "output": "cherries 3\ncream 9\nsponge 2",
+    "exit": 0
+  },
+  "absent": {
+    "command": "grusmi run left.grus",
+    "output": "instructions:\n| 3  Count \"cream\", into left\n| 4  Return left\n\nprogram left (pending approval)\n  digest: 8b5db709df07717c303661199a98165cf280d3182c58e59d14a3330450e8f1df\n  does:\n    observe  stock.count  line 3\n  data that leaves: none\n  models: none\n\nInstall program `left` at digest 8b5db709df07? [y/N] y\nleft  ·  job 2  ·  failed  ·  0 s  ·  $0.0000\n  ✗ L3   Count \"cream\"  → \"the local server did not start: its ima…\"          0.0 s\njob 2: failed\nreason: line 3: the local server did not start: its image 5287e3f0e9c7 is not on this machine\nfiles: /home/you/.local/share/grusmi/jobs/2",
+    "exit": 1
+  }
+}

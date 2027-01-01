@@ -31,11 +31,12 @@ In the cloud, a few runs of each program went well with one Gemini model and one
 
 ## What is known not to work, or not to work well
 
-- **The system service cannot run commands in containers.** It runs with a restriction that stops Podman.
+- **The system service cannot run commands in containers, nor local MCP servers.** It runs with a restriction that stops Podman.
 - **The system service has not been installed on a real machine with SELinux.**
 - **Packages by others** have only been added from local test servers and folders, not from a real release of GitHub.
 - **Mail** has only been tried against a local test server.
-- **MCP servers** have been tried with one real server, without a key and only to read. Keys, tools that write and servers with an older revision have only run against local test servers. Local servers and servers that ask you to log in do not work yet.
+- **Remote MCP servers** have been tried with a real one, without a key and only to read. Keys and tools that write have only run against local test servers. Servers that ask you to log in do not work yet.
+- **Local MCP servers** have been tried with two real ones, for files and for memory, a few times each. They have no network, so one that needs it does not work.
 - **The whole log stays in memory.** A loop with 1,000 rounds takes about 100 MiB.
 - **The files of each job are never deleted.** Only their images are.
 - **If a node changes while a job uses it**, reading from it again fails with `unknown device operation`.

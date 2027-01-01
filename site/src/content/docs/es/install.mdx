@@ -1,5 +1,5 @@
 ---
-source: 'ce44772d5332'
+source: 'ed6483fce9f7'
 title: Instalación
 description: Descarga el daemon, su comando y sus drivers, o compílalos desde el código, y comprueba el resultado.
 ---
@@ -15,7 +15,7 @@ Descárgalo listo para usar o compílalo desde el código fuente.
 
 - Linux en x86-64. Se ha probado en Fedora 44, en una sola máquina.
 - Un servidor de modelos, para trabajar de verdad: uno compatible con la API de OpenAI, Gemini o Anthropic. El [primer programa](/es/first-program/) no necesita ninguno.
-- Podman, solo si tus programas ejecutan [comandos en contenedores](/es/guides/commands/).
+- Podman, solo si tus programas ejecutan [comandos en contenedores](/es/guides/commands/) o usan [servidores MCP locales](/es/guides/mcp-local/).
 
 ## Descargar
 
@@ -72,7 +72,7 @@ Un daemon que arrancas tú se ejecuta con tu usuario. Cualquier proceso tuyo pue
 %ctl% daemon system-files --out ./service
 ```
 
-Esto escribe los archivos y un instalador para que los leas. Por sí solo no cambia nada. Hoy tiene dos límites: el servicio [no puede ejecutar comandos en contenedores](/es/status/) y no se ha probado en una máquina real con SELinux.
+Esto escribe los archivos y un instalador para que los leas. Por sí solo no cambia nada. Hoy tiene dos límites: el servicio [no puede ejecutar comandos ni servidores MCP en contenedores](/es/status/) y no se ha probado en una máquina real con SELinux.
 
 ## Quitarlo
 

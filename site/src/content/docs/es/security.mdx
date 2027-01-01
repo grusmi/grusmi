@@ -1,5 +1,5 @@
 ---
-source: 'daffa9436e06'
+source: '6d208c080d4c'
 title: Seguridad y sus límites
 description: Qué hace cumplir el daemon, cómo, y de qué no te protege.
 ---
@@ -36,13 +36,19 @@ Nada se ejecuta. `%ctl% add` descarga los archivos, comprueba cada hash y te mue
 
 ## Qué puede hacer un servidor MCP
 
-Un [servidor MCP](/es/guides/mcp/) es código de otra persona, en la máquina de otra persona. Lo que dice de sus propias herramientas es una pista, y no se decide nada con ella.
+Un [servidor MCP](/es/guides/mcp/) es código de otra persona, en la máquina de otra persona o en un contenedor de la tuya. Lo que dice de sus propias herramientas es una pista, y no se decide nada con ella.
 
 - **Una herramienta que no está en el nodo no existe.** Tú eliges la clase, la línea y el lugar de cada una.
 - **Cada herramienta tiene una huella.** Si el servidor cambia sus parámetros o sus anotaciones, se bloquea hasta que la apruebes otra vez.
 - **Sus textos no son instrucciones.** Las descripciones nunca llegan a un modelo. Los resultados y los errores llegan marcados como datos no confiables, y en tu pantalla llevan `|` delante o van entre comillas, sin caracteres de control.
 - **No ve más de lo que le da su línea**, y su clave solo viaja a la dirección del nodo.
 - **Lo que escribe se llama una vez.** Si se pierde la respuesta, la línea falla con `it may have taken effect`.
+
+Un [servidor local](/es/guides/mcp-local/) se ejecuta además en un contenedor de Podman, uno por cada trabajo:
+
+- **No tiene red, ni claves, ni ninguna de tus carpetas**, salvo las que nombra su nodo. Solo las lee, a menos que el nodo diga que puede cambiarlas.
+- **La imagen queda fijada por su identificador.** Nunca se descarga, y pedirle sus herramientas por primera vez necesita a una persona, porque eso la ejecuta.
+- **El daemon solo mueve sus bytes.** Lo que escribe el servidor lo lee el puente, que está aislado como cualquier driver. Cada trabajo tiene su propio puente.
 
 ## De qué no te protege
 
@@ -52,6 +58,7 @@ Un [servidor MCP](/es/guides/mcp/) es código de otra persona, en la máquina de
 - **Tu propio código.** Si tomas la respuesta de un modelo y la ejecutas, esa decisión es tuya.
 - **Un driver deshonesto.** Puede mentir sobre lo que hace. Por eso también lo apruebas. Y en un sitio que comparten varios dominios, el proxy ve el nombre de la conexión, no lo que se pide dentro.
 - **Un servidor MCP que miente.** Puede decir que una herramienta solo lee y borrar algo, o guardarse todo lo que le envías. La huella cubre lo que declara, no lo que hace por dentro.
+- **Un servidor local en una carpeta que le dejaste cambiar.** Puede borrar todo lo que hay en ella, diga lo que diga la línea. Dale solo la carpeta que necesita, y guarda una copia.
 - **Una herramienta con la clase equivocada.** Si marcas como `observe` una que escribe, una respuesta perdida hace que escriba dos veces.
 - **Un secreto que cambia detrás de su nombre.** La aprobación guarda el nombre de un secreto, no su valor. Si pones la clave de otra cuenta en el mismo archivo, ningún programa vuelve a preguntar. En algunos servicios, la clave es la cuenta. Ponle un nombre nuevo a la clave nueva.
 - **Un nodo nuevo sin reglas.** Una regla de `[profiles]` nombra una operación, como `work.send`. Un nodo que agregas después tiene sus propios nombres y ninguna regla lo cubre: solo lo frena tu aprobación.

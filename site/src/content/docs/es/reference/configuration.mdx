@@ -1,5 +1,5 @@
 ---
-source: '73564484000e'
+source: '53475349bb82'
 title: Configuración
 description: Cada sección de daemon.toml, con sus valores por defecto.
 ---
@@ -41,9 +41,20 @@ Este archivo pasa esa revisión. Copia solo lo que necesites: casi todo tiene un
 | `files` | `root`, obligatorio. `confidential`, `"true"` por defecto |
 | `http` | `hosts`, con comas. `timeout_secs`. `ca_file` |
 | `mail` | `server`, `from` y `to`, obligatorios. `user`, `confidential`, `timeout_secs`, `ca_file` |
-| `mcp` | `url`, obligatorio, y un ajuste por cada lugar de sus operaciones, como `site`. `headers`, como `Nombre: valor; Nombre: valor`. `confidential`, `timeout_secs`, `ca_file` |
+| `mcp` | `url`, obligatorio salvo que el nodo tenga `[box]`, y un ajuste por cada lugar de sus operaciones, como `site`. `headers`, como `Nombre: valor; Nombre: valor`. `confidential`, `timeout_secs`, `ca_file` |
 
 Un nodo de `mcp` declara además sus operaciones, en `[[ops]]`. Cada clave está en [la guía](/es/guides/mcp/#2-escribe-el-nodo).
+
+### `[box]`
+
+Solo en un nodo de `mcp`, para [un servidor local](/es/guides/mcp-local/). Ocupa el lugar de `url`, `headers`, `ca_file`, `secrets` y `network`.
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `image` | | Identificador de una imagen local, `sha256:…`. Obligatorio |
+| `run` | | El programa y sus palabras, como lista. Obligatorio |
+| `memory_mb` | `256` | Su memoria |
+| `folders` | | Un `[[box.folders]]` por cada carpeta: `path`, en tu máquina, y `at`, en el contenedor. `change = true` permite escribir en ella |
 
 ## `[nodes.core]`
 
@@ -103,7 +114,8 @@ Exactamente uno de estos: `from_file`, `from_env` o `from_credential`, para una 
 | Clave | Por defecto | Qué es |
 |---|---|---|
 | `boxes.podman` | `"podman"` | El programa que arranca los contenedores |
-| `boxes.at_once` | `2` | Contenedores a la vez |
+| `boxes.at_once` | `2` | Comandos en contenedores a la vez |
+| `boxes.servers_at_once` | `4` | Servidores MCP locales a la vez |
 | `copies.max_bytes` | `1073741824` | Tamaño de una copia |
 | `copies.max_files` | `100000` | Archivos de una copia |
 

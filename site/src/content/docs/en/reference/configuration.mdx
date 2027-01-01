@@ -40,9 +40,20 @@ This file passes that check. Copy only what you need: almost everything has a de
 | `files` | `root`, required. `confidential`, `"true"` by default |
 | `http` | `hosts`, with commas. `timeout_secs`. `ca_file` |
 | `mail` | `server`, `from` and `to`, required. `user`, `confidential`, `timeout_secs`, `ca_file` |
-| `mcp` | `url`, required, and one setting for each place of its operations, such as `site`. `headers`, as `Name: value; Name: value`. `confidential`, `timeout_secs`, `ca_file` |
+| `mcp` | `url`, required unless the node has `[box]`, and one setting for each place of its operations, such as `site`. `headers`, as `Name: value; Name: value`. `confidential`, `timeout_secs`, `ca_file` |
 
 A node of `mcp` also declares its operations, in `[[ops]]`. Each key is in [the guide](/guides/mcp/#2-write-the-node).
+
+### `[box]`
+
+Only in a node of `mcp`, for [a local server](/guides/mcp-local/). It replaces `url`, `headers`, `ca_file`, `secrets` and `network`.
+
+| Key | Default | What it is |
+|---|---|---|
+| `image` | | Id of a local image, `sha256:…`. Required |
+| `run` | | The program and its words, as a list. Required |
+| `memory_mb` | `256` | Its memory |
+| `folders` | | One `[[box.folders]]` for each folder: `path`, on your machine, and `at`, in the container. `change = true` lets it write |
 
 ## `[nodes.core]`
 
@@ -102,7 +113,8 @@ Exactly one of: `from_file`, `from_env` or `from_credential`, for a systemd cred
 | Key | Default | What it is |
 |---|---|---|
 | `boxes.podman` | `"podman"` | The program that starts the containers |
-| `boxes.at_once` | `2` | Containers at the same time |
+| `boxes.at_once` | `2` | Commands in containers at the same time |
+| `boxes.servers_at_once` | `4` | Local MCP servers at the same time |
 | `copies.max_bytes` | `1073741824` | Size of a copy |
 | `copies.max_files` | `100000` | Files in a copy |
 

@@ -14,7 +14,7 @@ Download it ready to use, or build it from its source code.
 
 - Linux on x86-64. It has been tested on Fedora 44, on one machine.
 - A model server, for real work: one compatible with the OpenAI API, Gemini or Anthropic. The [first program](/first-program/) does not need any.
-- Podman, only if your programs run [commands in containers](/guides/commands/).
+- Podman, only if your programs run [commands in containers](/guides/commands/) or use [local MCP servers](/guides/mcp-local/).
 
 ## Download
 
@@ -71,7 +71,7 @@ A daemon that you start runs as you. Any process of yours can approve programs, 
 %ctl% daemon system-files --out ./service
 ```
 
-This writes the files and an installer for you to read. It changes nothing by itself. Two limits today: the service [cannot run commands in containers](/status/), and it has not been tested on a real machine with SELinux.
+This writes the files and an installer for you to read. It changes nothing by itself. Two limits today: the service [cannot run commands or MCP servers in containers](/status/), and it has not been tested on a real machine with SELinux.
 
 ## Remove it
 
