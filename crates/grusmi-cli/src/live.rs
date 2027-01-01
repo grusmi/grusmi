@@ -5,6 +5,7 @@ use std::time::Duration;
 use grusmi_abi::control::{JobEvent, JobStatus, JobSummary, PlacedEvent};
 use grusmi_abi::exe::counted;
 use grusmi_abi::inbox::InboxItem;
+use grusmi_abi::server_box::started_again;
 use grusmi_abi::{ActionOutcome, Block, BlockCause, CoreId, Item, JobId, Pid, operation_label};
 
 use crate::inbox::{command_for, what};
@@ -147,6 +148,7 @@ pub struct JobView {
     program: String,
     rows: Vec<Row>,
     blocked: Vec<String>,
+    restarted: Vec<String>,
     notices: Vec<InboxItem>,
     activity: Option<String>,
     status: Option<JobStatus>,
@@ -160,6 +162,7 @@ impl JobView {
             program: program.to_owned(),
             rows: Vec::new(),
             blocked: Vec::new(),
+            restarted: Vec::new(),
             notices: Vec::new(),
             activity: None,
             status: None,
@@ -342,6 +345,7 @@ impl JobView {
                     row.told.push(by_item(*item, text));
                 }
             }
+            JobEvent::ServerStartedAgain { node, .. } => self.restarted.push(node.clone()),
             JobEvent::Resolved { id, .. } => self.answered(id),
             JobEvent::ActionStarted {
                 pid,
@@ -561,6 +565,9 @@ pub fn rich_lines(
         lines
     };
     lines.extend(blocks("  ", &view.blocked));
+    for node in &view.restarted {
+        lines.push(note(format!("  {}", started_again(node)), YELLOW));
+    }
     for row in &view.rows {
         let label = view.label(row.line);
         lines.push(row_line(row, &label, frame, &widths, color, width));
@@ -691,6 +698,7 @@ fn describe(event: &JobEvent, label: Label<'_>) -> String {
             "moved",
             &format!("{} → {}: confidential data", from.0, to.0),
         ),
+        JobEvent::ServerStartedAgain { node, .. } => labelled(None, "server", &started_again(node)),
         JobEvent::ActionStarted {
             line,
             op,

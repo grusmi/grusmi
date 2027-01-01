@@ -342,7 +342,8 @@ pub fn event_line(event: &JobEvent) -> String {
         | JobEvent::ActionStarted { .. }
         | JobEvent::ActionEnded { .. }
         | JobEvent::Migrated { .. }
-        | JobEvent::Told { .. } => crate::live::plain_line(event),
+        | JobEvent::Told { .. }
+        | JobEvent::ServerStartedAgain { .. } => crate::live::plain_line(event),
     }
 }
 

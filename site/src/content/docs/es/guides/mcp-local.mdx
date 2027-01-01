@@ -1,5 +1,5 @@
 ---
-source: 'd319fa8327e8'
+source: '8677474fdb43'
 title: Usar un servidor MCP local
 description: Da a un programa las herramientas de un servidor MCP que se ejecuta en tu máquina, en un contenedor sin red y solo con las carpetas que elijas.
 ---
@@ -80,7 +80,7 @@ El servidor también tiene `empty`, que lo borra todo. No está en el nodo, así
 ## Qué dura
 
 - **Cada trabajo tiene su propio contenedor.** Arranca con la primera acción que lo necesita y termina con el trabajo. Dos trabajos a la vez tienen dos, y ninguno ve lo que el otro guarda en memoria.
-- **Lo que el servidor guarda en memoria se pierde** cuando termina el trabajo. También se pierde si el daemon se reinicia a mitad: el trabajo sigue con un contenedor nuevo.
+- **Lo que el servidor guarda en memoria se pierde** cuando termina el trabajo. También se pierde si el daemon se reinicia a mitad, o si el servidor se cae: el trabajo sigue con un contenedor nuevo. La salida y `%ctl% job trace` lo dicen, como en `` `stock` started again: what it kept only in memory is gone ``.
 - **Lo que tiene que durar va en una carpeta** con `change = true`. Dos trabajos pueden escribir en ella a la vez, y solo el servidor puede poner orden ahí.
 - **No queda nada atrás.** Si el daemon muere, el siguiente elimina los contenedores que quedaron antes de arrancar otro.
 

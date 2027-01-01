@@ -8,9 +8,9 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use grusmi_abi::bridge::Survey;
-use grusmi_abi::control::{Call, JobStatus, JobSummary, Launched, Request, RpcError};
+use grusmi_abi::control::{Call, JobEvent, JobStatus, JobSummary, Launched, Request, RpcError};
 use grusmi_abi::inbox::InboxItem;
-use grusmi_abi::{JobId, NodeManifest};
+use grusmi_abi::{JobId, LogLine, NodeManifest, job_events};
 use grusmi_testkit::processes::Reaped;
 use grusmi_testkit::{Target, static_binary};
 use grusmid::{Handle, Started};
@@ -327,6 +327,17 @@ impl Shop {
         let ended = self.ended(job).await;
         assert_eq!(ended.status, JobStatus::Failed, "{ended:?}");
         ended.failure.unwrap()
+    }
+
+    pub async fn restarts(&self, job: JobId) -> Vec<String> {
+        let lines = self.handle().call(Call::Trace { job }).await.unwrap();
+        let lines: Vec<LogLine> = from_value(lines).unwrap();
+        let events = job_events(&lines, job).into_iter();
+        let nodes = events.filter_map(|event| match event {
+            JobEvent::ServerStartedAgain { node, .. } => Some(node),
+            _ => None,
+        });
+        nodes.collect()
     }
 
     pub async fn approvals(&self) -> Vec<String> {

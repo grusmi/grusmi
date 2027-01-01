@@ -18,6 +18,10 @@ const PLACES_OF_THE_MACHINE: [&str; 5] = ["/dev", "/proc", "/run", "/sys", "/var
 const SOCKETS_OF_OTHERS: &str = "/tmp";
 const PLACES_OF_THE_BOX: [&str; 4] = ["/dev", "/proc", "/sys", "/tmp"];
 
+pub fn started_again(node: &str) -> String {
+    format!("`{node}` started again: what it kept only in memory is gone")
+}
+
 fn memory_mb() -> NonZeroU64 {
     MEMORY_MB
 }

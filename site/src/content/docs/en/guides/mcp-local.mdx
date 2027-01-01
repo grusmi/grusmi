@@ -79,7 +79,7 @@ The server also has `empty`, which deletes everything. It is not in the node, so
 ## What lasts
 
 - **Each job has its own container.** It starts with the first action that needs it and ends with the job. Two jobs at once have two, and neither sees what the other keeps in memory.
-- **What the server keeps in memory is lost** when the job ends. It is also lost if the daemon restarts in the middle: the job goes on with a new container.
+- **What the server keeps in memory is lost** when the job ends. It is also lost if the daemon restarts in the middle, or if the server falls: the job goes on with a new container. The output and `%ctl% job trace` say it, as in `` `stock` started again: what it kept only in memory is gone ``.
 - **What has to last goes in a folder** with `change = true`. Two jobs can write in it at the same time, and only the server can put order there.
 - **Nothing is left behind.** If the daemon dies, the next one removes the containers that were left before it starts another.
 

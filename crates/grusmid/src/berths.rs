@@ -5,12 +5,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use grusmi_abi::server_box::{Folder, LOCAL_SERVER, ServerBox, overlap};
+use grusmi_abi::{Input, JobId};
 use grusmi_devices::{BoxRoom, Runner};
 use grusmi_egress::{Line, LocalServer};
 use grusmi_hal::BoxFuture;
 use grusmi_runtime::DaemonFile;
 use grusmi_sandbox::{Access, BoxSpec, End, Epitaph, Keep, Kept, Mount, Serving};
 use serde_json::Value;
+use tokio::sync::mpsc::UnboundedSender;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 
@@ -39,6 +41,7 @@ pub struct Berths {
     secrets: Vec<PathBuf>,
     mark: PathBuf,
     is_unable: bool,
+    inputs: Mutex<Option<UnboundedSender<Input>>>,
 }
 
 fn real(path: &Path) -> PathBuf {
@@ -96,6 +99,21 @@ impl Berths {
             secrets: secrets.map(real).collect(),
             mark: state_dir.join(MARK),
             is_unable: stops_podman(&status, rustix::process::geteuid().as_raw()),
+            inputs: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn report_to(&self, inputs: UnboundedSender<Input>) {
+        *self.inputs.lock().unwrap_or_else(PoisonError::into_inner) = Some(inputs);
+    }
+
+    fn report(&self, job: JobId, node: &str) {
+        let inputs = self.inputs.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(inputs) = &*inputs {
+            let _ = inputs.send(Input::ServerStarted {
+                job,
+                node: node.to_owned(),
+            });
         }
     }
 
@@ -236,15 +254,21 @@ enum Last {
 pub(crate) struct Berth {
     berths: Arc<Berths>,
     server_box: ServerBox,
+    owner: Option<(JobId, String)>,
     turn: Arc<Semaphore>,
     last: Mutex<Last>,
 }
 
 impl Berth {
-    pub(crate) fn new(berths: &Arc<Berths>, server_box: &ServerBox) -> Arc<Berth> {
+    pub(crate) fn new(
+        berths: &Arc<Berths>,
+        server_box: &ServerBox,
+        owner: Option<(JobId, String)>,
+    ) -> Arc<Berth> {
         Arc::new(Berth {
             berths: Arc::clone(berths),
             server_box: server_box.clone(),
+            owner,
             turn: Arc::new(Semaphore::new(1)),
             last: Mutex::new(Last::Nothing),
         })
@@ -287,6 +311,9 @@ impl LocalServer for Berth {
             let turn = Arc::clone(&self.turn).acquire_owned().await.ok()?;
             match self.berths.serve(&self.server_box, turn).await {
                 Ok(serving) => {
+                    if let Some((job, node)) = &self.owner {
+                        self.berths.report(*job, node);
+                    }
                     self.note(Last::Opened(serving.epitaph));
                     Some(Line {
                         reader: Box::new(serving.stdout),

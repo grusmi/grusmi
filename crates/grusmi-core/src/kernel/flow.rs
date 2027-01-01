@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use grusmi_abi::exe::{Capability, Limits};
 use grusmi_abi::flows::{Mark, Source, Taint};
@@ -46,6 +46,7 @@ pub(super) struct Flow {
     pub(super) next_note: u32,
     pub(super) pending_notes: BTreeMap<(Pid, String), Note>,
     pub(super) kept: Kept,
+    servers: BTreeSet<String>,
 }
 
 struct Image {
@@ -81,6 +82,7 @@ impl Flow {
             next_note: 0,
             pending_notes: BTreeMap::new(),
             kept: Kept::default(),
+            servers: BTreeSet::new(),
         }
     }
 
@@ -255,6 +257,14 @@ impl Kernel {
             self.births.push_back(pid);
         } else {
             self.make_ready(now, pid);
+        }
+    }
+
+    pub(super) fn on_server_started(&mut self, job: JobId, node: String) {
+        let live = self.flows.get_mut(&job).filter(|flow| flow.end.is_none());
+        if live.is_some_and(|flow| !flow.servers.insert(node.clone())) {
+            self.trace
+                .push(TraceEvent::ServerStartedAgain { job, node });
         }
     }
 

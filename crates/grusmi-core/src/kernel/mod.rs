@@ -288,6 +288,7 @@ impl Kernel {
             } => self.on_approval(now, pid, &call_id, allow),
             Input::NoteWritten { pid, call_id, .. } => self.on_note_written(now, pid, &call_id),
             Input::NodeSealed { node } => self.seal_node(node),
+            Input::ServerStarted { job, node } => self.on_server_started(job, node),
         }
         loop {
             self.fill_slots(now);

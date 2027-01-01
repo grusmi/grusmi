@@ -313,6 +313,10 @@ impl Engine {
         self
     }
 
+    pub fn inputs(&self) -> UnboundedSender<Input> {
+        self.sender.clone()
+    }
+
     pub fn with_devices(mut self, devices: Arc<DeviceTable>) -> Engine {
         self.devices = devices;
         self
@@ -711,7 +715,9 @@ impl Engine {
 
     pub fn owners(&self, input: &Input) -> Vec<JobId> {
         let jobs: Vec<JobId> = match input {
-            Input::JobSubmitted { job, .. } | Input::KillJob { job } => vec![*job],
+            Input::JobSubmitted { job, .. }
+            | Input::KillJob { job }
+            | Input::ServerStarted { job, .. } => vec![*job],
             Input::TurnCompleted { pid, .. }
             | Input::TurnFailed { pid, .. }
             | Input::ActionResolved { pid, .. }

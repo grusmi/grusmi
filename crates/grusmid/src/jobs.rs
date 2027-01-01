@@ -227,6 +227,7 @@ fn trace_owner(event: &TraceEvent) -> (Option<JobId>, Option<Pid>) {
         | TraceEvent::JobAccounted { job, .. }
         | TraceEvent::OperatorTold { job, .. }
         | TraceEvent::LoopAdvanced { job, .. }
+        | TraceEvent::ServerStartedAgain { job, .. }
         | TraceEvent::ProgramFinished { job, .. } => (Some(*job), None),
         TraceEvent::Admitted { job, pid }
         | TraceEvent::NoteSaved { job, pid, .. }
@@ -294,9 +295,9 @@ pub fn job_lines(log: &[LogLine], job: JobId) -> Vec<LogLine> {
         .filter(|line| match line {
             LogLine::Header { .. } => true,
             LogLine::Input { input, .. } => match input {
-                Input::JobSubmitted { job: owner, .. } | Input::KillJob { job: owner } => {
-                    *owner == job
-                }
+                Input::JobSubmitted { job: owner, .. }
+                | Input::KillJob { job: owner }
+                | Input::ServerStarted { job: owner, .. } => *owner == job,
                 other => mine(process_input(other)),
             },
             LogLine::Output { output, .. } => mine(process_output(output)),

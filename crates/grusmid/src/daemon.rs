@@ -1160,6 +1160,7 @@ pub async fn start(mut options: DaemonOptions, drivers: impl Drivers) -> Result<
         workshop: Arc::clone(&workshop),
         copies,
     };
+    daemon.workshop.berths().report_to(daemon.engine.inputs());
     match daemon.restore(STARTUP_PATIENCE).await {
         Ok(restored) => {
             warnings.extend(restored);
@@ -3014,6 +3015,7 @@ impl Daemon {
             warn!("{warning}");
         }
         self.engine = engine;
+        self.workshop.berths().report_to(self.engine.inputs());
         self.duties = duties(&config.nodes, &self.linked.external);
         self.config = config;
         self.changing.clear();

@@ -187,6 +187,10 @@ pub enum Input {
     NodeSealed {
         node: String,
     },
+    ServerStarted {
+        job: JobId,
+        node: String,
+    },
 }
 
 impl Input {
@@ -206,6 +210,7 @@ impl Input {
             Input::Approval { .. } => "approval",
             Input::NoteWritten { .. } => "note_written",
             Input::NodeSealed { .. } => "node_sealed",
+            Input::ServerStarted { .. } => "server_started",
         }
     }
 }
@@ -655,6 +660,10 @@ pub enum TraceEvent {
         pid: Pid,
         from: CoreId,
         to: CoreId,
+    },
+    ServerStartedAgain {
+        job: JobId,
+        node: String,
     },
 }
 

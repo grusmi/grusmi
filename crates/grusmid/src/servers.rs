@@ -70,9 +70,14 @@ impl ServerNode {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn server(&self, user: &str) -> JobServer {
+    pub(crate) fn surveyed(&self, number: u64) -> JobServer {
+        self.server(&format!("survey-{number}"), None)
+    }
+
+    fn server(&self, user: &str, job: Option<JobId>) -> JobServer {
         let seat = format!("{}#{user}", self.plan.node);
-        let berth = Berth::new(&self.berths, &self.server_box);
+        let owner = job.map(|job| (job, self.plan.node.clone()));
+        let berth = Berth::new(&self.berths, &self.server_box, owner);
         let starter = (self.starter)(&seat, Arc::clone(&berth) as Arc<dyn LocalServer>);
         JobServer {
             seat,
@@ -143,7 +148,7 @@ impl DeviceDriver for ServerNode {
         let server = jobs
             .live
             .entry(job)
-            .or_insert_with(|| self.server(&job.0.to_string()));
+            .or_insert_with(|| self.server(&job.0.to_string(), Some(job)));
         Some(server.device())
     }
 }

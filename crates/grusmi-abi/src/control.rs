@@ -518,6 +518,10 @@ pub enum JobEvent {
         text: String,
         confidential: bool,
     },
+    ServerStartedAgain {
+        job: JobId,
+        node: String,
+    },
 }
 
 impl JobEvent {
@@ -549,7 +553,8 @@ impl JobEvent {
             | JobEvent::Told {
                 confidential: false,
                 ..
-            } => Confidentiality::Public,
+            }
+            | JobEvent::ServerStartedAgain { .. } => Confidentiality::Public,
             _ => Confidentiality::Confidential,
         }
     }
@@ -570,7 +575,8 @@ impl JobEvent {
             | JobEvent::ActionStarted { job, .. }
             | JobEvent::ActionEnded { job, .. }
             | JobEvent::Migrated { job, .. }
-            | JobEvent::Told { job, .. } => *job,
+            | JobEvent::Told { job, .. }
+            | JobEvent::ServerStartedAgain { job, .. } => *job,
         }
     }
 
@@ -590,7 +596,8 @@ impl JobEvent {
             | JobEvent::ToolFinished { .. }
             | JobEvent::Question { .. }
             | JobEvent::Approval { .. }
-            | JobEvent::Resolved { .. } => None,
+            | JobEvent::Resolved { .. }
+            | JobEvent::ServerStartedAgain { .. } => None,
         }
     }
 }

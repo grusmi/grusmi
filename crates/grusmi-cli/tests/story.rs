@@ -199,6 +199,23 @@ fn a_migration_is_listed_under_its_instruction() {
 }
 
 #[test]
+fn a_server_that_started_again_is_listed_where_it_happened() {
+    let again = || {
+        trace(TraceEvent::ServerStartedAgain {
+            job: JobId(1),
+            node: "stock".to_owned(),
+        })
+    };
+    let told = "    `stock` started again: what it kept only in memory is gone";
+    let shown = |lines: &[LogLine]| story_lines(&story(lines, JobId(1)), &LineTable::default());
+    let text = shown(&[started(4, 0, "Count"), again()]);
+    assert_eq!(text[1], told);
+    let text = shown(&[started(4, 0, "Count"), started(5, 1, "Look"), again()]);
+    assert_eq!(text[..2], ["job", told]);
+    assert!(shown(&[started(4, 0, "Count")]).len() == 1);
+}
+
+#[test]
 fn a_job_without_instructions_lists_everything_under_the_job() {
     let lines = vec![
         trace(TraceEvent::Admitted {

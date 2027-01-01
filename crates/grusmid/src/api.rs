@@ -482,7 +482,10 @@ fn kind_of(event: JobEvent) -> Option<Event> {
             approval: true,
             item: item.map(item_message),
         }),
-        JobEvent::TurnStarted { .. } | JobEvent::Resolved { .. } | JobEvent::Told { .. } => {
+        JobEvent::TurnStarted { .. }
+        | JobEvent::Resolved { .. }
+        | JobEvent::Told { .. }
+        | JobEvent::ServerStartedAgain { .. } => {
             return None;
         }
     })

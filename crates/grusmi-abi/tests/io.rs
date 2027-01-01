@@ -66,6 +66,10 @@ fn inputs() -> Vec<Input> {
             online: false,
         },
         Input::KillJob { job: JobId(1) },
+        Input::ServerStarted {
+            job: JobId(1),
+            node: "stock".to_owned(),
+        },
     ]
 }
 

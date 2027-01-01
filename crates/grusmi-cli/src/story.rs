@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use grusmi_abi::control::JobEvent;
+use grusmi_abi::server_box::started_again;
 use grusmi_abi::{
     Action, ActionOutcome, CoreId, InstructionTracker, Item, JobId, LineTable, LogLine, Operation,
     Output, Pid, TraceEvent, Trust, TurnId, excerpt, operation_label,
@@ -100,6 +101,10 @@ pub enum Entry {
         text: String,
         confidential: bool,
     },
+    ServerStartedAgain {
+        line: Option<u32>,
+        node: String,
+    },
     Finished {
         ok: bool,
         excerpt: String,
@@ -125,7 +130,7 @@ impl Entry {
             | Entry::Moved { pid, .. }
             | Entry::Question { pid, .. } => Some(*pid),
             Entry::Told { pid, .. } => *pid,
-            Entry::Finished { .. } => None,
+            Entry::ServerStartedAgain { .. } | Entry::Finished { .. } => None,
         }
     }
 
@@ -142,7 +147,8 @@ impl Entry {
             | Entry::Rejected { line, .. }
             | Entry::Moved { line, .. }
             | Entry::Question { line, .. }
-            | Entry::Told { line, .. } => *line,
+            | Entry::Told { line, .. }
+            | Entry::ServerStartedAgain { line, .. } => *line,
             Entry::Finished { .. } => None,
         }
     }
@@ -179,6 +185,12 @@ impl Teller {
             .iter()
             .find(|(_, index)| self.entries[**index].line() == Some(line))
             .map(|(pid, _)| *pid)
+    }
+
+    fn only_open_line(&self) -> Option<u32> {
+        let mut open = self.open.values();
+        let only = open.next().filter(|_| open.next().is_none())?;
+        self.entries[*only].line()
     }
 
     fn close_action(&mut self, ended: &Entry) -> bool {
@@ -437,6 +449,12 @@ impl Teller {
                 text,
                 confidential,
             }),
+            Some(JobEvent::ServerStartedAgain { node, .. }) => {
+                self.entries.push(Entry::ServerStartedAgain {
+                    line: self.only_open_line(),
+                    node,
+                });
+            }
             _ => {}
         }
     }
@@ -619,6 +637,7 @@ fn detail(entry: &Entry) -> String {
             format!("moved {} → {}: confidential data", from.0, to.0)
         }
         Entry::Question { question, .. } => format!("question: {question}"),
+        Entry::ServerStartedAgain { node, .. } => started_again(node),
         Entry::Told { .. } | Entry::Instruction { .. } | Entry::Finished { .. } => String::new(),
     }
 }

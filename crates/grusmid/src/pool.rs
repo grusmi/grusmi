@@ -303,7 +303,7 @@ impl Drivers for DriverPool {
             Keeper::One(supervisor) => (Arc::clone(&supervisor), supervisor.device()),
             Keeper::OnePerJob(servers) => {
                 let asked = self.asked.fetch_add(1, Ordering::Relaxed);
-                let server = servers.server(&format!("survey-{asked}"));
+                let server = servers.surveyed(asked);
                 (Arc::clone(&server.supervisor), server.device())
             }
         };

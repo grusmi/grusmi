@@ -231,6 +231,12 @@ impl InstructionTracker {
                     item,
                 })
             }
+            TraceEvent::ServerStartedAgain { job, node } if *job == self.job => {
+                Some(JobEvent::ServerStartedAgain {
+                    job: *job,
+                    node: node.clone(),
+                })
+            }
             _ => None,
         }
     }

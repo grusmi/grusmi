@@ -490,6 +490,18 @@ fn a_leak_is_drawn_and_printed_with_its_cause() {
     );
 }
 
+#[test]
+fn a_server_that_started_again_is_told_while_the_job_goes_on() {
+    let again = JobEvent::ServerStartedAgain {
+        job: JobId(1),
+        node: "stock".to_owned(),
+    };
+    let told = "`stock` started again: what it kept only in memory is gone";
+    let view = view(&[started(9, 1, "Count"), again.clone()]);
+    assert_eq!(lines(&view, false, 120)[1], format!("  {told}"));
+    assert_eq!(plain_line(&again), format!("job server   {told}"));
+}
+
 fn told(line: u32, text: &str) -> JobEvent {
     JobEvent::Told {
         job: JobId(1),

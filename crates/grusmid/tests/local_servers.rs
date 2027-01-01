@@ -155,6 +155,7 @@ async fn each_job_has_its_own_server_which_ends_with_it() {
         assert_eq!(ended.status, JobStatus::Done, "{ended:?}");
         assert_eq!(ended.output.as_deref(), Some("10 flour"));
     }
+    assert!(shop.restarts(first).await.is_empty());
     machine.is_empty().await;
     assert_eq!(machine.started(), 2);
     let orders = fs::read_to_string(shop.shelf.path().join(ORDERS)).unwrap();
@@ -244,37 +245,46 @@ async fn a_killed_daemon_leaves_no_box_and_repeats_only_what_looks() {
     let programs = [
         ("looks", "Watch \"go\", into said\nReturn said"),
         ("changes", "Hold \"go\", into said\nReturn said"),
+        (
+            "remembers",
+            "Set aside \"30\" of \"flour\"\nWatch \"go\"\nCount \"flour\", into left\nReturn left",
+        ),
     ];
     let waits = machine.tool("shelf");
     symlink(shop.shelf.path(), &waits).unwrap();
     let asked_for = || fs::read_to_string(waits.join(WAITS)).unwrap_or_default();
-    let both_wait = async || {
+    let all_wait = async || {
         machine
-            .until("both wait", |_| asked_for().lines().count() == 2)
+            .until("all wait", |_| asked_for().lines().count() == 3)
             .await;
     };
-    let (closed, jobs) = shop.killed_when(&programs, both_wait).await;
-    let [looks, changes] = jobs[..] else {
+    let (closed, jobs) = shop.killed_when(&programs, all_wait).await;
+    let [looks, changes, remembers] = jobs[..] else {
         panic!("{jobs:?}");
     };
     sleep(Duration::from_millis(300)).await;
-    assert_eq!(machine.live(), 2);
+    assert_eq!(machine.live(), 3);
     let shop = closed.open().await;
     let asked = shop.approvals().await;
     assert_eq!(asked.len(), 1, "{asked:?}");
     assert!(asked[0].contains("stock.hold"), "{asked:?}");
     assert!(asked[0].contains("a restart interrupted"), "{asked:?}");
-    machine.has_started(3).await;
+    machine.has_started(5).await;
     machine
-        .until("only one box is left", |machine| machine.live() == 1)
+        .until("only the new boxes are left", |machine| machine.live() == 2)
         .await;
     shop.bring("go");
     assert_eq!(shop.ended(looks).await.output.as_deref(), Some("it came"));
     decide(shop.handle(), changes, true).await;
     assert_eq!(shop.ended(changes).await.status, JobStatus::Failed);
+    let left = shop.ended(remembers).await;
+    assert_eq!(left.output.as_deref(), Some("40 flour"), "{left:?}");
+    assert_eq!(shop.restarts(looks).await, ["stock"]);
+    assert_eq!(shop.restarts(remembers).await, ["stock"]);
+    assert!(shop.restarts(changes).await.is_empty());
     machine.is_empty().await;
-    assert_eq!(machine.started(), 3);
-    assert_eq!(asked_for().lines().count(), 3);
+    assert_eq!(machine.started(), 5);
+    assert_eq!(asked_for().lines().count(), 5);
     stopped(shop.daemon).await;
 }
 
