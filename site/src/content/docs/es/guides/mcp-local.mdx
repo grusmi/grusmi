@@ -1,5 +1,5 @@
 ---
-source: '6129035383fb'
+source: 'd319fa8327e8'
 title: Usar un servidor MCP local
 description: Da a un programa las herramientas de un servidor MCP que se ejecuta en tu máquina, en un contenedor sin red y solo con las carpetas que elijas.
 ---
@@ -110,6 +110,6 @@ Si termina por su cuenta, el motivo lleva su código y el final de lo que escrib
 - No recibe secretos. Para darle una variable que no lo sea, empieza con `env`: `--run "env MODE=read my-server /data"`.
 - Escribe en `/tmp`, en memoria, y en las carpetas con `change = true`. El resto de la imagen es solo de lectura.
 - Una CPU y 128 procesos.
-- Cuatro servidores a la vez. Otro trabajo espera una plaza hasta 30 segundos, y después su línea falla. `servers_at_once`, en `[boxes]`, cambia el número.
+- Cuatro servidores a la vez. Un trabajo que espera a una persona conserva su plaza. Otro espera hasta 30 segundos, y después su línea falla. `servers_at_once`, en `[boxes]`, cambia el número.
 - Un contenedor dura 24 horas como máximo.
 - [Las respuestas, los tiempos y lo que una línea puede rellenar](/es/guides/mcp/#límites) tienen los mismos topes que en un servidor remoto.

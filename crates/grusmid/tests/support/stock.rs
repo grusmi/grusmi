@@ -47,7 +47,7 @@ const OPS: [(&str, &str, &str, &str, &str); 9] = [
     ),
     ("look", "look_around", "observe", "Look around", ""),
     ("leave", "leave", "observe", "Leave with {code}", ""),
-    ("break_off", "leave", "change", "Break off with {code}", ""),
+    ("break_off", "leave", "execute", "Break off with {code}", ""),
     ("watch", "wait_for", "observe", "Watch {file}", ""),
     ("hold", "wait_for", "change", "Hold {file}", ""),
     ("fill", "fill", "change", "Fill {megabytes} of memory", ""),

@@ -4,6 +4,7 @@ mod nodes;
 mod stock;
 mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
@@ -11,11 +12,13 @@ use std::time::Duration;
 
 use grusmi_abi::NodeManifest;
 use grusmi_abi::bridge::Standing;
-use grusmi_abi::control::{Call, DIGEST_MISMATCH, JobStatus};
+use grusmi_abi::control::{Call, DIGEST_MISMATCH, Installed, JobStatus};
+use grusmi_abi::device::OpClass;
 use grusmi_abi::registry::RegistryView;
 use grusmi_sandbox::fingerprint;
 use grusmi_testkit::{Target, static_binary};
 use nodes::{add_node, entry, stopped};
+use serde_json::from_value;
 use stock::{ORDERS, Opening, Shop, WAITS, stock_server, survey};
 use support::{crash, decide, operator};
 use tempfile::TempDir;
@@ -197,6 +200,40 @@ async fn only_what_looks_is_called_again_when_the_server_falls() {
     assert!(told.contains("it ended with code 3"), "{told}");
     assert_eq!(machine.started(), 3);
     machine.is_empty().await;
+    stopped(shop.daemon).await;
+}
+
+#[tokio::test]
+async fn a_commit_of_a_local_server_sends_nothing_out() {
+    let machine = Machine::new();
+    let shop = machine.shop(&[]).await;
+    let source = "Program clears\n\nDiscard \"yeast\" of shelf, into said\nReturn said\n";
+    let call = Call::ProgramCheck {
+        source: source.to_owned(),
+        parts: BTreeMap::new(),
+    };
+    let checked = shop.handle().registry(operator(), call).await.unwrap();
+    let checked: Installed = from_value(checked).unwrap();
+    let review = checked.review.unwrap();
+    let asked: Vec<(&str, Option<OpClass>)> = review
+        .actions
+        .iter()
+        .map(|action| (action.op(), action.class))
+        .collect();
+    assert_eq!(asked, [("stock.discard", Some(OpClass::Commit))]);
+    assert!(review.flows.is_empty(), "{review:?}");
+    let elsewhere = source.replace("of shelf", "of everything");
+    let call = Call::ProgramCheck {
+        source: elsewhere,
+        parts: BTreeMap::new(),
+    };
+    let refused = shop.handle().registry(operator(), call).await;
+    assert!(refused.unwrap_err().message.contains("everything"));
+    let said = shop.answer(
+        "clears",
+        "Discard \"yeast\" of shelf, into said\nReturn said",
+    );
+    assert_eq!(said.await, "discarded");
     stopped(shop.daemon).await;
 }
 

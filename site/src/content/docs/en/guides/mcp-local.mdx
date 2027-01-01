@@ -109,6 +109,6 @@ If it ends on its own, the reason has its code and the end of what it wrote to i
 - It receives no secrets. To give it a variable that is not one, start with `env`: `--run "env MODE=read my-server /data"`.
 - It writes in `/tmp`, in memory, and in the folders with `change = true`. The rest of the image is only to read.
 - One CPU and 128 processes.
-- Four servers at once. Another job waits up to 30 seconds for a place, and then its line fails. `servers_at_once`, in `[boxes]`, changes the number.
+- Four servers at once. A job that waits for a person keeps its place. Another one waits up to 30 seconds, and then its line fails. `servers_at_once`, in `[boxes]`, changes the number.
 - A container lasts 24 hours at most.
 - [Answers, times and what a line can fill](/guides/mcp/#limits) have the same limits as in a remote server.
