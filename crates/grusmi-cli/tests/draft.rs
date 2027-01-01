@@ -405,6 +405,13 @@ async fn the_file_goes_to_the_output_and_the_notes_do_not() {
     assert_eq!(listed.result, Ok(0));
     assert!(listed.out.contains("has 4 tools"), "{}", listed.out);
     assert!(listed.out.contains("--tool docs_search > docs.toml"));
+    let detailed = ["--network", "learn.example.com:443/private"];
+    let detailed = [&["--mcp", URL, "--header", "X-Mode: read"], &detailed[..]].concat();
+    let listed = ran(&detailed, false, "").await;
+    let next = format!(
+        "next: grusmi node draft docs --mcp {URL} --header 'X-Mode: read' --network learn.example.com:443/private --tool docs_search > docs.toml"
+    );
+    assert!(listed.out.contains(&next), "{}", listed.out);
     let drafted = ran(&["--mcp", URL, "--tool", "docs_search"], false, "").await;
     assert_eq!(drafted.result, Ok(0));
     toml::from_str::<NodeManifest>(&drafted.out).unwrap();

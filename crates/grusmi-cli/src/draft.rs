@@ -16,6 +16,7 @@ use toml::Value as Written;
 use crate::client::{Client, ClientError};
 use crate::context::Context;
 use crate::error::{ErrorCode, Failure};
+use crate::install::quoted as shell_quoted;
 use crate::live::printable;
 use crate::output::{escaped, print_text, print_value};
 use crate::registry::confirms;
@@ -552,6 +553,27 @@ pub fn case_section(node: &NodeManifest) -> String {
     lines.join("\n")
 }
 
+fn first_to_try(survey: &Survey) -> Option<&SurveyedTool> {
+    let usable = || survey.tools.iter().filter(|tool| tool.problem.is_none());
+    usable()
+        .find(|tool| tool.hints.contains(&Hint::ReadOnly))
+        .or_else(|| usable().next())
+}
+
+fn next_step(draft: &Draft, url: &str, tool: &str) -> String {
+    let mut words = vec!["--mcp", url];
+    words.extend(draft.secret.iter().flat_map(|name| ["--secret", name]));
+    words.extend(draft.headers.iter().flat_map(|header| ["--header", header]));
+    words.extend(draft.network.iter().flat_map(|rule| ["--network", rule]));
+    words.extend(["--tool", tool]);
+    let words: Vec<String> = words.into_iter().map(shell_quoted).collect();
+    let name = &draft.name;
+    format!(
+        "next: grusmi node draft {name} {} > {name}.toml",
+        words.join(" ")
+    )
+}
+
 fn what_it_gives(node: &NodeManifest) -> Result<String, Failure> {
     let network = network_rules(node).map_err(Failure::usage)?;
     let rules: Vec<String> = network.rules.iter().map(NetworkRule::to_string).collect();
@@ -681,7 +703,8 @@ pub(crate) async fn run(
         Failure::usage("say which server: grusmi node draft <name> --mcp <url>, or --compare or --cases for a node you already have")
     })?;
     let node = bare_node(&draft, &url);
-    let survey = asked(&mut client, &mut context, &node, draft.digest, err).await?;
+    let digest = draft.digest.clone();
+    let survey = asked(&mut client, &mut context, &node, digest, err).await?;
     if !draft.tools.is_empty() {
         let drafted = drafted(node, &survey, &draft.tools)?;
         return print_draft(&drafted, &survey, &context, out, err);
@@ -691,13 +714,8 @@ pub(crate) async fn run(
         return Ok(0);
     }
     print_text(out, &tools_text(&node, &survey))?;
-    let usable = survey.tools.iter().find(|tool| tool.problem.is_none());
-    if let Some(tool) = usable {
-        let next = format!(
-            "next: grusmi node draft {} --mcp {url} --tool {} > {}.toml",
-            node.name, tool.name, node.name
-        );
-        print_text(out, &next)?;
+    if let Some(tool) = first_to_try(&survey) {
+        print_text(out, &next_step(&draft, &url, &tool.name))?;
     }
     Ok(0)
 }
