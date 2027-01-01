@@ -14,7 +14,7 @@ Return brief
 
 Notion does not take a key. It asks a person to sign in, and Grusmi keeps that session. No program and no model sees its keys.
 
-**Nobody has run this against Notion yet.** It passes its tests with the server simulated, and signing in works against a local test server. The steps below are the ones to try with an account.
+**Nobody has run this whole program against Notion yet.** It passes its tests with the server simulated. Signing in and a search have worked with a real account.
 
 ## Try it without an account, a model or network
 
