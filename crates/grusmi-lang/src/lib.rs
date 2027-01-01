@@ -23,6 +23,7 @@ mod receivers;
 mod references;
 mod shares;
 pub mod types;
+mod unvisited;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -43,6 +44,7 @@ pub use parts::{
 };
 pub use phrases::Phrases;
 pub use shares::settle_shares;
+pub use unvisited::unvisited;
 
 pub type Compiler = fn(&str, &Phrases) -> Result<Executable, CompileError>;
 

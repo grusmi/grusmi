@@ -172,7 +172,7 @@ pub(super) fn tool_list(allowed: &BTreeSet<Allowed>) -> Vec<Value> {
             "check_program",
             "Check a program",
             Effect::Reads,
-            "Compile a program and show what it would be allowed to do, what data leaves and which steps use a model. It installs nothing.",
+            "Compile a program and show what it would be allowed to do, what data leaves, which steps use a model and which of them name a place without visiting it. It installs nothing.",
             source(),
         ),
         tool(

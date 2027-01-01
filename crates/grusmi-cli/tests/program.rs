@@ -12,6 +12,7 @@ use grusmi_abi::control::{
 };
 use grusmi_abi::review::{CommandTerms, CopyTerms, Review, Through, review};
 use grusmi_abi::schedule::Pausing;
+use grusmi_abi::unvisited::{Unvisited, Way};
 use grusmi_abi::{JobId, NodeIdentity, Permission, Pid};
 use grusmi_cli::{Cli, Context, ErrorCode, Failure, execute};
 use serde_json::{Value, json};
@@ -1651,4 +1652,33 @@ fn an_approval_stands_out_a_command_that_an_agent_writes() {
         "    warning: an agent writes everything that run.shell runs, and it changes the copy";
     assert!(shown(true).contains(warning), "{}", shown(true));
     assert!(!shown(false).contains("warning"));
+}
+
+#[test]
+fn approving_a_line_that_names_a_place_says_that_it_is_not_visited() {
+    let found = Unvisited {
+        line: 4,
+        place: "learn.microsoft.com".to_owned(),
+        by_an_agent: false,
+        ways: vec![Way {
+            node: "docs".to_owned(),
+            write: "Look up <question> in learn.microsoft.com".to_owned(),
+        }],
+    };
+    let warned = |source: &str, before: Option<&str>| {
+        let mut asked = asking(source, before);
+        asked.review.as_mut().unwrap().unvisited = vec![found.clone()];
+        asked
+    };
+    let told = "warning: line 4: a model does this line, and it does not go to learn.microsoft.com. docs goes there: write Look up <question> in learn.microsoft.com";
+    let view = grusmi_cli::program_approval_view(&warned(LETTER, None), None);
+    assert!(view.lines().any(|line| line == told), "{view}");
+    let seen = json!(grusmi_cli::seen_on_install(&warned(LETTER, None)));
+    assert_eq!(seen["warnings"], json!([told]));
+
+    let view = grusmi_cli::program_approval_view(&warned(LETTER, Some(LETTER)), None);
+    assert!(
+        view.contains("(no instruction, permission or destination changed)"),
+        "{view}"
+    );
 }

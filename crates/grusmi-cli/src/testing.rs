@@ -5,7 +5,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use grusmi_lang::is_part;
-use grusmi_testing::{CaseReport, Finding, ProgramReport, test_folder, test_part};
+use grusmi_testing::{CaseReport, Finding, Problem, ProgramReport, test_folder, test_part};
 use serde_json::{Value, json};
 
 use crate::error::Failure;
@@ -250,13 +250,17 @@ fn discover(paths: &[PathBuf]) -> Result<Vec<Target>, Failure> {
     Ok(unique)
 }
 
+fn placed(problem: &Problem) -> String {
+    match (&problem.file, problem.line) {
+        (Some(file), Some(line)) => format!("{file}:{line}: {}", problem.message),
+        (None, Some(line)) => format!("line {line}: {}", problem.message),
+        (_, None) => problem.message.clone(),
+    }
+}
+
 fn finding_lines(finding: &Finding) -> Vec<String> {
     match finding {
-        Finding::Problem(problem) => vec![match (&problem.file, problem.line) {
-            (Some(file), Some(line)) => format!("{file}:{line}: {}", problem.message),
-            (None, Some(line)) => format!("line {line}: {}", problem.message),
-            (_, None) => problem.message.clone(),
-        }],
+        Finding::Problem(problem) => vec![placed(problem)],
         Finding::Mismatch(mismatch) => vec![
             mismatch.field.clone(),
             format!("  expected {}", mismatch.expected),
@@ -293,15 +297,24 @@ fn case_lines(target: &Target, report: &CaseReport) -> Vec<String> {
         .collect()
 }
 
+fn problem_json(problem: &Problem) -> Value {
+    let mut told = json!({ "line": problem.line, "message": problem.message });
+    if let Some(file) = &problem.file {
+        told["file"] = json!(file);
+    }
+    told
+}
+
+fn warning_json(target: &Target, warning: &Problem) -> Value {
+    let mut told = problem_json(warning);
+    told["event"] = json!("warning");
+    told["program"] = json!(target.program.display().to_string());
+    told
+}
+
 fn finding_json(finding: &Finding) -> Value {
     match finding {
-        Finding::Problem(problem) => {
-            let mut told = json!({ "line": problem.line, "message": problem.message });
-            if let Some(file) = &problem.file {
-                told["file"] = json!(file);
-            }
-            told
-        }
+        Finding::Problem(problem) => problem_json(problem),
         Finding::Mismatch(mismatch) => json!({
             "field": mismatch.field,
             "expected": mismatch.expected,
@@ -334,6 +347,14 @@ fn print_report(
         for line in case_lines(target, case) {
             print_text(out, &printable(&line))?;
         }
+    }
+    for warning in &report.warnings {
+        if json {
+            print_value(out, warning_json(target, warning))?;
+            continue;
+        }
+        let line = format!("! {}: {}", target.program.display(), placed(warning));
+        print_text(out, &printable(&line))?;
     }
     Ok(())
 }

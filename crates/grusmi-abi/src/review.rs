@@ -14,6 +14,7 @@ use crate::gained::{Deed, Fact, Grant, Leaving, Origin, Origins, Shared, Working
 use crate::needs::permissions_of;
 use crate::places::Places;
 use crate::quota::at_most;
+use crate::unvisited::Unvisited;
 use crate::wording::{Foreign, Reworded, Written, by_others, instructions, rewritten};
 use crate::{NodeIdentity, is_syscall, join_with};
 
@@ -292,6 +293,8 @@ pub struct Review {
         deserialize_with = "places_by_line"
     )]
     pub places: BTreeMap<u32, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unvisited: Vec<Unvisited>,
 }
 
 fn places_by_line<'de, D: Deserializer<'de>>(
@@ -1242,6 +1245,7 @@ pub(crate) fn inspect<'o>(
             .map(|(name, command)| terms_of(name, command))
             .collect(),
         text,
+        unvisited: Vec::new(),
     };
     (review, grants)
 }

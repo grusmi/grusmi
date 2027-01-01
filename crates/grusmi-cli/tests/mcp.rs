@@ -10,6 +10,7 @@ use grusmi_abi::control::{
 use grusmi_abi::exe::Input;
 use grusmi_abi::inbox::InboxItem;
 use grusmi_abi::registry::RequestKind;
+use grusmi_abi::review::Review;
 use grusmi_abi::{Confidentiality, JobId, LogLine, Pid, Schema, TraceEvent, Ts};
 use grusmi_cli::{Allowed, Environment, McpServer};
 use serde_json::{Value, json};
@@ -651,6 +652,32 @@ async fn a_check_installs_nothing() {
     let result = session.value("check_program", arguments).await;
     assert_eq!(result["dry_run"], json!(true));
     assert!(matches!(daemon.calls()[..], [Call::ProgramCheck { .. }]));
+}
+
+#[tokio::test]
+async fn an_agent_reads_which_lines_do_not_visit_what_they_name() {
+    let found = json!({
+        "line": 3,
+        "place": "learn.microsoft.com",
+        "ways": [{ "node": "docs", "write": "Look up <question> in learn.microsoft.com" }],
+    });
+    let mut asked = json!(installed(ProgramState::Pending));
+    asked["review"] = json!(Review::default());
+    asked["review"]["unvisited"] = json!([found]);
+    let daemon = Daemon::new(move |_| vec![asked.clone()]);
+    let mut session = daemon.session(&[]);
+    for tool in ["check_program", "install_program"] {
+        let arguments = json!({ "source": "Program customers" });
+        let result = session.value(tool, arguments).await;
+        assert_eq!(result["review"]["unvisited"], json!([found]), "{tool}");
+        assert_eq!(
+            result["shown"]["warnings"],
+            json!([
+                "warning: line 3: a model does this line, and it does not go to learn.microsoft.com. docs goes there: write Look up <question> in learn.microsoft.com"
+            ]),
+            "{tool}"
+        );
+    }
 }
 
 #[tokio::test]

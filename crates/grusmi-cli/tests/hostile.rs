@@ -11,6 +11,7 @@ use grusmi_abi::review::{
     Action, AgentTerms, CommandTerms, CopyTerms, DataFlow, ModelStep, Repeated, Resource, Review,
     Sending, Through, Total,
 };
+use grusmi_abi::unvisited::{Unvisited, Way};
 use grusmi_abi::wording::{Foreign, Written};
 use grusmi_abi::{Block, BlockCause, JobBlock, JobId, NodeIdentity, Pid, misleads_a_terminal};
 use grusmi_cli::{Cli, Context, Display, ErrorCode, Failure, execute, print_json};
@@ -270,6 +271,15 @@ fn what_a_program_would_send_never_adds_controls_or_lines_to_an_approval() {
             allows: hostile(),
         }],
         places: [(4, HOSTILE.to_owned())].into(),
+        unvisited: vec![Unvisited {
+            line: 4,
+            place: HOSTILE.to_owned(),
+            by_an_agent: false,
+            ways: vec![Way {
+                node: HOSTILE.to_owned(),
+                write: HOSTILE.to_owned(),
+            }],
+        }],
         public_inputs: hostile(),
         actions: vec![Action {
             class: Some(OpClass::Emit),
@@ -358,5 +368,5 @@ fn what_a_program_would_send_never_adds_controls_or_lines_to_an_approval() {
         None,
     );
     assert!(clean(&view), "{view:?}");
-    assert_eq!(view.lines().count(), 44, "{view}");
+    assert_eq!(view.lines().count(), 45, "{view}");
 }

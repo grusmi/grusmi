@@ -529,3 +529,41 @@ async fn a_file_without_a_reasonable_end_is_never_read_whole() {
     let failure = usage(test(false, dir.path(), &[]).await.0);
     assert!(failure.contains("it has more than 1 MiB"), "{failure}");
 }
+
+const ASKS: &str =
+    "Program asks\n\nSummarize https://learn.microsoft.com/a, into pages\nReturn pages\n";
+
+#[tokio::test]
+async fn a_line_that_visits_nothing_is_told_and_fails_nothing() {
+    let cases = "[nodes.docs]\nsettings = { site = \"learn.microsoft.com\" }\n[[nodes.docs.ops]]\nname = \"search\"\nclass = \"observe\"\nexports = true\ndestinations = [\"site\"]\nphrases = [\"Look up {question} in {site}\"]\n\n[[case]]\nname = \"one\"\n[[case.answer]]\nop = \"docs.search\"\ntext = \"a\"\n[[case.reply]]\nstep = \"Summarize\"\nresult = \"b\"\n";
+    let source = ASKS.replace(
+        "Return",
+        "Look up {pages} in learn.microsoft.com, into more\nReturn",
+    );
+    let source = source.replace("Return pages", "Return more");
+    let dir = folder(&[("asks.grus", &source), ("asks.test.toml", cases)]);
+    let path = dir.path().join("asks.grus");
+    let told = "a model does this line, and it does not go to https://learn.microsoft.com/a. docs goes there: write Look up <question> in learn.microsoft.com";
+    let (result, text) = test(false, &path, &[]).await;
+    assert_eq!(result.unwrap(), 0, "{text}");
+    assert!(
+        text.contains(&format!("! {}: line 3: {told}\n", path.display())),
+        "{text}"
+    );
+    let (_, text) = test(true, &path, &[]).await;
+    let warning: Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    assert_eq!(warning["event"], "warning");
+    assert_eq!(warning["line"], 3);
+    assert_eq!(warning["message"], told);
+}
+
+#[tokio::test]
+async fn a_program_without_cases_is_warned_too() {
+    let dir = folder(&[("asks.grus", ASKS)]);
+    let (result, text) = test(false, &dir.path().join("asks.grus"), &[]).await;
+    assert_eq!(result.unwrap(), 0);
+    assert!(
+        text.contains("http goes there: write Fetch https://learn.microsoft.com/a"),
+        "{text}"
+    );
+}

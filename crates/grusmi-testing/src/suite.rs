@@ -1,6 +1,8 @@
 use grusmi_abi::device::{OpSpec, name_in};
 use grusmi_abi::flows::node_of;
-use grusmi_lang::{Compiler, PartFacts, Parts, Phrases, compile, compile_part, describe_part};
+use grusmi_lang::{
+    Compiler, PartFacts, Parts, Phrases, compile, compile_part, describe_part, unvisited,
+};
 
 use crate::casefile::CaseFile;
 use crate::check::{
@@ -41,6 +43,7 @@ impl CaseReport {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProgramReport {
     pub cases: Vec<CaseReport>,
+    pub warnings: Vec<Problem>,
     pub wrong_file: bool,
 }
 
@@ -131,6 +134,7 @@ fn test_sources(compile: Compile<'_>, cases: Option<&str>, filter: Option<&str>)
                     vec![Problem::of_file(None, message)],
                 )],
                 wrong_file: true,
+                ..ProgramReport::default()
             };
         }
     };
@@ -140,11 +144,28 @@ fn test_sources(compile: Compile<'_>, cases: Option<&str>, filter: Option<&str>)
     if !of_program.is_empty() {
         return ProgramReport {
             cases: vec![CaseReport::rejected(None, of_program)],
-            wrong_file: false,
+            ..ProgramReport::default()
         };
     }
-    file.map(|file| run_file(compile, &file, of_file, filter))
-        .unwrap_or_default()
+    let warnings = warnings(compile, file.as_ref());
+    let report = file.map(|file| run_file(compile, &file, of_file, filter));
+    ProgramReport {
+        warnings,
+        ..report.unwrap_or_default()
+    }
+}
+
+fn warnings(compile: Compile<'_>, file: Option<&CaseFile>) -> Vec<Problem> {
+    let Ok(phrases) = phrases(file) else {
+        return Vec::new();
+    };
+    let Ok(executable) = compile(phrases.clone()) else {
+        return Vec::new();
+    };
+    let found = unvisited(&executable, &phrases).into_iter();
+    found
+        .map(|found| Problem::at(&executable, found.line, found.told()))
+        .collect()
 }
 
 fn run_file(
@@ -158,6 +179,7 @@ fn run_file(
         return ProgramReport {
             cases: vec![CaseReport::rejected(None, problems)],
             wrong_file: true,
+            ..ProgramReport::default()
         };
     };
     executable.pin_commands(&commands(Some(file)));

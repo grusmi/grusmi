@@ -39,7 +39,7 @@ use grusmi_core::{Registry, ToolInfo};
 use grusmi_devices::{Copies, Offered};
 use grusmi_driver::Launcher;
 use grusmi_hal::BoxFuture;
-use grusmi_lang::{Compiler, Parts, Phrases};
+use grusmi_lang::{Compiler, Parts, Phrases, unvisited};
 use grusmi_runtime::{
     Cores, DaemonFile, Engine, EngineSettings, External, FILES_DRIVER, Finished, ImageStore, Inbox,
     LostJob, OperatorMode, SecretStore, WalConfig, abandon, build_devices, check_destinations,
@@ -2295,7 +2295,7 @@ impl Daemon {
             } => self.install_program(&source, &parts, approve.as_deref(), &origin),
             Call::ProgramCheck { source, parts } => {
                 let (executable, unoffered) = self.admissible_program(&source, &parts, None)?;
-                let review = Some(self.reviewed(&executable));
+                let review = Some(self.told(&executable, self.phrases().ok().as_ref()));
                 let pauses = self.paused_by(&executable);
                 Ok(json!(Installed {
                     unoffered,
@@ -2561,7 +2561,7 @@ impl Daemon {
         origin: &Origin,
     ) -> Result<Value, RpcError> {
         let (executable, unoffered) = self.admissible_program(source, parts, approve)?;
-        let review = Some(self.reviewed(&executable));
+        let review = Some(self.told(&executable, self.phrases().ok().as_ref()));
         let pauses = self.paused_by(&executable);
         let staged = self.programs.stage(executable).map_err(rejected)?;
         let mut installed = Installed {
@@ -2783,13 +2783,14 @@ impl Daemon {
 
     fn program_rows(&self) -> Vec<ProgramRow> {
         let mut rows = self.programs.rows();
+        let phrases = self.phrases().ok();
         for row in &mut rows {
             let executable = match row.state {
                 ProgramState::Approved => self.programs.get(&row.name),
                 ProgramState::Pending => self.programs.staged(&row.name),
                 ProgramState::Stale => None,
             };
-            row.review = executable.map(|known| self.reviewed(known));
+            row.review = executable.map(|known| self.told(known, phrases.as_ref()));
             if row.state == ProgramState::Pending {
                 row.pauses = executable.map_or_else(Vec::new, |waits| self.paused_by(waits));
             }
@@ -2813,6 +2814,14 @@ impl Daemon {
 
     fn reviewed(&self, executable: &Executable) -> Review {
         review(executable, &self.known(&pinned_commands(executable)))
+    }
+
+    fn told(&self, executable: &Executable, phrases: Option<&Phrases>) -> Review {
+        let found = phrases.map(|phrases| unvisited(executable, phrases));
+        Review {
+            unvisited: found.unwrap_or_default(),
+            ..self.reviewed(executable)
+        }
     }
 
     fn granted(&self, executable: &Executable) -> Vec<Grant> {

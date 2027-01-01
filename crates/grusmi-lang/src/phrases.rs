@@ -179,6 +179,10 @@ impl Phrases {
         refused.then(|| not_admitted(node_of(op), op, parameter, address))
     }
 
+    pub(crate) fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
     pub(crate) fn places(&self, op: &str, hole: &str) -> Option<&[String]> {
         self.places.get(op)?.get(hole).map(Vec::as_slice)
     }

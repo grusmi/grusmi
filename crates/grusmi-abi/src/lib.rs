@@ -43,6 +43,7 @@ pub mod session;
 mod terminal;
 mod time;
 mod tracker;
+pub mod unvisited;
 pub mod wording;
 
 pub use cpu::*;

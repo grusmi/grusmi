@@ -7,6 +7,9 @@ use std::sync::Arc;
 
 use grusmi_abi::JobId;
 use grusmi_abi::control::{Call, Installed, JobStatus, ProgramRow, ProgramState};
+use grusmi_abi::inbox::InboxItem;
+use grusmi_abi::review::Review;
+use grusmi_abi::unvisited::Unvisited;
 use grusmid::{Handle, Started, start};
 use nodes::add_node;
 use serde_json::{Value, from_value};
@@ -188,4 +191,48 @@ async fn a_line_that_fetches_finds_the_node_of_its_site() {
         office.told(&fetch("https://other.example/")).await,
         "line 3: none of these nodes goes to other.example: metrics goes to metrics.example.com; web goes to www.example.com. Write one of those places, or an operator can add other.example to the setting `hosts` of one of them"
     );
+}
+
+const ASKS: &str = "Program asks\n\nWrite a greeting for ana@example.com, into it\nReturn it\n";
+
+fn told(row: Option<&Review>) -> Vec<String> {
+    let unvisited = &row.unwrap().unvisited;
+    unvisited.iter().map(Unvisited::told).collect()
+}
+
+#[tokio::test]
+async fn a_line_that_names_a_place_is_told_and_stays_approved() {
+    let office = Office::with("").await;
+    let before = support::install_program(office.handle(), ASKS).await;
+    assert_eq!(told(before.review.as_ref()), Vec::<String>::new());
+
+    office.add(&mail("home", ANA)).await;
+    let warning = "a model does this line, and it does not go to ana@example.com. home goes there: write Send <content> to ana@example.com";
+    let now = office.check(ASKS).await.unwrap();
+    assert_eq!(
+        (now.state, &now.digest),
+        (ProgramState::Approved, &before.digest)
+    );
+    assert_eq!(told(now.review.as_ref()), [warning]);
+    let rows = office.rows().await;
+    assert_eq!(rows[0].state, ProgramState::Approved);
+    assert_eq!(rows[0].problem, None);
+    assert_eq!(told(rows[0].review.as_ref()), [warning]);
+}
+
+#[tokio::test]
+async fn a_program_that_waits_is_told_in_the_inbox() {
+    let office = Office::with(&mail("home", ANA)).await;
+    let call = Call::ProgramInstall {
+        source: ASKS.to_owned(),
+        approve: None,
+        parts: BTreeMap::new(),
+    };
+    office.handle().registry(operator(), call).await.unwrap();
+    let items = office.handle().registry(operator(), Call::Inbox).await;
+    let items: Vec<InboxItem> = from_value(items.unwrap()).unwrap();
+    let [InboxItem::Install { review, .. }] = items.as_slice() else {
+        panic!("{items:?}");
+    };
+    assert_eq!(told(review.as_deref()).len(), 1);
 }

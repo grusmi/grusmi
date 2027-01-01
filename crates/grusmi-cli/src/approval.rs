@@ -134,15 +134,29 @@ pub(crate) fn pausing_text(pauses: &[Pausing], width: Option<usize>) -> String {
     fitted(&lines, width).join("\n")
 }
 
-fn warnings(unoffered: &[String], pauses: &[Pausing]) -> Vec<String> {
+fn unvisited_lines(review: Option<&Review>) -> Vec<String> {
+    let told = |review: &Review| -> Vec<String> {
+        let unvisited = review.unvisited.iter();
+        unvisited
+            .map(|found| format!("warning: {}: {}", review.label(found.line), found.told()))
+            .collect()
+    };
+    review.map(told).unwrap_or_default()
+}
+
+fn warnings(review: Option<&Review>, unoffered: &[String], pauses: &[Pausing]) -> Vec<String> {
     let missing = unoffered
         .iter()
         .map(|op| format!("warning: no active node offers {op}; it counts as able to commit and to send data out, and a step that uses it will fail"));
-    missing.chain(pausing_lines(pauses)).collect()
+    missing
+        .chain(unvisited_lines(review))
+        .chain(pausing_lines(pauses))
+        .collect()
 }
 
 pub(crate) fn install_warnings(installed: &Installed) -> Vec<String> {
-    let told = warnings(&installed.unoffered, &installed.pauses);
+    let review = installed.review.as_ref();
+    let told = warnings(review, &installed.unoffered, &installed.pauses);
     told.iter().map(|line| printable(line)).collect()
 }
 
@@ -216,7 +230,7 @@ fn told_changes(changes: Vec<String>, nothing: &str) -> Vec<ScreenLine> {
 }
 
 fn seen(subject: &Subject<'_>) -> Seen {
-    let warnings = own(warnings(&subject.unoffered, subject.pauses));
+    let warnings = own(warnings(subject.review, &subject.unoffered, subject.pauses));
     let Some(review) = subject.review else {
         let mut does = vec!["  can:".to_owned()];
         does.extend(permission_block(subject.can, subject.permissions));
