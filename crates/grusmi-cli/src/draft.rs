@@ -14,6 +14,7 @@ use grusmi_abi::{Confidentiality, DriverClass, Isolation, NodeManifest, join_wit
 use serde_json::{Value, json};
 use toml::Value as Written;
 
+use crate::cli::NewNode;
 use crate::client::{Client, ClientError};
 use crate::context::Context;
 use crate::error::{ErrorCode, Failure};
@@ -48,6 +49,44 @@ pub(crate) struct Draft {
     pub(crate) compare: bool,
     pub(crate) cases: bool,
     pub(crate) digest: Option<String>,
+}
+
+impl From<NewNode> for Draft {
+    fn from(wanted: NewNode) -> Draft {
+        let NewNode {
+            name,
+            mcp,
+            mcp_box,
+            run,
+            folders,
+            memory_mb,
+            tools,
+            secret,
+            headers,
+            network,
+            compare,
+            cases,
+            digest,
+        } = wanted;
+        let local = mcp_box.map(|image| LocalServer {
+            image,
+            run,
+            folders,
+            memory_mb,
+        });
+        Draft {
+            name,
+            mcp,
+            local,
+            tools,
+            secret,
+            headers,
+            network,
+            compare,
+            cases,
+            digest,
+        }
+    }
 }
 
 pub struct Drafted {
