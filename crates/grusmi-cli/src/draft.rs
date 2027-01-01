@@ -689,6 +689,15 @@ pub fn case_section(node: &NodeManifest) -> String {
         format!("[nodes.{node_name}]"),
         format!("confidential = {is_confidential}"),
     ];
+    let goes_to = specs.iter().flat_map(|spec| &spec.destinations);
+    let goes_to: BTreeSet<&String> = goes_to.collect();
+    let places: Vec<String> = node
+        .settings
+        .iter()
+        .filter(|(name, _)| goes_to.contains(name))
+        .map(|(name, places)| format!("{} = {}", key(name), quoted(places)))
+        .collect();
+    lines.extend((!places.is_empty()).then(|| format!("settings = {{ {} }}", places.join(", "))));
     for (op, spec) in node.ops.iter().zip(&specs) {
         lines.push(String::new());
         lines.push(format!("[[nodes.{node_name}.ops]]"));

@@ -1,5 +1,6 @@
 [nodes.docs]
 confidential = false
+settings = { site = "learn.microsoft.com" }
 
 [[nodes.docs.ops]]
 name = "search"

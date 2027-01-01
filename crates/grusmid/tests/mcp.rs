@@ -199,7 +199,10 @@ async fn what_the_node_does_not_write_does_not_exist() {
     let handle = shop.handle();
     let elsewhere = ANSWER.replace("acme/shop", "acme/payroll");
     let told = check(handle, &elsewhere).await.unwrap_err();
-    assert!(told.contains("does not admit acme/payroll"), "{told}");
+    assert!(
+        told.contains("tracker does not go to acme/payroll, only to acme/shop"),
+        "{told}"
+    );
     let vague = "Program p\n\nDelete the old issues, using tracker\nReturn \"x\"\n";
     let told = check(handle, vague).await.unwrap_err();
     assert!(told.contains("none of its actions"), "{told}");

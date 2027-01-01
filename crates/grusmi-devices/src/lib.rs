@@ -32,4 +32,4 @@ pub use http::{Fetch, Fetched, HttpDriver, http_manifest};
 pub use images::Seen;
 pub use job_copies::Copies;
 pub use named::InNode;
-pub use table::{Answer, DeviceTable, JobDevices, SCOPE_FLAG};
+pub use table::{Answer, DeviceTable, JobDevices, Offered, SCOPE_FLAG};

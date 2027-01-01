@@ -12,6 +12,7 @@ const LOCALHOST: &str = "localhost";
 const PRIVATE: &str = "/private";
 const HTTP_PORT: u16 = 80;
 const HTTPS_PORT: u16 = 443;
+const DEFAULT_PORTS: [u16; 2] = [HTTP_PORT, HTTPS_PORT];
 const NAME_LIMIT: usize = 253;
 const LABEL_LIMIT: usize = 63;
 const LOCAL_SUFFIXES: [&str; 9] = [
@@ -270,6 +271,34 @@ pub fn split_authority(text: &str) -> Result<(Host, Option<u16>), String> {
         .strip_prefix(':')
         .ok_or_else(|| format!("{text:?} is not a host and a port"))?;
     Ok((host, Some(parse_port(port)?)))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedHost {
+    pub host: Host,
+    port: Option<u16>,
+}
+
+impl ListedHost {
+    pub fn parse(entry: &str) -> Result<ListedHost, String> {
+        let entry = entry.trim();
+        let (host, port) =
+            split_authority(entry).map_err(|reason| format!("allowed host {entry:?}: {reason}"))?;
+        Ok(ListedHost { host, port })
+    }
+
+    pub fn admits(&self, host: &Host, port: u16) -> bool {
+        let admits_port = match self.port {
+            Some(listed) => listed == port,
+            None => DEFAULT_PORTS.contains(&port),
+        };
+        self.host == *host && admits_port
+    }
+}
+
+pub fn host_of(url: &str) -> Option<(Host, u16)> {
+    let rule = url_destination(url).ok()?;
+    Some((rule.host, rule.port))
 }
 
 impl NetworkRule {

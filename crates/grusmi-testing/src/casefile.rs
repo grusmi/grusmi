@@ -1,14 +1,17 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use grusmi_abi::command::{CommandOn, CommandResult};
-use grusmi_abi::device::OpClass;
-use grusmi_abi::{Confidentiality, Schema};
+use grusmi_abi::destinations::{HOSTS, Listed, is_address, listed, listed_places, setting_of};
+use grusmi_abi::device::{OpClass, OpSpec};
+use grusmi_abi::network::{HTTP_DRIVER, ListedHost};
+use grusmi_abi::{Confidentiality, Schema, join_with};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Number, Value};
 
 use crate::commands::resolved;
 
+pub(crate) const DRIVER: &str = "case";
 const OK: u16 = 200;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -59,6 +62,8 @@ pub struct NodeSection {
     #[serde(default = "confidential")]
     pub confidential: bool,
     #[serde(default)]
+    pub settings: BTreeMap<String, String>,
+    #[serde(default)]
     pub ops: Vec<NodeOp>,
 }
 
@@ -69,6 +74,48 @@ impl NodeSection {
 
     pub(crate) fn reaches_sites(&self) -> bool {
         self.driver == Some(CaseDriver::Http)
+    }
+
+    fn driver_name(&self) -> &'static str {
+        if self.reaches_sites() {
+            HTTP_DRIVER
+        } else {
+            DRIVER
+        }
+    }
+
+    pub(crate) fn places(&self, spec: &OpSpec) -> Listed {
+        let mut places = listed_places(self.driver_name(), spec, &self.settings);
+        places.retain(|name, _| self.settings.contains_key(setting_of(name)));
+        places
+    }
+
+    pub(crate) fn check_settings(&self, node: &str, ops: &[OpSpec]) -> Result<(), String> {
+        let destinations = ops.iter().flat_map(|op| &op.destinations);
+        let known: BTreeSet<&str> = destinations
+            .filter(|name| is_address(name) || self.reaches_sites())
+            .map(|name| setting_of(name))
+            .collect();
+        let mut names = self.settings.keys();
+        let Some(unknown) = names.find(|name| !known.contains(name.as_str())) else {
+            return self.check_hosts();
+        };
+        let known: Vec<String> = known.iter().map(|name| format!("`{name}`")).collect();
+        let reason = if known.is_empty() {
+            "this node goes nowhere that a setting can say".to_owned()
+        } else {
+            format!("only {} says where it goes", join_with(&known, "or"))
+        };
+        Err(format!(
+            "the node `{node}` of a case has the setting `{unknown}`, and {reason}"
+        ))
+    }
+
+    fn check_hosts(&self) -> Result<(), String> {
+        let hosts = self.settings.get(HOSTS).filter(|_| self.reaches_sites());
+        let hosts = hosts.map(|hosts| listed(hosts)).unwrap_or_default();
+        let mut parsed = hosts.iter().map(|host| ListedHost::parse(host));
+        parsed.try_for_each(|host| host.map(|_| ()))
     }
 
     pub(crate) fn confidentiality(&self) -> Confidentiality {
@@ -113,6 +160,7 @@ impl Default for NodeSection {
         NodeSection {
             driver: None,
             confidential: confidential(),
+            settings: BTreeMap::new(),
             ops: Vec::new(),
         }
     }

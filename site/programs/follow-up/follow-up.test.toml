@@ -1,5 +1,6 @@
 [nodes.tracker]
 confidential = false
+settings = { repo = "acme/shop" }
 
 [[nodes.tracker.ops]]
 name = "search"

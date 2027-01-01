@@ -20,6 +20,7 @@ use crate::images::{check_bringer, check_not_looked_at};
 use crate::lines::Line;
 use crate::named_nodes::check_names_no_node;
 use crate::phrases::{Entry, PATH, URL};
+use crate::reaching::{Away, nobody_goes};
 use crate::types::parse_type;
 
 pub(crate) const USING: &str = ", using ";
@@ -49,6 +50,16 @@ struct Fit<'p> {
     arguments: BTreeMap<String, Vec<Piece>>,
     can: Capability,
     was_chosen: bool,
+}
+
+impl<'p> Fit<'p> {
+    fn away<'s: 'p>(&self, scope: &Scope<'s>) -> Option<Away<'p>> {
+        Away::of(self.entry, &self.arguments, scope.phrases())
+    }
+
+    fn goes_there<'s: 'p>(&self, scope: &Scope<'s>) -> bool {
+        self.away(scope).is_none()
+    }
 }
 
 pub(crate) fn first_mark(text: &str) -> usize {
@@ -395,6 +406,7 @@ fn choose<'p>(
 ) -> Result<Fit<'p>, String> {
     let start = entries[0].phrase.start();
     let offering = nodes_of(&entries);
+    let offered = entries.clone();
     let entries: Vec<&Entry> = match written.using {
         None => entries,
         Some(node) => entries
@@ -419,6 +431,12 @@ fn choose<'p>(
             Err(Misfit::Shape) => {}
         }
     }
+    let away: Vec<Away<'_>> = fits.iter().filter_map(|found| found.away(scope)).collect();
+    fits.retain(|found| found.goes_there(scope));
+    if fits.is_empty() && !away.is_empty() {
+        let others = nodes_that_go(&offered, written.phrase, scope);
+        return Err(nobody_goes(&away, &others, written.using));
+    }
     let nodes = nodes_of(&fits.iter().map(|found| found.entry).collect::<Vec<_>>());
     if nodes.len() > 1 {
         let Some(chooser) = scope.chooser() else {
@@ -432,6 +450,15 @@ fn choose<'p>(
     fits.into_iter()
         .next()
         .ok_or_else(|| problem.unwrap_or_else(|| must_be_written(start, &entries)))
+}
+
+fn nodes_that_go(entries: &[&Entry], phrase: &str, scope: &Scope<'_>) -> Vec<String> {
+    let goes = |entry: &&Entry| {
+        let found = fit(entry, phrase, scope);
+        found.is_ok_and(|found| found.goes_there(scope))
+    };
+    let going: Vec<&Entry> = entries.iter().copied().filter(goes).collect();
+    nodes_of(&going)
 }
 
 fn must_be_chosen(nodes: &[String]) -> String {

@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use grusmi_abi::command::{RUN_NODE, operation};
 use grusmi_abi::copies::COPY_NODE;
+use grusmi_abi::destinations::{Listed, WrittenDestination, goes_to, not_admitted};
 use grusmi_abi::device::{OpClass, OpSpec, Phrase, read_phrases};
-use grusmi_abi::flows::OpFacts;
+use grusmi_abi::flows::{OpFacts, node_of};
 use grusmi_abi::{Confidentiality, FILES_NODE, FILES_PREFIX, SYS_REQUEST_HUMAN, SYS_TELL, Schema};
 use serde_json::json;
 
@@ -62,6 +63,7 @@ pub struct Phrases {
     entries: Vec<Entry>,
     specs: BTreeMap<String, OpSpec>,
     facts: BTreeMap<String, OpFacts>,
+    places: BTreeMap<String, Listed>,
     modes: BTreeMap<String, String>,
     only_in_lines: BTreeSet<String>,
     parts: Parts,
@@ -112,6 +114,7 @@ impl Phrases {
             ],
             specs: BTreeMap::new(),
             facts: BTreeMap::new(),
+            places: BTreeMap::new(),
             modes: BTreeMap::new(),
             only_in_lines: BTreeSet::new(),
             parts: Parts::new(),
@@ -154,6 +157,30 @@ impl Phrases {
             facts.ceiling = ceiling(op).unwrap_or(facts.ceiling);
         }
         self
+    }
+
+    pub fn reaching(self, places: impl Fn(&str) -> Option<Listed>) -> Phrases {
+        let ops = self.facts.keys();
+        let places = ops
+            .filter_map(|op| Some((op.clone(), places(op)?)))
+            .collect();
+        Phrases { places, ..self }
+    }
+
+    pub fn refuses(&self, written: &WrittenDestination) -> Option<String> {
+        let WrittenDestination {
+            op,
+            parameter,
+            address,
+            ..
+        } = written;
+        let places = self.places(op, parameter)?;
+        let refused = !goes_to(parameter, places, address);
+        refused.then(|| not_admitted(node_of(op), op, parameter, address))
+    }
+
+    pub(crate) fn places(&self, op: &str, hole: &str) -> Option<&[String]> {
+        self.places.get(op)?.get(hole).map(Vec::as_slice)
     }
 
     pub fn with_parts(self, parts: Parts) -> Phrases {

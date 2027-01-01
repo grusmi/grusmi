@@ -1,5 +1,6 @@
 [nodes.notion]
 confidential = true
+settings = { site = "mcp.notion.com" }
 
 [[nodes.notion.ops]]
 name = "search"

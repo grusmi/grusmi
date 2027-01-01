@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use grusmi_abi::destinations::{admits, is_address, listed, reaches_a_host};
+use grusmi_abi::destinations::{Listed, goes_to, listed_places, not_admitted, reaches_a_host};
 use grusmi_abi::device::{OpClass, OpSpec, name_in};
 use grusmi_abi::exe::lists_a_folder;
 use grusmi_abi::operations::Offer;
@@ -32,7 +32,7 @@ pub(crate) struct Entry {
     images: bool,
     ceiling: Confidentiality,
     may_commit: bool,
-    admitted: BTreeMap<String, Vec<String>>,
+    places: Listed,
 }
 
 impl Entry {
@@ -44,9 +44,24 @@ impl Entry {
         reaches_a_host(&self.spec.destinations)
     }
 
+    fn offered(&self) -> Offered {
+        Offered {
+            spec: self.spec.clone(),
+            ceiling: self.ceiling,
+            places: self.places.clone(),
+        }
+    }
+
     pub(crate) fn refused_target(&self, arguments: &Value, resolved: Option<&str>) -> String {
         refused_target(&self.spec.name, self.reaches_a_host(), arguments, resolved)
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Offered {
+    pub spec: OpSpec,
+    pub ceiling: Confidentiality,
+    pub places: Listed,
 }
 
 #[derive(Clone, Copy)]
@@ -113,7 +128,7 @@ impl DeviceTable {
                     images,
                     ceiling,
                     may_commit: false,
-                    admitted: BTreeMap::new(),
+                    places: Listed::new(),
                 },
             );
         }
@@ -193,31 +208,25 @@ impl DeviceTable {
 
     pub fn limit_destinations(&mut self, node: &str, settings: &BTreeMap<String, String>) {
         for entry in self.ops.values_mut().filter(|entry| entry.node == node) {
-            let addresses = entry
-                .spec
-                .destinations
-                .iter()
-                .filter(|name| is_address(name));
-            let sends = entry.spec.class == OpClass::Emit;
-            entry.admitted = addresses
-                .filter_map(|name| {
-                    let admitted = settings.get(name).map(|setting| listed(setting));
-                    let admitted = admitted.or_else(|| sends.then(Vec::new))?;
-                    Some((name.clone(), admitted))
-                })
-                .collect();
+            entry.places = listed_places(&entry.driver_name, &entry.spec, settings);
         }
+    }
+
+    pub fn offered(&self) -> Vec<Offered> {
+        self.ops.values().map(Entry::offered).collect()
+    }
+
+    pub fn offered_by(&self, node: &str) -> Vec<Offered> {
+        let entries = self.ops.values().filter(|entry| entry.node == node);
+        entries.map(Entry::offered).collect()
     }
 
     pub fn refuses_destination(&self, op: &str, parameter: &str, address: &str) -> Option<String> {
         let entry = self.ops.get(op)?;
-        if admits(entry.admitted.get(parameter)?, address) {
+        if goes_to(parameter, entry.places.get(parameter)?, address) {
             return None;
         }
-        Some(format!(
-            "the node `{}` does not admit {address} for `{op}`: its operator can add it to the setting `{parameter}`",
-            entry.node
-        ))
+        Some(not_admitted(&entry.node, op, parameter, address))
     }
 
     pub fn knows(&self, op: &str) -> bool {

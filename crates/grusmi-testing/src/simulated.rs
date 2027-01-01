@@ -8,10 +8,8 @@ use grusmi_devices::SCOPE_FLAG;
 use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, Driver, DriverError};
 use serde_json::{Map, Value, json};
 
-use crate::casefile::{DriverAnswer, NodeOp, NodeSection};
+use crate::casefile::{DRIVER, DriverAnswer, NodeOp, NodeSection};
 use crate::check::DAEMON_PREFIXES;
-
-const DRIVER: &str = "case";
 
 fn holes(phrase: &str) -> impl Iterator<Item = &str> {
     phrase
@@ -87,6 +85,7 @@ pub(crate) fn manifest(node: &str, section: &NodeSection) -> Result<Manifest, St
             return Err(format!("the operation `{}` is written twice", op.name));
         }
     }
+    section.check_settings(node, &ops)?;
     let manifest = Manifest {
         driver: DRIVER.to_owned(),
         version: 1,

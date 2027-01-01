@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use grusmi_abi::copies::COPY_NODE;
+use grusmi_abi::destinations::HOSTS;
 use grusmi_abi::exe::Scope;
 use grusmi_abi::{Confidentiality, Executable};
 use grusmi_devices::{
@@ -60,10 +61,10 @@ fn host_entry(url: &Url) -> Option<String> {
     })
 }
 
-fn http_driver(
+fn answers_and_hosts(
     executable: &Executable,
     answers: &[HttpAnswer],
-) -> Result<(HttpDriver, Arc<Answers>), String> {
+) -> Result<(Arc<Answers>, BTreeSet<String>), String> {
     let mut hosts: BTreeSet<String> = executable
         .can
         .iter()
@@ -88,8 +89,7 @@ fn http_driver(
         pages,
         ..Answers::default()
     });
-    let driver = HttpDriver::with_fetch(hosts.iter().map(String::as_str), answers.clone())?;
-    Ok((driver, answers))
+    Ok((answers, hosts))
 }
 
 fn write_file(root: &Path, path: &str, content: &[u8]) -> Result<(), String> {
@@ -139,12 +139,17 @@ impl Bench {
             table.let_commit(node, &driver.commits())?;
             simulated.push(driver);
         }
-        let (http, answers) = http_driver(executable, &case.http)?;
-        let http: Arc<dyn DeviceDriver> = Arc::new(http);
+        let (answers, hosts) = answers_and_hosts(executable, &case.http)?;
         for node in sites(nodes) {
             let section = nodes.get(node).filter(|section| section.reaches_sites());
             let ceiling = section.map_or(Confidentiality::Public, NodeSection::confidentiality);
-            let driver = InNode::new(node, Arc::clone(&http))?;
+            let listed = section.and_then(|section| section.settings.get(HOSTS));
+            let listed = listed.map(|hosts| hosts.split(',').collect());
+            let hosts: Vec<&str> =
+                listed.unwrap_or_else(|| hosts.iter().map(String::as_str).collect());
+            let http: Arc<dyn DeviceDriver> =
+                Arc::new(HttpDriver::with_fetch(hosts, answers.clone())?);
+            let driver = InNode::new(node, http)?;
             table.register_as(node, Arc::new(driver), ceiling)?;
         }
         let commands = Arc::new(CommandAnswers::new(&executable.commands, &case.commands));

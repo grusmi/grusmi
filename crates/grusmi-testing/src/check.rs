@@ -3,6 +3,7 @@ use std::path::Path;
 
 use grusmi_abi::command::{Command, RUN_NODE, command_of, operation};
 use grusmi_abi::copies::COPY_NODE;
+use grusmi_abi::destinations::{Listed, written_destinations};
 use grusmi_abi::device::{OpSpec, name_in};
 use grusmi_abi::exe::{is_file_op, valid_file_prefix};
 use grusmi_abi::flows::{leaks, node_of};
@@ -61,6 +62,15 @@ impl Problem {
         }
     }
 
+    pub(crate) fn at(executable: &Executable, line: u32, message: String) -> Problem {
+        let found = executable.line_table.find(line);
+        let (file, line) = found.map_or((None, line), |(file, line)| (Some(file), line));
+        Problem {
+            file: file.map(str::to_owned),
+            ..Problem::of_program(Some(line), message)
+        }
+    }
+
     pub(crate) fn of_file(case: Option<&str>, message: String) -> Problem {
         Problem {
             origin: Origin::CaseFile,
@@ -93,7 +103,11 @@ fn site_ops(nodes: &Nodes) -> Result<Vec<OpSpec>, String> {
         if node != HTTP_DRIVER {
             check_name(node)?;
         }
-        ops.extend(http_manifest().in_node(node)?.ops);
+        let of_the_site = http_manifest().in_node(node)?.ops;
+        if let Some(section) = nodes.get(node) {
+            section.check_settings(node, &of_the_site)?;
+        }
+        ops.extend(of_the_site);
     }
     Ok(ops)
 }
@@ -105,7 +119,16 @@ pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
             .get(node_of(op))
             .map(NodeSection::confidentiality)
     };
-    Ok(Phrases::new(&operations(file)?)?.limited(level_of))
+    let ops = operations(file)?;
+    Ok(Phrases::new(&ops)?
+        .limited(level_of)
+        .reaching(|op| places_of(file?, &ops, op)))
+}
+
+pub(crate) fn places_of(file: &CaseFile, ops: &[OpSpec], op: &str) -> Option<Listed> {
+    let spec = ops.iter().find(|spec| spec.name == op)?;
+    let section = file.nodes.get(node_of(op))?;
+    Some(section.places(spec))
 }
 
 pub(crate) fn operations(file: Option<&CaseFile>) -> Result<Vec<OpSpec>, String> {
@@ -128,6 +151,8 @@ pub(crate) fn operations(file: Option<&CaseFile>) -> Result<Vec<OpSpec>, String>
             simulated.extend(manifest(node, section)?.ops);
         } else if section.reaches_sites() {
             nodes.remove(node.as_str());
+        } else {
+            section.check_settings(node, &[])?;
         }
     }
     nodes.retain(|node| valid_file_prefix(node) && !DAEMON_PREFIXES.contains(node));
@@ -169,6 +194,7 @@ pub(crate) fn check_sources(compile: Compile<'_>, file: Option<&CaseFile>) -> Ve
         Err(error) => vec![Problem::of_source(error)],
         Ok(executable) => {
             let mut problems = check_program(&executable, nodes);
+            problems.extend(refused_places(&executable, &phrases));
             problems.extend(
                 leaks(&executable, &|op| phrases.facts(op))
                     .into_iter()
@@ -181,6 +207,15 @@ pub(crate) fn check_sources(compile: Compile<'_>, file: Option<&CaseFile>) -> Ve
             problems
         }
     }
+}
+
+fn refused_places(executable: &Executable, phrases: &Phrases) -> Vec<Problem> {
+    let written = written_destinations(executable, &|op| phrases.facts(op));
+    let refused = written.iter().filter_map(|written| {
+        let refusal = phrases.refuses(written)?;
+        Some(Problem::at(executable, written.line, refusal))
+    });
+    refused.collect()
 }
 
 fn check_program(executable: &Executable, nodes: &Nodes) -> Vec<Problem> {

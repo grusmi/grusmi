@@ -61,6 +61,7 @@ A case also says what a site, a command and a person answer, only if its program
 
   [nodes.metrics]                          # once, if the node of the site is not `http`
   driver = \"http\"
+  settings = { hosts = \"api.example.com\" } # where it goes; without it, anywhere
 
   [[case.command]]                         # what a command answers, in order
   name = \"compare\"                         # declared once with [commands.compare]
@@ -77,7 +78,9 @@ what a step does not have is blocked, and `blocked` names it.
 The images of a node go in `[case.images.fs]`, each one in base64.
 
 A driver of your own is simulated: the file says its operations and each case, what they
-answer. The answers of an operation are used in order, one per call.
+answer. The answers of an operation are used in order, one per call. When a line writes
+where it goes, `settings = { site = \"docs.example\" }` in its node says which places it
+has, with the key of the real node, and the line finds its node by them as in the daemon.
 
   [nodes.game]                             # confidential = false makes it public
   [[nodes.game.ops]]

@@ -294,6 +294,7 @@ fn a_node_is_also_written_as_the_simulated_one_of_a_file_of_cases() {
         .insert("confidential".to_owned(), "false".to_owned());
     let expected = r#"[nodes.docs]
 confidential = false
+settings = { site = "learn.example.com" }
 
 [[nodes.docs.ops]]
 name = "docs_search"

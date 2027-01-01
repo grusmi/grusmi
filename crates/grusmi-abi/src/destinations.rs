@@ -1,9 +1,14 @@
 use std::collections::BTreeMap;
 
+use crate::device::{OpClass, OpSpec};
 use crate::exe::{Capability, Executable, Piece, Scope, Step};
 use crate::flows::OpFacts;
+use crate::network::{HTTP_DRIVER, ListedHost, host_of};
+
+pub type Listed = BTreeMap<String, Vec<String>>;
 
 const URL: &str = "url";
+pub const HOSTS: &str = "hosts";
 pub(crate) const PLACES: [&str; 2] = ["path", URL];
 
 const LONGEST_NAME: usize = 64;
@@ -79,6 +84,43 @@ pub fn canonical(address: &str) -> String {
 pub fn admits(list: &[String], address: &str) -> bool {
     let address = canonical(address);
     list.iter().any(|known| canonical(known) == address)
+}
+
+pub fn setting_of(parameter: &str) -> &str {
+    if parameter == URL { HOSTS } else { parameter }
+}
+
+pub fn not_admitted(node: &str, op: &str, parameter: &str, address: &str) -> String {
+    format!(
+        "the node `{node}` does not admit {address} for `{op}`: its operator can add it to the setting `{}`",
+        setting_of(parameter)
+    )
+}
+
+pub fn goes_to(parameter: &str, places: &[String], written: &str) -> bool {
+    if parameter != URL {
+        return admits(places, written);
+    }
+    host_of(written).is_none_or(|(host, port)| {
+        let mut listed = places
+            .iter()
+            .filter_map(|place| ListedHost::parse(place).ok());
+        listed.any(|listed| listed.admits(&host, port))
+    })
+}
+
+pub fn listed_places(driver: &str, spec: &OpSpec, settings: &BTreeMap<String, String>) -> Listed {
+    let limits = |name: &&String| is_address(name) || (*name == URL && driver == HTTP_DRIVER);
+    let places_of = |name: &String| {
+        let setting = settings
+            .get(setting_of(name))
+            .map(|setting| listed(setting));
+        let sends = is_address(name) && spec.class == OpClass::Emit;
+        let places = setting.or_else(|| sends.then(Vec::new))?;
+        Some((name.clone(), places))
+    };
+    let destinations = spec.destinations.iter().filter(limits);
+    destinations.filter_map(places_of).collect()
 }
 
 fn whole_text(pieces: &[Piece]) -> Option<&str> {

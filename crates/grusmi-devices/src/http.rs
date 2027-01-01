@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use grusmi_abi::device::{DriverClass, Manifest, OpClass, OpSpec};
 use grusmi_abi::exe::Scope;
-use grusmi_abi::network::{Host, split_authority};
+use grusmi_abi::network::{Host, ListedHost};
 use grusmi_abi::{Confidentiality, LARGEST_IMAGE};
 use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, Driver, DriverError, IMAGES_FLAG};
 use http::StatusCode;
@@ -12,7 +12,6 @@ use url::Url;
 use crate::table::{SCOPE_FLAG, SOURCE_LIMIT, whole_text};
 
 const GET: &str = "http.get";
-const DEFAULT_PORTS: [u16; 2] = [80, 443];
 
 fn permanent(reason: impl Into<String>) -> DriverError {
     DriverError::Permanent {
@@ -24,28 +23,6 @@ fn refused(target: impl Into<String>) -> DriverError {
     DriverError::OutOfScope {
         op: GET.to_owned(),
         target: target.into(),
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Allowed {
-    host: Host,
-    port: Option<u16>,
-}
-
-impl Allowed {
-    fn parse(entry: &str) -> Result<Allowed, String> {
-        let entry = entry.trim();
-        let (host, port) =
-            split_authority(entry).map_err(|reason| format!("allowed host {entry:?}: {reason}"))?;
-        Ok(Allowed { host, port })
-    }
-
-    fn admits_port(&self, port: u16) -> bool {
-        match self.port {
-            Some(allowed) => allowed == port,
-            None => DEFAULT_PORTS.contains(&port),
-        }
     }
 }
 
@@ -69,7 +46,7 @@ fn parse(arguments: &Value) -> Result<Url, DriverError> {
     Ok(url)
 }
 
-fn admit(arguments: &Value, scope: &[Scope], hosts: &[Allowed]) -> Result<Url, DriverError> {
+fn admit(arguments: &Value, scope: &[Scope], hosts: &[ListedHost]) -> Result<Url, DriverError> {
     let url = parse(arguments)?;
     let host = url
         .host_str()
@@ -82,18 +59,16 @@ fn admit(arguments: &Value, scope: &[Scope], hosts: &[Allowed]) -> Result<Url, D
     if !in_scope {
         return Err(refused(host));
     }
-    let destination = Host::parse(&host).ok();
-    let mut listed = hosts
-        .iter()
-        .filter(|allowed| Some(&allowed.host) == destination.as_ref())
-        .peekable();
-    if listed.peek().is_none() {
+    let Some(destination) = Host::parse(&host)
+        .ok()
+        .filter(|destination| hosts.iter().any(|listed| listed.host == *destination))
+    else {
         return Err(refused(host));
-    }
+    };
     let port = url
         .port_or_known_default()
         .ok_or_else(|| permanent("invalid url: it has no port"))?;
-    if !listed.any(|allowed| allowed.admits_port(port)) {
+    if !hosts.iter().any(|listed| listed.admits(&destination, port)) {
         return Err(refused(format!("{host}:{port}")));
     }
     Ok(url)
@@ -118,7 +93,7 @@ impl Fetch for Offline {
 }
 
 pub struct HttpDriver {
-    hosts: Vec<Allowed>,
+    hosts: Vec<ListedHost>,
     fetch: Arc<dyn Fetch>,
 }
 
@@ -131,8 +106,8 @@ impl HttpDriver {
     ) -> Result<HttpDriver, String> {
         let hosts = hosts
             .into_iter()
-            .map(Allowed::parse)
-            .collect::<Result<Vec<Allowed>, String>>()?;
+            .map(ListedHost::parse)
+            .collect::<Result<Vec<ListedHost>, String>>()?;
         Ok(HttpDriver { hosts, fetch })
     }
 

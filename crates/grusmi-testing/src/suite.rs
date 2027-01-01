@@ -1,8 +1,11 @@
 use grusmi_abi::device::{OpSpec, name_in};
+use grusmi_abi::flows::node_of;
 use grusmi_lang::{Compiler, PartFacts, Parts, Phrases, compile, compile_part, describe_part};
 
 use crate::casefile::CaseFile;
-use crate::check::{Compile, Origin, Problem, check_sources, commands, operations, phrases};
+use crate::check::{
+    Compile, Origin, Problem, check_sources, commands, operations, phrases, places_of,
+};
 use crate::harness::{StepBlock, run_case};
 use crate::steps::{StepRef, steps};
 use crate::verdict::{Mismatch, judge};
@@ -83,8 +86,12 @@ pub struct PartUse {
     pub names: Vec<String>,
 }
 
+fn another(node: &str) -> String {
+    format!("{node}_")
+}
+
 fn in_another_node(ops: &[OpSpec], node: &str) -> Vec<OpSpec> {
-    let another = format!("{node}_");
+    let another = another(node);
     let renamed = ops.iter().map(|op| match op.node() == node {
         true => OpSpec {
             name: name_in(&another, &op.name),
@@ -102,7 +109,11 @@ pub fn part_use(name: &str, source: &str, cases: &str) -> Result<PartUse, String
     let ops = operations(Some(&file))?;
     let mut names = Vec::new();
     for node in &facts.nodes {
-        let phrases = Phrases::new(&in_another_node(&ops, node))?;
+        let phrases = Phrases::new(&in_another_node(&ops, node))?.reaching(|op| {
+            let is_renamed = node_of(op) == another(node);
+            let known = is_renamed.then(|| name_in(node, op));
+            places_of(&file, &ops, known.as_deref().unwrap_or(op))
+        });
         if describe_part(name, source, &phrases).is_err() {
             names.push(node.clone());
         }

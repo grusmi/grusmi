@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use grusmi_abi::Confidentiality;
 use grusmi_abi::destinations::{
-    WrittenDestination, addressee, admits, canonical, email, listed, written_destinations,
+    Listed, WrittenDestination, addressee, admits, canonical, email, goes_to, listed,
+    listed_places, setting_of, written_destinations,
 };
-use grusmi_abi::device::OpClass;
+use grusmi_abi::device::{OpClass, OpSpec};
 use grusmi_abi::exe::{Executable, Limits, Piece, Scope, Step};
 use grusmi_abi::flows::OpFacts;
 use grusmi_abi::{EXE_FORMAT, Loop, Over, Schema};
@@ -281,4 +282,65 @@ fn a_destination_keeps_its_domain_in_lowercase_wherever_it_is_written() {
     assert_eq!(scope, Scope::Address("a@x.com".to_owned()));
     let read: Scope = serde_json::from_str(r#"{"address":"a@X.com"}"#).unwrap();
     assert_eq!(read, scope);
+}
+
+#[test]
+fn a_place_is_compared_with_the_rule_of_its_parameter() {
+    let list =
+        |places: &[&str]| -> Vec<String> { places.iter().map(ToString::to_string).collect() };
+    let sites = list(&["metrics.example.com", "10.0.0.7:8080", "not a host"]);
+    for (url, goes) in [
+        ("https://metrics.example.com/a", true),
+        ("http://METRICS.example.com", true),
+        ("https://metrics.example.com:8443/a", false),
+        ("http://10.0.0.7:8080/a?b", true),
+        ("http://10.0.0.7/a", false),
+        ("https://metrics.example.com.evil.example/", false),
+        ("https://other.example/metrics.example.com", false),
+    ] {
+        assert_eq!(goes_to("url", &sites, url), goes, "{url}");
+    }
+    let people = list(&["ana@Example.com"]);
+    assert!(goes_to("to", &people, "ana@example.com"));
+    assert!(!goes_to("to", &people, "eva@example.com"));
+    assert_eq!((setting_of("url"), setting_of("to")), ("hosts", "to"));
+}
+
+#[test]
+fn the_places_of_an_operation_come_from_the_settings_of_its_node() {
+    let spec = |class: OpClass, destination: &str| OpSpec {
+        name: "node.act".to_owned(),
+        description: String::new(),
+        parameters: serde_json::json!({}),
+        confidentiality: Confidentiality::Public,
+        exports: true,
+        effects: class != OpClass::Observe,
+        class,
+        mode: None,
+        destinations: vec![destination.to_owned()],
+        phrases: Vec::new(),
+        returns: None,
+    };
+    let settings = [("site", "a.example, b.example"), ("hosts", "c.example")]
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .into();
+    let places = |driver: &str, class: OpClass, destination: &str| {
+        listed_places(driver, &spec(class, destination), &settings)
+    };
+    let only = |name: &str, places: &[&str]| {
+        let places = places.iter().map(ToString::to_string).collect();
+        Listed::from([(name.to_owned(), places)])
+    };
+    assert_eq!(
+        places("mcp", OpClass::Observe, "site"),
+        only("site", &["a.example", "b.example"])
+    );
+    assert_eq!(
+        places("http", OpClass::Observe, "url"),
+        only("url", &["c.example"])
+    );
+    assert_eq!(places("mine", OpClass::Observe, "url"), Listed::new());
+    assert_eq!(places("mcp", OpClass::Observe, "repo"), Listed::new());
+    assert_eq!(places("mail", OpClass::Emit, "to"), only("to", &[]));
+    assert_eq!(places("files", OpClass::Change, "path"), Listed::new());
 }

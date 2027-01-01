@@ -36,7 +36,7 @@ use grusmi_abi::{
 };
 use grusmi_core::process::{Life, ProcessInfo};
 use grusmi_core::{Registry, ToolInfo};
-use grusmi_devices::Copies;
+use grusmi_devices::{Copies, Offered};
 use grusmi_driver::Launcher;
 use grusmi_hal::BoxFuture;
 use grusmi_lang::{Compiler, Parts, Phrases};
@@ -653,12 +653,12 @@ fn turned_confidential(before: &Duty, after: &Duty) -> BTreeSet<String> {
 struct Unplaced {
     reason: String,
     duty: Option<Duty>,
-    offer: Vec<OpSpec>,
+    offer: Vec<Offered>,
 }
 
 struct Changing {
-    before: Vec<OpSpec>,
-    after: Vec<OpSpec>,
+    before: Vec<Offered>,
+    after: Vec<Offered>,
 }
 
 impl Changing {
@@ -666,7 +666,7 @@ impl Changing {
         self.before
             .iter()
             .chain(&self.after)
-            .any(|spec| spec.name == op)
+            .any(|offered| offered.spec.name == op)
     }
 }
 
@@ -817,9 +817,9 @@ impl Linked {
         Ok(())
     }
 
-    fn offer_of(&self, node: &NodeManifest) -> Vec<OpSpec> {
+    fn offer_of(&self, node: &NodeManifest) -> Vec<Offered> {
         build_devices(std::slice::from_ref(node), &self.external)
-            .map(|table| table.specs_of(&node.name))
+            .map(|table| table.offered_by(&node.name))
             .unwrap_or_default()
     }
 
@@ -2462,9 +2462,9 @@ impl Daemon {
         parts: &Parts,
         phrases: &Phrases,
     ) -> Result<(), RpcError> {
-        let Some(first) = self.changing.keys().next() else {
+        if self.changing.is_empty() {
             return Ok(());
-        };
+        }
         let compiled = (self.compiler)(source, phrases);
         if let Some(node) = compiled.as_ref().ok().and_then(|it| self.changing_node(it)) {
             return Err(rejected(is_changing(node)));
@@ -2473,20 +2473,24 @@ impl Daemon {
             |node: &Changing| node.before.clone(),
             |node: &Changing| node.after.clone(),
         ] {
-            let changing: Vec<OpSpec> = self.changing.values().flat_map(offer).collect();
-            let specs = self.engine.devices().specs().chain(&changing);
-            let Ok(phrases) = Phrases::new(specs) else {
+            let differs = |changing: Vec<Offered>| {
+                let phrases = self.phrases_with(changing).ok()?.with_parts(parts.clone());
+                let compiled_then = (self.compiler)(source, &phrases);
+                (compiled_then != compiled).then_some(compiled_then)
+            };
+            let all = self.changing.values().flat_map(offer).collect();
+            let Some(compiled_then) = differs(all) else {
                 continue;
             };
-            let phrases = phrases
-                .with_nodes(self.registry.node_names())
-                .with_parts(parts.clone());
-            let with_the_node = (self.compiler)(source, &phrases);
-            if with_the_node != compiled {
-                let used = with_the_node.as_ref().ok();
-                let node = used.and_then(|it| self.changing_node(it));
-                return Err(rejected(is_changing(node.unwrap_or(first))));
-            }
+            let used = compiled_then.as_ref().ok();
+            let used = used.and_then(|it| self.changing_node(it));
+            let alone = || {
+                let mut nodes = self.changing.iter();
+                nodes.find(|(_, node)| differs(offer(node)).is_some())
+            };
+            let any = || self.changing.iter().next();
+            let node = used.or_else(|| alone().or_else(any).map(|(name, _)| name.as_str()));
+            return Err(rejected(is_changing(node.unwrap_or_default())));
         }
         Ok(())
     }
@@ -2500,11 +2504,17 @@ impl Daemon {
     }
 
     fn phrases(&self) -> Result<Phrases, RpcError> {
-        let devices = self.engine.devices();
-        Phrases::new(devices.specs())
-            .map(|phrases| phrases.limited(|op| devices.ceiling_of(op)))
-            .map(|phrases| phrases.with_nodes(self.registry.node_names()))
-            .map_err(rejected)
+        self.phrases_with(Vec::new()).map_err(rejected)
+    }
+
+    fn phrases_with(&self, changing: Vec<Offered>) -> Result<Phrases, String> {
+        let offered = [self.engine.devices().offered(), changing].concat();
+        let known = |op: &str| offered.iter().find(|offered| offered.spec.name == op);
+        let phrases = Phrases::new(offered.iter().map(|offered| &offered.spec))?
+            .limited(|op| known(op).map(|offered| offered.ceiling))
+            .reaching(|op| known(op).map(|offered| offered.places.clone()))
+            .with_nodes(self.registry.node_names());
+        Ok(phrases)
     }
 
     fn facts(&self, op: &str) -> Option<OpFacts> {
@@ -2920,7 +2930,7 @@ impl Daemon {
                         "the node waits for the running jobs: {reason}"
                     );
                     let before = earlier.remove(&node.name).map_or_else(
-                        || self.engine.devices().specs_of(&node.name),
+                        || self.engine.devices().offered_by(&node.name),
                         |known| known.before,
                     );
                     let changing = Changing {

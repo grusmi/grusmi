@@ -48,7 +48,7 @@ async fn a_program_that_writes_to_someone_the_node_does_not_admit_is_not_install
     );
     let refusal = RpcError::new(
         REJECTED,
-        "line 4: the node `mail` does not admit eva@example.com for `mail.send`: its operator can add it to the setting `to`",
+        "line 4: mail does not go to eva@example.com, only to team@example.com and ana@Example.com: write one of those places, or its operator can add eva@example.com to its setting `to`",
     );
     let calls = [
         Call::ProgramCheck {
