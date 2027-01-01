@@ -1,5 +1,5 @@
 ---
-source: '53475349bb82'
+source: '5c9b27bbcfd4'
 title: Configuración
 description: Cada sección de daemon.toml, con sus valores por defecto.
 ---
@@ -28,6 +28,7 @@ Este archivo pasa esa revisión. Copia solo lo que necesites: casi todo tiene un
 | `max_confidentiality` | `public` o `confidential`. Obligatorio |
 | `settings` | Lo que necesita el driver. Cada valor es un texto entre comillas |
 | `secrets` | Nombres de los secretos que recibe |
+| `session` | Solo en `mcp`: la [sesión](/es/guides/mcp-sessions/) que usa como clave, en lugar de un secreto |
 | `network` | Direcciones a las que puede llegar, como `host[:puerto][/private]`. Si está vacío, salen de sus ajustes |
 | `paths` | Archivos de la máquina que puede leer, como un certificado |
 | `commit` | Operaciones que no se pueden deshacer y que tú permites, con el nombre de este nodo: `work.erase` |
@@ -47,7 +48,7 @@ Un nodo de `mcp` declara además sus operaciones, en `[[ops]]`. Cada clave está
 
 ### `[box]`
 
-Solo en un nodo de `mcp`, para [un servidor local](/es/guides/mcp-local/). Ocupa el lugar de `url`, `headers`, `ca_file`, `secrets` y `network`.
+Solo en un nodo de `mcp`, para [un servidor local](/es/guides/mcp-local/). Ocupa el lugar de `url`, `headers`, `ca_file`, `secrets`, `session` y `network`.
 
 | Clave | Por defecto | Qué es |
 |---|---|---|

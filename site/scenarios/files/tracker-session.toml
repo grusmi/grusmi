@@ -1,0 +1,39 @@
+name = "tracker"
+driver = "mcp"
+class = "device"
+max_confidentiality = "public"
+network = ["localhost:8443/private"]
+paths = ["/home/you/office.pem"]
+session = "tracker"
+
+[settings]
+ca_file = "/home/you/office.pem"
+confidential = "false"
+repo = "acme/shop"
+url = "https://localhost:8443/mcp"
+
+[[ops]]
+name = "search"
+tool = "search_issues"
+class = "observe"
+mode = "search"
+phrase = "Look up {query} in the issues of {repo}"
+to = "repo"
+split = { repo = "{owner}/{name}" }
+arguments = { owner = "{owner}", query = "{query}", repo = "{name}" }
+hints = ["read_only"]
+fingerprint = "sha256:b0cc00a2e4b728a78c2a7db4419014712212699160ba301c8b64e6ac99e97408"
+text_fingerprint = "sha256:3b5427cf2bd53bfd8bc9a3aae20e08beb45b9b016d493bc03e63119ee5a1243c"
+
+[[ops]]
+name = "comment"
+tool = "add_comment"
+class = "emit"
+mode = "comment"
+phrase = "Comment {body} on issue {number} of {repo}"
+to = "repo"
+split = { repo = "{owner}/{name}" }
+arguments = { body = "{body}", number = "{number}", owner = "{owner}", repo = "{name}" }
+hints = ["additive"]
+fingerprint = "sha256:132c2bc671cbb8fb2961e029e40dd606016a966aaa12dbb13abe16af98526b31"
+text_fingerprint = "sha256:01b05eb4fabb148b011ba5c2048c52578810760cabcff15a21d16a9a137b41b8"

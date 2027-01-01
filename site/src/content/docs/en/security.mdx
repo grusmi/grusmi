@@ -49,6 +49,13 @@ A [local server](/guides/mcp-local/) also runs in a Podman container, one for ea
 - **The image is fixed by its id.** It is never downloaded, and listing its tools for the first time needs a person, because that runs it.
 - **The daemon only moves its bytes.** What the server writes is read by the bridge, which is isolated like any driver. Each job has its own bridge.
 
+A server that [asks for your account](/guides/mcp-sessions/) uses a session, not a key that you write:
+
+- **Only a person signs in**, in a terminal, after seeing where it goes, with which permissions and under which name. `%ctl% mcp` does not offer it to an agent.
+- **The keys never reach** a program, a model, the log or the screen. The bridge of the node receives only the one of the moment, and an isolated process that lives for one question renews it at the addresses that you accepted.
+- **The account is part of what you approve.** With another one, or with more permissions, the node and its programs stop until you approve them.
+- **The answer of the browser is heard only on your machine**, once, and only if it has the value of this attempt. The code that it brings is useless without a second part that only the daemon has.
+
 ## What it does not protect you from
 
 - **A hidden order in a text.** It can spoil a summary or tip a decision. In a test with 72 combinations, a 4B model repeated hidden orders in 9. The damage stays inside what the line may touch.
@@ -62,7 +69,8 @@ A [local server](/guides/mcp-local/) also runs in a Podman container, one for ea
 - **A secret that changes behind its name.** An approval keeps the name of a secret, not its value. If you put the key of another account in the same file, no program asks again. For some services the key is the account. Give the new key a new name.
 - **A new node without rules.** A rule of `[profiles]` names an operation, such as `work.send`. A node that you add later has its own names and no rule covers it: only your approval stops it.
 - **A package that nobody reviewed.** `%ctl% add` checks that you receive what was published and, on GitHub, from which account. It does not know whether the author is honest or whether someone got into their account.
-- **Whoever reads your disk.** The log and the files of each job have your data, unencrypted.
+- **Whoever reads your disk.** The log and the files of each job have your data, unencrypted. So are the keys of your sessions.
+- **A server that lies about the account.** The name and the permissions that a session shows are what the server itself says.
 - **Approving without reading.**
 
 ## Report a problem

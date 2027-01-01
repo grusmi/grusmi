@@ -1,0 +1,191 @@
+---
+source: '55ef61ec1a2c'
+title: Iniciar sesión en un servidor MCP
+description: Usa un servidor que pide tu cuenta, como Notion o Slack, sin dar sus claves a ningún programa ni modelo.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+Algunos servidores no aceptan una clave. Piden que una persona inicie sesión con el navegador, y dan claves que duran unas horas. %name% lo guarda como una **sesión**: una pieza aparte, con nombre, que usan uno o varios nodos.
+
+:::note
+Esto solo se ha usado con un servidor de prueba local. Con Notion y Slack solo se ha probado el primer paso, hasta `Go on?`: nadie ha entrado todavía. Lo que depende de ellos está marcado abajo como no comprobado.
+:::
+
+Lee antes [Usar un servidor MCP](/es/guides/mcp/). Esta página solo cuenta qué cambia cuando el servidor pide una cuenta.
+
+## 1. Inicia sesión
+
+Solo puede hacerlo una persona, en una terminal. `%ctl% mcp` no se lo ofrece a un agente.
+
+<Terminal from="mcp-sessions/start" />
+
+Esta salida es la de un servidor de prueba en la misma máquina. Por eso lleva `--ca-file` y por eso pregunta primero por una dirección de tu propia red. Para un servidor público basta con la dirección.
+
+Antes de abrir el navegador ves cuatro cosas:
+
+| Línea | Qué comprobar |
+|---|---|
+| `sign in at` | A dónde va tu navegador. Tiene que ser el servicio que conoces |
+| `keys from` | Dónde se piden y se renuevan las claves |
+| `permissions` | Qué le dejas hacer |
+| `as client` | Con qué nombre se presenta %name% allí |
+
+Esas direcciones las elige el servidor. Quedan fijadas en la sesión, y para renovarla no se usa ninguna otra. Si alguna cambia, al entrar otra vez se muestra la diferencia.
+
+### Con el navegador en otro equipo
+
+Abre la dirección allí. Cuando aceptes, ese navegador irá a `localhost` y su última página no cargará: es lo esperado. Copia la dirección completa de esa página y pégala en la terminal. Lleva un código que sirve una vez, y solo para este inicio de sesión.
+
+Si usas SSH, también sirve `ssh -L 47631:localhost:47631`. Los puertos son 47631, 47632 y 47633, y se usa el primero que esté libre.
+
+### Pide menos
+
+- Si el servidor dice qué permisos necesita, se piden esos.
+- Si no lo dice, %name% enumera los que ofrece y se detiene. Elige con `--scope`.
+- Si más adelante una herramienta necesita otro, su línea falla y lo nombra. Agrégalo con `%ctl% session start <nombre> --add-scope <permiso>`. Nada se agrega solo.
+- Si el servidor da más de lo que pediste, no se guarda nada.
+
+## 2. Úsala en un nodo
+
+El borrador acepta `--session` donde aceptaría `--secret`:
+
+```sh
+%ctl% node draft tracker --mcp https://localhost:8443/mcp --session tracker
+```
+
+En el archivo es una línea, `session = "tracker"`. La aprobación te dice con qué cuenta:
+
+<Terminal from="mcp-sessions/node" />
+
+Los programas no cambian. No distinguen un nodo con sesión de otro:
+
+<Terminal from="mcp-sessions/run" />
+
+Una sesión solo va a su servidor. Un nodo con otra dirección se rechaza.
+
+## Cuando cambia la cuenta
+
+La cuenta, el servidor que la da y sus permisos forman parte de lo que apruebas. Si entras otra vez con la misma cuenta, nada pregunta. Con otra:
+
+<Terminal from="mcp-sessions/other" />
+
+El nodo se detiene, y también sus programas, hasta que los apruebes:
+
+<Terminal from="mcp-sessions/stopped" />
+
+Si el servidor no dice qué cuenta es, cada vez que entras cuenta como una nueva.
+
+## Cuando termina
+
+%name% renueva la sesión por su cuenta, unos minutos antes de que venza su clave. Termina cuando el servidor deja de aceptarla, cuando cambia de cuenta o suma permisos sin ti, o cuando dos renovaciones seguidas se quedan sin respuesta.
+
+<Terminal from="mcp-sessions/ended" />
+
+La línea falla antes de enviar nada. A partir de ahí, un programa que usa ese nodo no arranca, así que no gasta modelo. Un horario anota la ejecución como fallida, con la razón, y sigue a su próxima hora: no te espera.
+
+`%ctl% inbox` lo dice una vez, no una por cada trabajo:
+
+<Terminal from="mcp-sessions/inbox" />
+
+El daemon prueba una vez al día las sesiones que usan tus horarios. Así te enteras antes de las 3 de la mañana.
+
+Mira las que tienes con `%ctl% session list` y `%ctl% session show`:
+
+<Terminal from="mcp-sessions/show" />
+
+Para dejar de usarla:
+
+<Terminal from="mcp-sessions/end" />
+
+Si el servidor no permite cerrarla desde fuera, lo dice. Ciérrala en los ajustes de tu cuenta.
+
+## Notion
+
+```sh
+%ctl% session start notion --mcp https://mcp.notion.com/mcp
+```
+
+No creas nada en Notion. %name% se presenta con una página pública, `%site%/oauth/client.json`, y Notion la lee. Hay un programa completo con sus pruebas en `examples/meeting-brief`.
+
+Su documentación dice que una clave dura unas 8 horas, y una sesión, 180 días como máximo.
+
+**No comprobado:** que Notion acepte esa página, qué abarca el permiso `default` y qué datos de la cuenta entrega.
+
+## Slack
+
+Slack solo acepta una aplicación tuya, creada en tu espacio de trabajo. Puede necesitar la aprobación de quien lo administra.
+
+1. En [las aplicaciones de Slack](https://api.slack.com/apps?new_app=1), elige **Paste a manifest** y usa este:
+
+   ```json
+   {
+     "display_information": { "name": "%name%" },
+     "oauth_config": {
+       "redirect_urls": [
+         "http://localhost:47631/callback",
+         "http://localhost:47632/callback",
+         "http://localhost:47633/callback"
+       ],
+       "scopes": { "user": ["search:read.public"] },
+       "pkce_enabled": true
+     },
+     "settings": {
+       "org_deploy_enabled": false,
+       "socket_mode_enabled": false,
+       "token_rotation_enabled": true
+     }
+   }
+   ```
+
+   `pkce_enabled` no se puede deshacer sin el soporte de Slack. Usa una aplicación solo para esto.
+
+2. En **Agents**, activa **Slack Model Context Protocol (MCP) Server**.
+
+3. Copia el **Client ID** de la aplicación y entra con él:
+
+   ```sh
+   %ctl% session start slack --mcp https://mcp.slack.com/mcp --client <id> --scope search:read.public
+   ```
+
+Slack no anuncia que acepte una aplicación sin un secreto, y una nota te lo dice. Si la rechaza, guarda el **Client Secret** en un archivo que solo tú puedas leer y nómbralo en `daemon.toml`, como cualquier otro secreto:
+
+```toml
+[secrets.slack-app]
+from_file = "%configPath%/slack-app"
+```
+
+Reinicia el daemon y agrega `--client-secret slack-app`.
+
+Los permisos van por herramienta. Cada uno tiene que estar en la aplicación y en `--scope`:
+
+| Para | Permiso |
+|---|---|
+| buscar mensajes y canales públicos | `search:read.public` |
+| buscar personas | `search:read.users` |
+| leer un canal público | `channels:history` |
+| enviar un mensaje | `chat:write` |
+
+Su documentación dice que una clave dura 12 horas y que, con `pkce_enabled`, una sesión que no se renueva en 30 días termina.
+
+**No comprobado:** el recorrido entero. En particular, entrar sin un secreto, y si la renovación diaria la mantiene viva más allá de 30 días.
+
+## Dónde están las claves
+
+| Quién | Qué tiene |
+|---|---|
+| El daemon | Todas, en `sessions/<nombre>.json`, dentro de su carpeta de datos. Solo tu usuario puede leerlo |
+| El proceso que inicia y renueva la sesión | La clave de renovación. Vive para una sola pregunta y solo llega a las direcciones que aceptaste |
+| El puente del nodo | La clave del momento. Solo va a la dirección del nodo |
+| Programas, modelos, registro, traza y pantalla | Ninguna. Si un servidor repite una en una respuesta, ves `[secret]` |
+
+El archivo no está cifrado: quien lea tu disco tiene esas claves.
+
+## Límites
+
+- La primera vez necesita un navegador, el tuyo o el de otro equipo.
+- %name% no se registra solo en un servidor. Si el servidor no acepta ni una página pública ni una aplicación tuya, no funciona.
+- Solo `https`, y solo servidores que siguen OAuth 2.1 con PKCE.
+- `%ctl% session start` con un nombre que ya tienes reemplaza esa sesión. La anterior se olvida, no se cierra en el servidor.
+- Si cierras la terminal en `Keep this session?`, no se guarda nada y el servidor no se entera.
+- Una renovación cuya respuesta se pierde se pide una vez más. Dos sin respuesta terminan la sesión, porque en algunos servicios insistir con una clave vieja puede cerrar la conexión entera.

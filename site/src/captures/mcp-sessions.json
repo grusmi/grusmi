@@ -1,0 +1,52 @@
+{
+  "start": {
+    "command": "grusmi session start tracker --mcp https://localhost:8443/mcp --ca-file ~/office.pem",
+    "output": "Go to localhost:8443? it is an address of your own network [y/N] y\nlocalhost:8443 asks you to sign in\n  sign in at:   localhost:8443\n  keys from:    localhost:8443\n  permissions:  issues:read and issues:comment (the server does not say what they cover)\n  as client:    https://grusmi.com/oauth/client.json\nGo on? [y/N] y\n\nOpen this address in your browser, within 10 minutes:\n\nhttps://localhost:8443/authorize?response_type=code&client_id=https%3A%2F%2Fgrusmi.com%2Foauth%2Fclient.json&redirect_uri=http%3A%2F%2Flocalhost%3A47631%2Fcallback&state=qYPWXpvl1F9uVKOtlZr8Xn2Y6M5OX0CBlFMBV4e0GYo&code_challenge=I67nvie5AOUNFqRWlCH0dfTytUWUf2m1qAaUFoS7ArI&code_challenge_method=S256&resource=https%3A%2F%2Flocalhost%3A8443%2Fmcp&scope=issues%3Aread%20issues%3Acomment\n\nIf the browser is in another machine, its last page does not load: copy the address of that page and paste it here.\n\nsigned in as user ana-7, workspace \"Acme\"\n  permissions:  issues:comment and issues:read\nKeep this session? [y/N] y\nsession tracker kept\nnext: grusmi node draft tracker --mcp https://localhost:8443/mcp --session tracker --ca-file /home/you/office.pem",
+    "exit": 0
+  },
+  "node": {
+    "command": "grusmi node add tracker.toml",
+    "output": "node tracker (pending approval)\n  driver:              mcp\n  class:               device\n  max confidentiality: public\n  settings:\n    ca_file = /home/you/office.pem\n    confidential = false\n    repo = acme/shop\n    url = https://localhost:8443/mcp\n  secrets:             (none)\n  session:             tracker\n  account:             user ana-7, workspace \"Acme\"\n  issuer:              https://localhost:8443\n  permissions:         issues:comment and issues:read\n  network:             localhost:8443 (private)\n  paths:               /home/you/office.pem\n  operations:\n    tracker.search  observe, sends what it is given to acme/shop, mode search\n      line:   Look up {query} in the issues of {repo}\n      calls:  search_issues with owner = \"{owner}\", query = \"{query}\", repo = \"{name}\"\n|     server: says it only reads\n    tracker.comment  emit, sends what it is given to acme/shop, mode comment\n      line:   Comment {body} on issue {number} of {repo}\n      calls:  add_comment with body = \"{body}\", number = \"{number}\", owner = \"{owner}\", repo = \"{name}\"\n|     server: does not say it only reads and says it only adds\n  the class is what you decided; the server can lie about what a tool does\n  digest:              81e0dab177aa8c5bb94fba5cab297624455236e12735bfcb39fa9dbb4a96b752\n  requested by:        uid 1000 running /home/you/bin/grusmi\n\nAdd node `tracker` at digest 81e0dab177aa? [y/N] y\nnode tracker approved\ndigest 81e0dab177aa8c5bb94fba5cab297624455236e12735bfcb39fa9dbb4a96b752",
+    "exit": 0
+  },
+  "run": {
+    "command": "grusmi run follow-up/follow-up.grus --input topic=printer",
+    "output": "instructions:\n|    Goal: ask for what is missing in the issues about a topic\n|    Input topic (public): what the issues are about\n| 5  Look up {topic} in the issues of acme/shop, into issues\n| 6  Write one question that asks for what is missing in {issues}, into question\n| 7  Comment {question} on issue \"12\" of acme/shop\n\nprogram follow-up (pending approval)\n  digest: 7dd96bc60dfcac261f9c376e8be5b5707c5fe09eca3d3d1e1a9d04ad97c8c3da\n  does:\n    observe  tracker.search to acme/shop   line 5\n    emit     tracker.comment to acme/shop  line 7\n    in one run: at most 1 message to acme/shop\n  through:\n    tracker  mcp, ca_file /home/you/office.pem, confidential false, url https://localhost:8443/mcp, signed in as user ana-7,\n      … workspace \"Acme\" at https://localhost:8443, permissions issues:comment and issues:read, comment calls add_comment\n      … (0cb6efd2), search calls search_issues (3838ea1a)\n  public inputs: topic\n  data that leaves: none confidential\n    public  tracker to acme/shop, untrusted  line 7\n    public  topic to acme/shop, untrusted    lines 5, 7\n    public  model to acme/shop, untrusted    line 7\n    warning: what goes to acme/shop is mixed with untrusted text\n  models:\n    line 6  only thinks\n\nInstall program `follow-up` at digest 7dd96bc60dfc? [y/N] y\nfollow-up  ·  job 1  ·  done  ·  0 s  ·  $0.0000\n  ✓ L5   Look up {topic} in the issues of acme/shop                    → \"#12 The printer does not start. Opened …\"          0\n  ✓ L6   Write one question that asks for what is missing in {issues}  → \"Which printer is it, and what do its li…\"  model   0\n  ✓ L7   Comment {question} on issue \"12\" of acme/shop                 → \"commented on #12 of acme/shop\"                     0\n\njob 1: done\nfiles: /home/you/.local/share/grusmi/jobs/1",
+    "exit": 0
+  },
+  "show": {
+    "command": "grusmi session show tracker",
+    "output": "session tracker (open)\n  account:      user ana-7, workspace \"Acme\"\n  server:       https://localhost:8443/mcp\n  signed in at: localhost:8443\n  keys from:    localhost:8443\n  permissions:  issues:comment and issues:read\n  as client:    https://grusmi.com/oauth/client.json\n  nodes:        tracker\n  started:      less than a minute ago\n  renewed:      less than a minute ago\n  key:          lasts less than a minute more; Grusmi renews it by itself",
+    "exit": 0
+  },
+  "other": {
+    "command": "grusmi session start tracker",
+    "output": "Go to localhost:8443? it is an address of your own network [y/N] y\nlocalhost:8443 asks you to sign in\n  sign in at:   localhost:8443\n  keys from:    localhost:8443\n  permissions:  issues:read and issues:comment (the server does not say what they cover)\n  as client:    https://grusmi.com/oauth/client.json\nGo on? [y/N] y\n\nOpen this address in your browser, within 10 minutes:\n\nhttps://localhost:8443/authorize?response_type=code&client_id=https%3A%2F%2Fgrusmi.com%2Foauth%2Fclient.json&redirect_uri=http%3A%2F%2Flocalhost%3A47631%2Fcallback&state=XaDAPLCZgjvWtloarfmQORcl6rX4MayAjDiKbJXdlME&code_challenge=F3-gxJo7kzTHeKPbLRKylgtyzBpQ8T3gbev2H656PSo&code_challenge_method=S256&resource=https%3A%2F%2Flocalhost%3A8443%2Fmcp&scope=issues%3Aread%20issues%3Acomment\n\nIf the browser is in another machine, its last page does not load: copy the address of that page and paste it here.\n\nsigned in as user ana-7, workspace \"Home\"\n  permissions:  issues:comment and issues:read\n  its account was Acme and is Home\nKeep this session? [y/N] y\nsession tracker kept\nnext: grusmi node approve tracker",
+    "exit": 0
+  },
+  "stopped": {
+    "command": "grusmi run follow-up --input topic=printer",
+    "output": "error[E_DAEMON]: its account was Acme and is Home: to go on with it, approve it with grusmi node approve tracker",
+    "exit": 1
+  },
+  "ended": {
+    "command": "grusmi run follow-up --input topic=printer",
+    "output": "L5 started  Look up {topic} in the issues of acme/shop\ntool tracker.search finished\nL5 failed   → \"your session tracker ended: sign in aga…\" · 0.0 s · $0.0000\njob 2: failed\nreason: line 5: your session tracker ended: sign in again with grusmi session start tracker\nfiles: /home/you/.local/share/grusmi/jobs/2",
+    "exit": 1
+  },
+  "inbox": {
+    "command": "grusmi inbox",
+    "output": "ID               WHAT\nsession-tracker  session tracker ended: the server no longer takes it (invalid_grant); used by tracker; sign in again with grusmi session start tracker\nnext: grusmi session start tracker",
+    "exit": 0
+  },
+  "doctor": {
+    "command": "grusmi doctor",
+    "output": "fail  session tracker  ended: the server no longer takes it (invalid_grant)\n      fix: grusmi session start tracker\n--\nfail  node tracker     degraded: your session tracker ended: sign in again with grusmi session start tracker\n      fix: grusmi session start tracker",
+    "exit": 0
+  },
+  "end": {
+    "command": "grusmi session end tracker",
+    "output": "session tracker ended\nits keys were closed in the server\nthese nodes cannot work without it: tracker",
+    "exit": 0
+  }
+}

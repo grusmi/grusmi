@@ -25,6 +25,7 @@
       "guides/mail",
       "guides/mcp",
       "guides/mcp-local",
+      "guides/mcp-sessions",
       "guides/schedules",
       "guides/tests",
       "guides/drivers",

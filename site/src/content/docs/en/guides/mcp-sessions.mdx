@@ -1,0 +1,190 @@
+---
+title: Sign in to an MCP server
+description: Use a server that asks for your account, such as Notion or Slack, without giving its keys to any program or model.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+Some servers take no key. They ask a person to sign in with the browser, and give keys that last a few hours. %name% keeps that as a **session**: a piece of its own, with a name, that one or more nodes use.
+
+:::note
+This has only been used with a local test server. With Notion and Slack only the first step has been tried, up to `Go on?`: nobody has signed in yet. What depends on them is marked below as not tried.
+:::
+
+Read [Use an MCP server](/guides/mcp/) first. This page only tells what changes when the server asks for an account.
+
+## 1. Sign in
+
+Only a person can do it, in a terminal. `%ctl% mcp` does not offer it to an agent.
+
+<Terminal from="mcp-sessions/start" />
+
+This output comes from a test server on the same machine. That is why it has `--ca-file` and why it asks first about an address of your own network. For a public server, the address is enough.
+
+Before the browser opens, you see four things:
+
+| Line | What to check |
+|---|---|
+| `sign in at` | Where your browser goes. It has to be the service that you know |
+| `keys from` | Where the keys are asked for and renewed |
+| `permissions` | What you let it do |
+| `as client` | With which name %name% shows up there |
+
+The server chooses those addresses. They stay fixed in the session, and renewing it uses no others. If one of them changes, signing in again shows the difference.
+
+### With the browser in another machine
+
+Open the address there. When you accept, that browser goes to `localhost` and its last page does not load: that is expected. Copy the whole address of that page and paste it in the terminal. It has a code that works once, and only for this sign-in.
+
+If you use SSH, `ssh -L 47631:localhost:47631` also works. The ports are 47631, 47632 and 47633, and the first free one is used.
+
+### Ask for less
+
+- If the server says which permissions it needs, those are asked for.
+- If it does not say, %name% lists the ones it offers and stops. Choose with `--scope`.
+- If a tool needs one more later, its line fails and names it. Add it with `%ctl% session start <name> --add-scope <scope>`. Nothing is added by itself.
+- If the server gives more than you asked for, nothing is kept.
+
+## 2. Use it in a node
+
+The draft takes `--session` where it would take `--secret`:
+
+```sh
+%ctl% node draft tracker --mcp https://localhost:8443/mcp --session tracker
+```
+
+In the file it is one line, `session = "tracker"`. The approval tells you with which account:
+
+<Terminal from="mcp-sessions/node" />
+
+Programs do not change. They cannot tell a node with a session from another one:
+
+<Terminal from="mcp-sessions/run" />
+
+A session only goes to its server. A node with another address is refused.
+
+## When the account changes
+
+The account, the server that gives it and its permissions are part of what you approve. Sign in again with the same account and nothing asks. With another one:
+
+<Terminal from="mcp-sessions/other" />
+
+The node stops, and so do its programs, until you approve them:
+
+<Terminal from="mcp-sessions/stopped" />
+
+If the server does not say which account it is, each time you sign in counts as a new one.
+
+## When it ends
+
+%name% renews the session by itself, a few minutes before its key runs out. It ends when the server stops accepting it, when it changes its account or adds permissions without you, or when two renewals in a row get no answer.
+
+<Terminal from="mcp-sessions/ended" />
+
+The line fails before it sends anything. From then on, a program that uses that node does not start, so it spends no model. A schedule notes the run as failed, with the reason, and goes on at its next time: it does not wait for you.
+
+`%ctl% inbox` tells it once, not once for each job:
+
+<Terminal from="mcp-sessions/inbox" />
+
+The daemon tries the sessions that your schedules use once a day. It is how you find out before 3 in the morning.
+
+See what you have with `%ctl% session list` and `%ctl% session show`:
+
+<Terminal from="mcp-sessions/show" />
+
+To stop using it:
+
+<Terminal from="mcp-sessions/end" />
+
+If the server has no way to close it from outside, it says so. Close it in the settings of your account.
+
+## Notion
+
+```sh
+%ctl% session start notion --mcp https://mcp.notion.com/mcp
+```
+
+You create nothing in Notion. %name% shows up with a public page, `%site%/oauth/client.json`, and Notion reads it. There is a whole program with its tests in `examples/meeting-brief`.
+
+Its documentation says that a key lasts about 8 hours, and a session 180 days at most.
+
+**Not tried:** that Notion accepts that page, what the permission `default` covers, and which data of the account it gives.
+
+## Slack
+
+Slack only takes an app of your own, made in your workspace. It may need the approval of whoever manages it.
+
+1. In [the apps of Slack](https://api.slack.com/apps?new_app=1), choose **Paste a manifest** and use this one:
+
+   ```json
+   {
+     "display_information": { "name": "%name%" },
+     "oauth_config": {
+       "redirect_urls": [
+         "http://localhost:47631/callback",
+         "http://localhost:47632/callback",
+         "http://localhost:47633/callback"
+       ],
+       "scopes": { "user": ["search:read.public"] },
+       "pkce_enabled": true
+     },
+     "settings": {
+       "org_deploy_enabled": false,
+       "socket_mode_enabled": false,
+       "token_rotation_enabled": true
+     }
+   }
+   ```
+
+   `pkce_enabled` cannot be undone without the support of Slack. Use an app only for this.
+
+2. In **Agents**, turn on **Slack Model Context Protocol (MCP) Server**.
+
+3. Copy the **Client ID** of the app and sign in with it:
+
+   ```sh
+   %ctl% session start slack --mcp https://mcp.slack.com/mcp --client <id> --scope search:read.public
+   ```
+
+Slack does not announce that it takes an app without a secret, and a note tells you so. If it refuses it, save the **Client Secret** in a file that only you can read and name it in `daemon.toml`, like any other secret:
+
+```toml
+[secrets.slack-app]
+from_file = "%configPath%/slack-app"
+```
+
+Restart the daemon and add `--client-secret slack-app`.
+
+Permissions go by tool. Each one has to be in the app and in `--scope`:
+
+| To | Permission |
+|---|---|
+| search public messages and channels | `search:read.public` |
+| search users | `search:read.users` |
+| read a public channel | `channels:history` |
+| send a message | `chat:write` |
+
+Its documentation says that a key lasts 12 hours and that, with `pkce_enabled`, a session not renewed in 30 days ends.
+
+**Not tried:** the whole path. In particular, signing in without a secret, and whether the daily renewal keeps it alive beyond 30 days.
+
+## Where the keys are
+
+| Who | What it has |
+|---|---|
+| The daemon | All of them, in `sessions/<name>.json` inside its data folder. Only your user can read it |
+| The process that signs in and renews | The renewal key. It lives for one question and only reaches the addresses that you accepted |
+| The bridge of the node | The key of the moment. It only goes to the address of the node |
+| Programs, models, log, trace and screen | None. If a server repeats one in an answer, you see `[secret]` |
+
+The file is not encrypted: whoever reads your disk has those keys.
+
+## Limits
+
+- The first time needs a browser, yours or that of another machine.
+- %name% does not register itself in a server. If the server takes neither a public page nor an app of yours, it does not work.
+- Only `https`, and only servers that follow OAuth 2.1 with PKCE.
+- `%ctl% session start` with a name that you already have replaces that session. The old one is forgotten, not closed in the server.
+- If you close the terminal at `Keep this session?`, nothing is kept and the server is not told.
+- A renewal whose answer is lost is asked once more. Twice without an answer ends the session, because insisting with an old key can close the whole connection in some services.

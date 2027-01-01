@@ -27,6 +27,7 @@ This file passes that check. Copy only what you need: almost everything has a de
 | `max_confidentiality` | `public` or `confidential`. Required |
 | `settings` | What the driver needs. Every value is a text between quotes |
 | `secrets` | Names of the secrets that it receives |
+| `session` | Only in `mcp`: the [session](/guides/mcp-sessions/) that it uses as its key, instead of a secret |
 | `network` | Addresses it may reach, as `host[:port][/private]`. If it is empty, they come from its settings |
 | `paths` | Files of the machine that it may read, such as a certificate |
 | `commit` | Operations that cannot be undone and that you allow, with the name of this node: `work.erase` |
@@ -46,7 +47,7 @@ A node of `mcp` also declares its operations, in `[[ops]]`. Each key is in [the 
 
 ### `[box]`
 
-Only in a node of `mcp`, for [a local server](/guides/mcp-local/). It replaces `url`, `headers`, `ca_file`, `secrets` and `network`.
+Only in a node of `mcp`, for [a local server](/guides/mcp-local/). It replaces `url`, `headers`, `ca_file`, `secrets`, `session` and `network`.
 
 | Key | Default | What it is |
 |---|---|---|

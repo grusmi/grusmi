@@ -1,5 +1,5 @@
 ---
-source: '6d208c080d4c'
+source: '65b174977f86'
 title: Seguridad y sus límites
 description: Qué hace cumplir el daemon, cómo, y de qué no te protege.
 ---
@@ -50,6 +50,13 @@ Un [servidor local](/es/guides/mcp-local/) se ejecuta además en un contenedor d
 - **La imagen queda fijada por su identificador.** Nunca se descarga, y pedirle sus herramientas por primera vez necesita a una persona, porque eso la ejecuta.
 - **El daemon solo mueve sus bytes.** Lo que escribe el servidor lo lee el puente, que está aislado como cualquier driver. Cada trabajo tiene su propio puente.
 
+Un servidor que [pide tu cuenta](/es/guides/mcp-sessions/) usa una sesión, no una clave que tú escribas:
+
+- **Solo una persona inicia sesión**, en una terminal, después de ver a dónde va, con qué permisos y con qué nombre. `%ctl% mcp` no lo ofrece a un agente.
+- **Las claves nunca llegan** a un programa, a un modelo, al registro ni a la pantalla. El puente del nodo recibe solo la del momento, y un proceso aislado de un solo uso la renueva en las direcciones que aceptaste.
+- **La cuenta forma parte de lo que apruebas.** Con otra, o con más permisos, el nodo y sus programas se detienen hasta que los apruebes.
+- **La respuesta del navegador se escucha solo en tu máquina**, una vez, y solo si lleva el valor de este intento. El código que trae no sirve sin una segunda parte que solo tiene el daemon.
+
 ## De qué no te protege
 
 - **Una orden escondida en un texto.** Puede estropear un resumen o inclinar una decisión. En una prueba con 72 combinaciones, un modelo de 4B repitió órdenes escondidas en 9. El daño queda dentro de lo que la línea puede tocar.
@@ -63,7 +70,8 @@ Un [servidor local](/es/guides/mcp-local/) se ejecuta además en un contenedor d
 - **Un secreto que cambia detrás de su nombre.** La aprobación guarda el nombre de un secreto, no su valor. Si pones la clave de otra cuenta en el mismo archivo, ningún programa vuelve a preguntar. En algunos servicios, la clave es la cuenta. Ponle un nombre nuevo a la clave nueva.
 - **Un nodo nuevo sin reglas.** Una regla de `[profiles]` nombra una operación, como `work.send`. Un nodo que agregas después tiene sus propios nombres y ninguna regla lo cubre: solo lo frena tu aprobación.
 - **Un paquete que nadie revisó.** `%ctl% add` comprueba que recibes lo que se publicó y, en GitHub, desde qué cuenta. No sabe si el autor es honesto ni si alguien entró en su cuenta.
-- **Quien lea tu disco.** El registro y los archivos de cada trabajo tienen tus datos, sin cifrar.
+- **Quien lea tu disco.** El registro y los archivos de cada trabajo tienen tus datos, sin cifrar. También están así las claves de tus sesiones.
+- **Un servidor que miente sobre la cuenta.** El nombre y los permisos que muestra una sesión los dice el propio servidor.
 - **Aprobar sin leer.**
 
 ## Avisar de un problema

@@ -1,0 +1,78 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/mcp-sessions.sh",
+  "steps": [
+    {
+      "id": "start",
+      "run": "%ctl% session start tracker --mcp https://localhost:8443/mcp --ca-file ~/office.pem",
+      "browser": "office.pem",
+      "answers": ["y", "y", "y"]
+    },
+    {
+      "id": "node",
+      "run": "cp ~/.site/scenarios/files/tracker-session.toml tracker.toml && %ctl% node add tracker.toml",
+      "shown": "%ctl% node add tracker.toml",
+      "answers": ["y"]
+    },
+    {
+      "id": "run",
+      "run": "cd ~/programs && %ctl% run follow-up/follow-up.%extension% --input topic=printer",
+      "shown": "%ctl% run follow-up/follow-up.%extension% --input topic=printer",
+      "answers": ["y"]
+    },
+    {
+      "id": "show",
+      "run": "%ctl% session show tracker"
+    },
+    {
+      "run": "touch ~/.office/other-account"
+    },
+    {
+      "id": "other",
+      "run": "%ctl% session start tracker",
+      "browser": "office.pem",
+      "answers": ["y", "y", "y"]
+    },
+    {
+      "id": "stopped",
+      "run": "%ctl% run follow-up --input topic=printer",
+      "exit": 1
+    },
+    {
+      "run": "rm ~/.office/other-account"
+    },
+    {
+      "run": "%ctl% session start tracker",
+      "browser": "office.pem",
+      "answers": ["y", "y", "y"]
+    },
+    {
+      "run": "touch ~/.office/removed && sleep 4.5"
+    },
+    {
+      "id": "ended",
+      "run": "%ctl% run follow-up --input topic=printer",
+      "exit": 1
+    },
+    {
+      "id": "inbox",
+      "run": "%ctl% inbox"
+    },
+    {
+      "id": "doctor",
+      "run": "%ctl% doctor | grep -A1 'session tracker'",
+      "shown": "%ctl% doctor"
+    },
+    {
+      "run": "rm ~/.office/removed"
+    },
+    {
+      "run": "%ctl% session start tracker",
+      "browser": "office.pem",
+      "answers": ["y", "y", "y"]
+    },
+    {
+      "id": "end",
+      "run": "%ctl% session end tracker"
+    }
+  ]
+}
