@@ -1,0 +1,77 @@
+---
+title: Add what others wrote
+description: How to add a driver or a part from its address, what to read before accepting it, and what is checked.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+A package is one driver or one [part](/guides/parts/) that someone else published. You add it with its address, which its author gives you:
+
+```sh
+%ctl% add https://github.com/ana/parts/releases/download/v1/release.json
+```
+
+There is no list of packages and no search. Nobody reviews them, and that includes us.
+
+You can also give a folder with a package in it, such as one you downloaded for a machine without network. The examples on this page do that.
+
+## A part
+
+<Terminal from="packages/part" />
+
+You see its whole text, and every line of it starts with `|`. If you accept, the part and its cases are copied to a folder with the name of its author, inside the current one.
+
+Copying gives no permission. The program that uses the part needs an `Allow` line for each thing it does besides thinking, and you approve the whole program, as always.
+
+If the part uses a node, its author does not know the name of yours. The lines that you see have the name in its cases: write yours, and [that chooses the node](/guides/parts/#parts-by-others). If the text of the part names a node, the command says so: then you need one with that name.
+
+## A driver
+
+<Terminal from="packages/driver" />
+
+There are two approvals: the driver and its node. A driver without a node does nothing. Its author can suggest a node, and you accept each thing that it asks for. What you refuse is left out. If the driver sends something to someone, you also write to whom it may. The node always starts with public data only: raising that is up to you, in its file.
+
+Nothing in the package runs while you add it. The driver starts the first time a program uses it, already [isolated](/security/#how-a-driver-is-isolated).
+
+The name of the node starts its operations: `slack.send` in a node called `slack`. If you already have a node with that name for something else, the new one is `slack_2`, and its operation is `slack_2.send`.
+
+If you already have a node for that driver, it is not changed. For a second account, copy its file with another name and add it with `%ctl% node add`.
+
+## What to look at
+
+- **`name`.** It says “checked” only when the address is of a release of the GitHub account that gives the package its name: `ana/slack` from `github.com/ana/…`. In any other case nothing proves who wrote it.
+- **`summary` and `code`** are what the author says. Nobody has checked them.
+- **What it asks for:** operations, network, secrets and paths, or the `Allow` lines of a part.
+
+:::caution
+A driver declares what its operations do, and it can lie. What holds is its node: it only reaches the addresses, secrets and paths that you accept.
+:::
+
+## A new version
+
+Give the address of the new version. Before asking, it says what the new one asks for and the old one did not: new operations, operations that now send data out, network or secrets. It also warns you if the version goes back, or if the same number now has another content.
+
+If you changed a copied part, it is not overwritten: the command stops and says which file it is.
+
+## Without a terminal
+
+It grants nothing. It ends with code 3 and gives the digest, and the same command with `--digest <hash>` accepts that content and no other:
+
+<Terminal from="packages/waiting" />
+
+## The same packages on another machine
+
+Each package you add is written in `packages.lock`, in the current folder, with its version, its address and its hash:
+
+<Terminal from="packages/lock" />
+
+Keep that file with your program. On another machine, `%ctl% add --locked` brings exactly those versions. If the content at the address has changed, it stops.
+
+The file is not a permission: drivers still have to be approved there. It does not create nodes either.
+
+## What is checked
+
+- Only `https` is used, also when the site redirects.
+- Each file has to have the size and the hash that the release says. A package with files missing, repeated or not listed is refused.
+- If the download is cut, nothing changes.
+- The site that has the package sees your address, as any site does. `%ctl%` tells it its own version and nothing else.

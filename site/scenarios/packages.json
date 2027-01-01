@@ -1,0 +1,46 @@
+{
+  "setup": "CTL=%ctl% bash ~/.site/scenarios/files/prepare.sh start && bash ~/.site/scenarios/files/packages.sh",
+  "steps": [
+    {
+      "id": "pack-part",
+      "run": "cd ~/publisher/polite-reply && %ctl% pack . --out ~/polite-reply",
+      "shown": "%ctl% pack . --out ~/polite-reply"
+    },
+    {
+      "id": "pack-driver",
+      "run": "cd ~/publisher/slack-driver && %ctl% pack . --out ~/slack",
+      "shown": "%ctl% pack . --out ~/slack"
+    },
+    {
+      "id": "waiting",
+      "run": "cd ~/shop && %ctl% add ~/polite-reply",
+      "shown": "%ctl% add ~/polite-reply",
+      "exit": 3
+    },
+    {
+      "id": "part",
+      "run": "cd ~/shop && %ctl% add ~/polite-reply",
+      "shown": "%ctl% add ~/polite-reply",
+      "answers": [
+        "y"
+      ]
+    },
+    {
+      "id": "driver",
+      "run": "cd ~/shop && %ctl% add ~/slack",
+      "shown": "%ctl% add ~/slack",
+      "answers": [
+        "y",
+        "y",
+        "n",
+        "orders",
+        "y"
+      ]
+    },
+    {
+      "id": "lock",
+      "run": "cd ~/shop && cat packages.lock",
+      "shown": "cat packages.lock"
+    }
+  ]
+}

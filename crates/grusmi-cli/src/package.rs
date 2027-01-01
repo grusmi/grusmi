@@ -42,7 +42,7 @@ fn open_plainly(folder: &OwnedFd, relative: &str) -> Result<File, String> {
     Ok(File::from(file))
 }
 
-fn read_file(folder: &OwnedFd, relative: &str, room: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn read_file(folder: &OwnedFd, relative: &str, room: usize) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     open_plainly(folder, relative)?
         .take(room as u64 + 1)
@@ -51,7 +51,7 @@ fn read_file(folder: &OwnedFd, relative: &str, room: usize) -> Result<Vec<u8>, S
     Ok(bytes)
 }
 
-fn collect(folder: &OwnedFd) -> Result<PackageContents, String> {
+pub(crate) fn collect(folder: &OwnedFd) -> Result<PackageContents, String> {
     let mut package = PackageContents::default();
     let manifest = read_file(folder, PACKAGE_MANIFEST, package.room())?;
     let listing: Listing = str::from_utf8(&manifest)

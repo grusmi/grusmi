@@ -70,6 +70,28 @@ check_packages() {
     "$folder/$driver/$driver" --manifest | cmp - "$folder/$driver/driver.toml" || fail "$driver has another manifest"
     (($(stat --format %s "$folder/$driver/$driver") < package_limit)) || fail "$driver does not fit in a package"
   done
+  check_template "$folder"
+}
+
+patch_template() {
+  local name
+  for name in abi driver egress hal lang launcher proto; do
+    printf '%s\n' --config "patch.\"https://github.com/grusmi/grusmi\".grusmi-$name.path=\"$repo/crates/grusmi-$name\""
+  done
+}
+
+check_template() {
+  local folder="$1/template" options
+  mapfile -t options < <(patch_template)
+  cp -r "$repo/contrib/driver-template" "$folder"
+  (
+    cd "$folder"
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}/template"
+    run cargo test "${options[@]}"
+    run ./build.sh "${options[@]}"
+  )
+  check_static "$folder/x86_64-linux/words"
+  run cargo run --locked --quiet -p grusmi-cli -- pack "$folder" --out "$1/template-dist"
 }
 
 commit_of() {

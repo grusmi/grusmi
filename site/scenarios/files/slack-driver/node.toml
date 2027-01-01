@@ -1,0 +1,6 @@
+name = "slack"
+driver = "ana/slack"
+class = "device"
+max_confidentiality = "public"
+network = ["slack.com"]
+commit = ["slack.delete"]

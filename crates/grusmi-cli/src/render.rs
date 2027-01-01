@@ -1188,7 +1188,7 @@ fn driver_op_lines(manifest: &Manifest) -> Vec<String> {
     manifest.ops.iter().flat_map(operation_lines).collect()
 }
 
-fn operation_lines(op: &OpSpec) -> Vec<String> {
+pub(crate) fn operation_lines(op: &OpSpec) -> Vec<String> {
     let effects = if op.effects { "effects" } else { "no effects" };
     let exports = if op.exports { ", exports" } else { "" };
     let destinations = if op.destinations.is_empty() {

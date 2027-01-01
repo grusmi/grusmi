@@ -12,6 +12,7 @@ use crate::{Confidentiality, NodeManifest, join_with, valid_variable};
 pub const NODE_OPS_FLAG: &str = "node_ops";
 pub const OPS_SETTING: &str = "ops";
 pub const SURVEY_OP: &str = "survey";
+pub const OPS_PREFIX: &str = "node";
 pub const MOST_OPS: usize = 64;
 
 const FINGERPRINT_PREFIX: &str = "sha256:";
@@ -189,9 +190,9 @@ impl NodeOp {
         json!({ "type": "object", "properties": properties, "required": holes })
     }
 
-    fn spec(&self, driver: &str, confidentiality: Confidentiality) -> OpSpec {
+    fn spec(&self, confidentiality: Confidentiality) -> OpSpec {
         OpSpec {
-            name: format!("{driver}.{}", self.name),
+            name: format!("{OPS_PREFIX}.{}", self.name),
             description: self.phrase.clone(),
             parameters: self.parameters(),
             confidentiality,
@@ -433,8 +434,7 @@ impl NodeManifest {
             Confidentiality::Confidential
         };
         let ops = self.ops.iter();
-        ops.map(|op| op.spec(&self.driver, confidentiality))
-            .collect()
+        ops.map(|op| op.spec(confidentiality)).collect()
     }
 
     pub fn settings_with_ops(&self) -> BTreeMap<String, String> {

@@ -63,22 +63,22 @@ async fn what_does_not_fit_never_leaves() {
     let told = reason(desk.call(&comment("twelve", "x")).await);
     assert_eq!(told, "`number` must be integer");
     let elsewhere = call(
-        "mcp.comment",
+        "node.comment",
         json!({ "body": "x", "number": "1", "repo": "acme/payroll" }),
     );
     assert_eq!(
         desk.call(&elsewhere).await,
         Err(DriverError::OutOfScope {
-            op: "mcp.comment".to_owned(),
+            op: "node.comment".to_owned(),
             target: "acme/payroll".to_owned()
         })
     );
-    let missing = call("mcp.search", json!({ "site": "mcp.test" }));
+    let missing = call("node.search", json!({ "site": "mcp.test" }));
     assert_eq!(
         reason(desk.call(&missing).await),
         "missing argument `query`"
     );
-    let unknown = desk.call(&call("mcp.add_comment", json!({}))).await;
+    let unknown = desk.call(&call("node.add_comment", json!({}))).await;
     assert!(matches!(unknown, Err(DriverError::UnknownOperation { .. })));
     assert!(server.calls().is_empty());
 }
@@ -442,7 +442,7 @@ async fn a_mirrored_argument_travels_in_its_header() {
     let server = Server::with(vec![tool, comment_tool()]).await;
     let desk = Desk::open(&server).await;
     let asked = call(
-        "mcp.search",
+        "node.search",
         json!({ "query": "a\r\nHost: evil", "site": "mcp.test" }),
     );
     desk.call(&asked).await.unwrap();

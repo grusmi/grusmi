@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
-use grusmi_abi::bridge::{NODE_OPS_FLAG, NodeOp, SURVEY_OP, filled, holes_of, split_by};
+use grusmi_abi::bridge::{
+    NODE_OPS_FLAG, NodeOp, OPS_PREFIX, SURVEY_OP, filled, holes_of, split_by,
+};
 use grusmi_abi::destinations::{admits, listed};
 use grusmi_abi::device::{DriverClass, Manifest, OpClass};
 use grusmi_abi::network::MCP_DRIVER;
@@ -305,7 +307,7 @@ impl Mcp {
             ops: read
                 .ops
                 .into_iter()
-                .map(|op| (format!("{MCP_DRIVER}.{}", op.name), op))
+                .map(|op| (format!("{OPS_PREFIX}.{}", op.name), op))
                 .collect(),
         };
         *self.bridge.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(bridge));

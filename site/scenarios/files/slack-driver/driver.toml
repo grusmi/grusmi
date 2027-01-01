@@ -1,0 +1,36 @@
+driver = "ana/slack"
+version = 1
+class = "device"
+abi = [1]
+flags = []
+binary = "slack"
+
+[[ops]]
+name = "slack.send"
+description = "Send a message to a channel"
+confidentiality = "public"
+exports = true
+effects = true
+class = "emit"
+destinations = ["channel"]
+phrases = ["Post {text} in {channel}"]
+
+[ops.parameters]
+type = "object"
+required = ["text", "channel"]
+properties = { text = { type = "string" }, channel = { type = "string" } }
+
+[[ops]]
+name = "slack.delete"
+description = "Delete a message"
+confidentiality = "public"
+exports = false
+effects = true
+class = "commit"
+destinations = ["message"]
+phrases = ["Delete the message {message}"]
+
+[ops.parameters]
+type = "object"
+required = ["message"]
+properties = { message = { type = "string" } }

@@ -35,6 +35,47 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    #[command(
+        about = "Add a driver or a part written by someone else, after showing what it asks for",
+        group = ArgGroup::new("what").required(true).args(["source", "locked"])
+    )]
+    Add {
+        #[arg(
+            value_name = "ADDRESS|FOLDER",
+            help = "Address (https) of the release.json of one version, or a folder made by `grusmi pack`"
+        )]
+        source: Option<String>,
+        #[arg(
+            long,
+            value_name = "HASH",
+            help = "Approve the package if its files have this digest; needed without a terminal"
+        )]
+        digest: Option<String>,
+        #[arg(
+            long,
+            conflicts_with_all = ["source", "digest"],
+            help = "Bring exactly what the packages.lock of this folder says"
+        )]
+        locked: bool,
+    },
+    #[command(
+        about = "Check a driver or a part and leave it ready to publish, without using the network"
+    )]
+    Pack {
+        #[arg(
+            value_name = "FOLDER",
+            default_value = ".",
+            help = "Folder with package.toml, LICENSE and the driver or the part"
+        )]
+        folder: PathBuf,
+        #[arg(
+            long,
+            value_name = "DIR",
+            default_value = "dist",
+            help = "Folder to write; it must be empty, not exist or come from an earlier pack"
+        )]
+        out: PathBuf,
+    },
     #[command(about = "Run a program and follow it live; its result goes to stdout")]
     Run {
         #[arg(

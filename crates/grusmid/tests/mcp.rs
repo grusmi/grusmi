@@ -23,6 +23,8 @@ use server::{Say, Server, comment, failed, search};
 use support::{crash, finished, install_driver, openai, operator, packaged, run, run_installed};
 use tempfile::TempDir;
 
+type Change = Box<dyn Fn(&mut NodeManifest)>;
+
 const KEY: &str = "ghp-hunter2-hunter2";
 const GUIDE: &str = "Program guide\nInput topic (public): what to set up\n\nLook up {topic} in docs.example, into found\nReturn found\n";
 const ANSWER: &str =
@@ -212,7 +214,7 @@ async fn a_node_that_changes_stops_the_program_that_used_it() {
     let handle = shop.handle();
     run(handle, "answer", ANSWER).await;
     let other = Server::open().await;
-    let changes: [Box<dyn Fn(&mut NodeManifest)>; 4] = [
+    let changes: [Change; 4] = [
         Box::new(move |node| {
             let url = format!("http://{}/mcp", other.address);
             node.settings.insert("url".to_owned(), url);

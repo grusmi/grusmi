@@ -69,14 +69,14 @@ pub fn call(op: &str, arguments: Value) -> DeviceCall {
 
 pub fn look() -> DeviceCall {
     call(
-        "mcp.search",
+        "node.search",
         json!({ "query": "a printer", "site": "mcp.test" }),
     )
 }
 
 pub fn comment(number: &str, body: &str) -> DeviceCall {
     call(
-        "mcp.comment",
+        "node.comment",
         json!({ "body": body, "number": number, "repo": "acme/shop" }),
     )
 }

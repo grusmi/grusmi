@@ -11,7 +11,7 @@ A driver adds operations, and the lines to use them. It is a separate process, i
 The example is `examples/tictactoe`: a tic-tac-toe board that an agent can play on. It has three files of code: the rules, the operations and the process.
 
 :::note
-Drivers are written in Rust and inside this repository, because its libraries are not published. The contract is gRPC, but only Rust has been tried.
+Drivers are written in Rust. The libraries are not on crates.io: a driver in its own repository takes them from ours with git, as [the template](/guides/publish/#a-template-for-drivers) does. The contract is gRPC, but only Rust has been tried.
 :::
 
 ## 1. Declare the operations
@@ -19,6 +19,8 @@ Drivers are written in Rust and inside this repository, because its libraries ar
 Each operation has a name, a class, its parameters and the phrases that programs will use. This is the whole file:
 
 <Program src="examples/tictactoe/src/lib.rs" />
+
+Programs do not see `game` because the driver says it, but because the node is called `game`: in a node called `table`, the operation is `table.place`.
 
 The class decides how it is treated:
 
@@ -65,6 +67,10 @@ cp target/x86_64-unknown-linux-musl/release/tictactoe ~/drivers/tictactoe/
 ## 6. Test programs without the driver
 
 The case file declares the operations and what they answer, so nothing has to be installed. Add a test of the driver that compares what it declares with that file, as `tests/cases.rs` does in the example.
+
+## 7. Share it
+
+Give the driver a name with your GitHub account, such as `ana/tictactoe`, and [publish it](/guides/publish/). Others add it with one command and approve it the same way.
 
 ## What a driver cannot do
 

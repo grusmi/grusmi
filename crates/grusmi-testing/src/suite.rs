@@ -1,7 +1,8 @@
-use grusmi_lang::{Compiler, Parts, Phrases, compile, compile_part};
+use grusmi_abi::device::{OpSpec, name_in};
+use grusmi_lang::{Compiler, PartFacts, Parts, Phrases, compile, compile_part, describe_part};
 
 use crate::casefile::CaseFile;
-use crate::check::{Compile, Origin, Problem, check_sources, commands, phrases};
+use crate::check::{Compile, Origin, Problem, check_sources, commands, operations, phrases};
 use crate::harness::{StepBlock, run_case};
 use crate::steps::{StepRef, steps};
 use crate::verdict::{Mismatch, judge};
@@ -74,6 +75,39 @@ pub fn test_part(
         cases,
         filter,
     )
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartUse {
+    pub facts: PartFacts,
+    pub names: Vec<String>,
+}
+
+fn in_another_node(ops: &[OpSpec], node: &str) -> Vec<OpSpec> {
+    let another = format!("{node}_");
+    let renamed = ops.iter().map(|op| match op.node() == node {
+        true => OpSpec {
+            name: name_in(&another, &op.name),
+            ..op.clone()
+        },
+        false => op.clone(),
+    });
+    renamed.collect()
+}
+
+pub fn part_use(name: &str, source: &str, cases: &str) -> Result<PartUse, String> {
+    let file = CaseFile::parse(cases)?;
+    let facts =
+        describe_part(name, source, &phrases(Some(&file))?).map_err(|error| error.to_string())?;
+    let ops = operations(Some(&file))?;
+    let mut names = Vec::new();
+    for node in &facts.nodes {
+        let phrases = Phrases::new(&in_another_node(&ops, node))?;
+        if describe_part(name, source, &phrases).is_err() {
+            names.push(node.clone());
+        }
+    }
+    Ok(PartUse { facts, names })
 }
 
 fn test_sources(compile: Compile<'_>, cases: Option<&str>, filter: Option<&str>) -> ProgramReport {

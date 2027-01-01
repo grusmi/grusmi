@@ -1,0 +1,4 @@
+name = "your-name/words"
+version = 1
+summary = "Count the words of a text"
+license = "Apache-2.0"

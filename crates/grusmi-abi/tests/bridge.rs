@@ -126,6 +126,23 @@ fn a_driver_and_a_node_agree_on_who_brings_the_operations() {
 }
 
 #[test]
+fn the_name_of_the_driver_does_not_reach_the_name_of_an_operation() {
+    for driver in ["mcp", "acme.thing", "ana/bridge"] {
+        let node = NodeManifest {
+            driver: driver.to_owned(),
+            ..tracker()
+        };
+        let manifest = Manifest {
+            driver: driver.to_owned(),
+            ..bridge(&["node_ops"])
+        };
+        let named = manifest.serving(&node).unwrap().in_node("tracker").unwrap();
+        let names: Vec<&str> = named.ops.iter().map(|op| op.name.as_str()).collect();
+        assert_eq!(names, ["tracker.issues", "tracker.comment"], "{driver}");
+    }
+}
+
+#[test]
 fn a_suggestion_is_worth_nothing_until_a_person_confirms_it() {
     let told = problem_of(|op| op.suggested = vec!["class".to_owned(), "phrase".to_owned()]);
     assert_eq!(

@@ -1,3 +1,4 @@
+mod add;
 mod approval;
 mod brief;
 mod cli;
@@ -17,6 +18,7 @@ mod locations;
 mod mcp;
 mod memory;
 mod output;
+mod pack;
 mod package;
 mod program;
 mod prompt;
@@ -48,7 +50,7 @@ pub use cli::{
     NodeCommand, ProgramCommand,
 };
 pub use client::{Attached, Client, ClientError, dial};
-pub use context::{Context, Display, Environment, Reach, discover, reach, socket_for};
+pub use context::{Context, Display, Downloads, Environment, Reach, discover, reach, socket_for};
 pub use daemon::default_config;
 pub use draft::{Drafted, compared, drafted, node_file, suggested_class, tools_text};
 pub use error::{ErrorCode, Failure};
@@ -82,6 +84,7 @@ pub(crate) async fn request(client: &mut Client, call: Call) -> Result<Value, Fa
 pub fn check_local(command: &Command, json: bool, terminal: bool) -> Result<(), Failure> {
     let interactive = terminal && !json;
     match command {
+        Command::Add { source, .. } => add::check(source.as_deref()),
         Command::Run {
             program, inputs, ..
         } => run::check(program, inputs),
@@ -118,6 +121,14 @@ pub async fn execute(
 ) -> Result<u8, Failure> {
     let display = context.display;
     match command {
+        Command::Add {
+            source,
+            digest,
+            locked: _,
+        } => add::run(source.as_deref(), digest, context, out).await,
+        Command::Pack { folder, out: into } => {
+            pack::run(&folder, &into, context.json, context.width(), out)
+        }
         Command::Run {
             program,
             inputs,

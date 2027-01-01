@@ -18,6 +18,7 @@ grusmi-egress = { path = "crates/grusmi-egress" }
 grusmi-hal = { path = "crates/grusmi-hal" }
 grusmi-lang = { path = "crates/grusmi-lang" }
 grusmi-launcher = { path = "crates/grusmi-launcher" }
+grusmi-package = { path = "crates/grusmi-package" }
 grusmi-proto = { path = "crates/grusmi-proto" }
 grusmi-runtime = { path = "crates/grusmi-runtime" }
 grusmi-sandbox = { path = "crates/grusmi-sandbox" }
@@ -32,6 +33,7 @@ bytes = "1"
 cap-fs-ext = "4"
 cap-std = "4"
 clap = { version = "4", features = ["derive"] }
+flate2 = "1"
 h2 = "0.4"
 http = "1"
 http-body-util = "0.1"

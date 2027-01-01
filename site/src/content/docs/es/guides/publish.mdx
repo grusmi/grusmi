@@ -1,0 +1,98 @@
+---
+source: '1993bc262c17'
+title: Publicar un driver o una parte
+description: Prepara un paquete, compruébalo en tu máquina y publícalo en una versión de GitHub para que otros lo agreguen.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+Un paquete se publica como archivos de una versión (release), en un repositorio tuyo de GitHub. Los demás lo agregan con la dirección de esa versión. También sirve cualquier sitio con `https`, pero entonces tu nombre no se comprueba.
+
+## La carpeta
+
+Un paquete tiene un driver o una parte. Su carpeta es así:
+
+| | Driver | Parte |
+|---|---|---|
+| Quién es | `package.toml` | `package.toml` |
+| Licencia | `LICENSE` | `LICENSE` |
+| Opcional | `README.md`, `node.toml` | `README.md` |
+| Contenido | `x86_64-linux/`, con `driver.toml` y el binario | `polite-reply.%extension%` y `polite-reply.test.toml` |
+
+`package.toml` dice esto:
+
+```toml
+name = "ana/slack"
+version = 1
+summary = "Send and delete Slack messages"
+license = "Apache-2.0"
+repository = "https://github.com/ana/slack-driver"
+```
+
+- **`name`** empieza con tu cuenta de GitHub, en minúsculas. En un driver, `driver.toml` y el binario llevan el mismo nombre y la misma versión.
+- **`version`** es un número entero: 1, 2, 3. Un número publicado no se vuelve a usar.
+- **`summary`** es una línea de hasta 120 caracteres.
+- **`license`** tiene que permitir que otros lo copien y lo compartan.
+
+## Sugiere un nodo
+
+Un driver no hace nada sin un nodo. En `node.toml` sugieres uno, con la red, los secretos y las rutas que necesita:
+
+```toml
+name = "slack"
+driver = "ana/slack"
+class = "device"
+max_confidentiality = "public"
+network = ["slack.com"]
+commit = ["slack.delete"]
+```
+
+Se escribe como cualquier otro nodo. Su `name` no lleva guiones, porque es el comienzo de las operaciones, y `commit` usa ese nombre: `slack.delete` en el nodo `slack`. Si el nodo termina con otro nombre, `%ctl% add` lo cambia también en `commit`.
+
+Quien lo instala acepta cada cosa por separado, así que pide solo lo que uses. `max_confidentiality` es siempre `public`: subirlo lo decide quien instala. Esa persona también escribe a quién puede enviar el driver, así que `node.toml` no puede decirlo.
+
+## Empaquétalo
+
+<Terminal from="packages/pack-driver" />
+
+`%ctl% pack` no usa la red. Rechaza lo que otros no podrían instalar: un binario que no es estático, un archivo sin declarar o dos nombres que no coinciden. En una parte, además, ejecuta sus casos, y tienen que pasar:
+
+<Terminal from="packages/pack-part" />
+
+El hash es el que verán los demás al aprobarlo. El de un driver lo puedes calcular a mano, en la carpeta que tiene `driver.toml`:
+
+```sh
+LC_ALL=C sha256sum driver.toml slack | sha256sum
+```
+
+Prueba el paquete antes de publicarlo, con `%ctl% add` y la carpeta.
+
+## Una parte para otros
+
+No nombres un nodo en su texto: escribe `Send {reply} to team@example.com`, sin `, using mail`. Así, el programa de cada persona elige el nodo. Un agente que usa un nodo siempre lo nombra, así que di en el `README.md` qué nombre necesita. `%ctl% pack` te avisa en los dos casos.
+
+## Publícalo
+
+Sube todos los archivos de la carpeta a una misma versión:
+
+```sh
+gh release create v1 dist/*
+```
+
+La dirección para los demás es la de su `release.json`:
+
+```sh
+%ctl% add https://github.com/ana/slack-driver/releases/download/v1/release.json
+```
+
+Activa las versiones inmutables (immutable releases) en los ajustes del repositorio. Sin ellas, quien entre en tu cuenta puede cambiar lo que ya publicaste. Quien tenga la versión en `packages.lock` lo notaría; quien la agregue por primera vez, no.
+
+## Una plantilla para drivers
+
+[`contrib/driver-template`](%repository%/tree/main/contrib/driver-template) es un driver completo en su propio repositorio, con una acción que lo prueba, lo empaqueta y lo publica cuando subes una etiqueta. Su `README.md` dice qué cambiar.
+
+La acción compila y publica en trabajos separados, así que el código del driver nunca tiene permiso para publicar. También firma de dónde sale cada archivo. Eso demuestra qué commit lo hizo, no que sea bueno.
+
+## Lo que no hay
+
+No hay una lista de paquetes, ni buscador, ni aviso de versiones nuevas. Si retiras una versión, quien la tiene la conserva, y nadie recibe un aviso.

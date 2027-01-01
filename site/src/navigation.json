@@ -20,11 +20,13 @@
       "guides/loops",
       "guides/agents",
       "guides/parts",
+      "guides/packages",
       "guides/commands",
       "guides/mail",
       "guides/schedules",
       "guides/tests",
-      "guides/drivers"
+      "guides/drivers",
+      "guides/publish"
     ]
   },
   { "key": "nav.reference", "pages": ["reference/language", "reference/cli", "reference/configuration"] },

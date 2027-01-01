@@ -1,0 +1,5 @@
+name = "ana/polite-reply"
+version = 1
+summary = "Write a polite reply that promises nothing"
+license = "Apache-2.0"
+repository = "https://github.com/ana/parts"

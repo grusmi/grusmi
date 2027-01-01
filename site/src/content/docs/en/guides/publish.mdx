@@ -1,0 +1,97 @@
+---
+title: Publish a driver or a part
+description: Prepare a package, check it on your machine and publish it in a release of GitHub, so that others can add it.
+---
+
+import Terminal from '../../../../components/Terminal.astro';
+
+You publish a package as files of a release, in a repository of yours on GitHub. Others add it with the address of that release. Any site with `https` works too, but then your name is not checked.
+
+## The folder
+
+A package has one driver or one part. Its folder is like this:
+
+| | Driver | Part |
+|---|---|---|
+| Who it is | `package.toml` | `package.toml` |
+| License | `LICENSE` | `LICENSE` |
+| Optional | `README.md`, `node.toml` | `README.md` |
+| Content | `x86_64-linux/`, with `driver.toml` and the binary | `polite-reply.%extension%` and `polite-reply.test.toml` |
+
+`package.toml` says this:
+
+```toml
+name = "ana/slack"
+version = 1
+summary = "Send and delete Slack messages"
+license = "Apache-2.0"
+repository = "https://github.com/ana/slack-driver"
+```
+
+- **`name`** starts with your GitHub account, in lowercase. In a driver, `driver.toml` and the binary have the same name and version.
+- **`version`** is a whole number: 1, 2, 3. A published number is not used again.
+- **`summary`** is one line of up to 120 characters.
+- **`license`** has to let others copy and share it.
+
+## Suggest a node
+
+A driver does nothing without a node. In `node.toml` you suggest one, with the network, the secrets and the paths that it needs:
+
+```toml
+name = "slack"
+driver = "ana/slack"
+class = "device"
+max_confidentiality = "public"
+network = ["slack.com"]
+commit = ["slack.delete"]
+```
+
+It is written like any other node. Its `name` has no hyphens, because it starts the operations, and `commit` uses that name: `slack.delete` in the node `slack`. If the node ends up with another name, `%ctl% add` changes it in `commit` too.
+
+Whoever installs it accepts each thing separately, so ask only for what you use. `max_confidentiality` is always `public`: only the person who installs it can raise it. That person also writes to whom the driver may send, so `node.toml` cannot say it.
+
+## Pack it
+
+<Terminal from="packages/pack-driver" />
+
+`%ctl% pack` does not use the network. It refuses what others could not install: a binary that is not static, a file that is not listed, or two names that do not match. In a part it also runs its cases, and they have to pass:
+
+<Terminal from="packages/pack-part" />
+
+The digest is the one that others will see when they approve it. For a driver you can get it by hand, in the folder with `driver.toml`:
+
+```sh
+LC_ALL=C sha256sum driver.toml slack | sha256sum
+```
+
+Try the package before publishing it, with `%ctl% add` and the folder.
+
+## A part for others
+
+Do not name a node in its text: write `Send {reply} to team@example.com`, without `, using mail`. That way, the program of each person chooses the node. An agent that uses a node always names it, so say in the `README.md` which name it needs. `%ctl% pack` warns you about both.
+
+## Publish it
+
+Upload every file in the folder to one release:
+
+```sh
+gh release create v1 dist/*
+```
+
+The address for others is the one of its `release.json`:
+
+```sh
+%ctl% add https://github.com/ana/slack-driver/releases/download/v1/release.json
+```
+
+Turn on immutable releases in the settings of the repository. Without them, someone who gets into your account can change what you already published. Whoever has the version in `packages.lock` would notice; whoever adds it for the first time would not.
+
+## A template for drivers
+
+[`contrib/driver-template`](%repository%/tree/main/contrib/driver-template) is a whole driver in its own repository, with an action that tests, packs and publishes it when you push a tag. Its `README.md` says what to change.
+
+The action builds and publishes in separate jobs, so the code of the driver never has permission to publish. It also signs where each file comes from. That proves which commit made it, not that it is good.
+
+## What there is not
+
+There is no list of packages, search or notice of new versions. If you withdraw a version, whoever has it keeps it, and nobody is told.

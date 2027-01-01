@@ -1,12 +1,12 @@
 use std::io::Write;
 use std::path::Path;
 
-use grusmi_abi::NodeManifest;
 use grusmi_abi::control::{Call, NodeRemoved};
 use grusmi_abi::network::{NetworkRule, network_rules};
 use grusmi_abi::registry::{
     DriverEntry, DriverState, NodeEntry, RegistryView, Request, RequestKind, Status,
 };
+use grusmi_abi::{NodeManifest, PackageContents};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -16,6 +16,7 @@ use crate::client::Client;
 use crate::context::Context;
 use crate::draft::{self, Draft};
 use crate::error::{ErrorCode, Failure};
+use crate::fitting::{ScreenLine, fitted};
 use crate::install::{Approved, Pending, Retry, confirm, pending_failure, report};
 use crate::output::{print_text, print_value};
 use crate::package::read_package;
@@ -33,11 +34,11 @@ fn short(digest: &str) -> &str {
     &digest[..SHORT.min(digest.len())]
 }
 
-async fn connect(socket: &Path) -> Result<Client, Failure> {
+pub(crate) async fn connect(socket: &Path) -> Result<Client, Failure> {
     Ok(Client::connect(socket).await?)
 }
 
-async fn registry(client: &mut Client) -> Result<RegistryView, Failure> {
+pub(crate) async fn registry(client: &mut Client) -> Result<RegistryView, Failure> {
     decode(client.call(Call::Registry).await?)
 }
 
@@ -211,7 +212,17 @@ struct Approval<'a> {
     digest: Option<String>,
 }
 
-pub(crate) fn approval_view(view: &RegistryView, request: &Request) -> Result<String, Failure> {
+pub(crate) fn approval_view(
+    view: &RegistryView,
+    request: &Request,
+    width: Option<usize>,
+) -> Result<String, Failure> {
+    let whole = whole_view(view, request)?;
+    let lines: Vec<ScreenLine> = whole.lines().map(ScreenLine::own).collect();
+    Ok(fitted(&lines, width).join("\n"))
+}
+
+fn whole_view(view: &RegistryView, request: &Request) -> Result<String, Failure> {
     let gone = || {
         Failure::new(
             ErrorCode::NotFound,
@@ -264,7 +275,7 @@ async fn approve(
     let view = registry(&mut client).await?;
     let request = request_for(&view, approval.kind, approval.name)?.clone();
     let digest = if interactive {
-        print_text(out, &approval_view(&view, &request)?)?;
+        print_text(out, &approval_view(&view, &request, context.width())?)?;
         if let Some(given) = &approval.digest
             && *given != request.digest
         {
@@ -327,7 +338,7 @@ async fn approve(
     Ok(0)
 }
 
-fn approved_text(kind: RequestKind, name: &str, digest: &str) -> Approved {
+pub(crate) fn approved_text(kind: RequestKind, name: &str, digest: &str) -> Approved {
     Approved {
         kind,
         name: name.to_owned(),
@@ -352,6 +363,17 @@ async fn node_add(
     out: &mut impl Write,
 ) -> Result<u8, Failure> {
     let manifest = read_manifest(file)?;
+    let added = add_manifest(context, manifest, file, digest, out).await?;
+    report(&added, context.json, out)
+}
+
+pub(crate) async fn add_manifest(
+    context: &mut Context<'_>,
+    manifest: NodeManifest,
+    file: &Path,
+    digest: Option<String>,
+    out: &mut impl Write,
+) -> Result<Approved, Failure> {
     let mut client = connect(&context.socket).await?;
     let entry: NodeEntry = decode(
         client
@@ -373,7 +395,7 @@ async fn node_add(
                 )));
             }
             let view_text = if context.interactive() {
-                approval_view(&view, &request)?
+                approval_view(&view, &request, context.width())?
             } else {
                 String::new()
             };
@@ -405,11 +427,7 @@ async fn node_add(
             )));
         }
     }
-    report(
-        &approved_text(RequestKind::Node, &name, &entry.digest),
-        context.json,
-        out,
-    )
+    Ok(approved_text(RequestKind::Node, &name, &entry.digest))
 }
 
 #[derive(Deserialize)]
@@ -424,7 +442,23 @@ async fn driver_install(
     digest: Option<String>,
     out: &mut impl Write,
 ) -> Result<u8, Failure> {
-    let package = read_package(dir)?;
+    let target = dir.display().to_string();
+    let retry = Retry {
+        command: "driver install",
+        target: &target,
+        options: &[],
+    };
+    let installed = install_package(context, read_package(dir)?, &retry, digest, out).await?;
+    report(&installed, context.json, out)
+}
+
+pub(crate) async fn install_package(
+    context: &mut Context<'_>,
+    package: PackageContents,
+    retry: &Retry<'_>,
+    digest: Option<String>,
+    out: &mut impl Write,
+) -> Result<Approved, Failure> {
     let mut client = connect(&context.socket).await?;
     let approving = digest.is_some();
     let answer = client
@@ -435,15 +469,15 @@ async fn driver_install(
         .await?;
     if approving {
         let approved: Staged = decode(answer)?;
-        return report(
-            &approved_text(RequestKind::Driver, &approved.name, &approved.digest),
-            context.json,
-            out,
-        );
+        return Ok(approved_text(
+            RequestKind::Driver,
+            &approved.name,
+            &approved.digest,
+        ));
     }
     let request: Request = decode(answer)?;
     let view_text = if context.interactive() {
-        approval_view(&registry(&mut client).await?, &request)?
+        approval_view(&registry(&mut client).await?, &request, context.width())?
     } else {
         String::new()
     };
@@ -459,18 +493,12 @@ async fn driver_install(
         unoffered: Vec::new(),
         pauses: Vec::new(),
     };
-    let target = dir.display().to_string();
-    let retry = Retry {
-        command: "driver install",
-        target: &target,
-        options: &[],
-    };
-    confirm(&mut client, pending, &retry, context, out).await?;
-    report(
-        &approved_text(RequestKind::Driver, &request.name, &request.digest),
-        context.json,
-        out,
-    )
+    confirm(&mut client, pending, retry, context, out).await?;
+    Ok(approved_text(
+        RequestKind::Driver,
+        &request.name,
+        &request.digest,
+    ))
 }
 
 fn removed(kind: &str, name: &str, json: bool, out: &mut impl Write) -> Result<u8, Failure> {

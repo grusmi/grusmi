@@ -237,7 +237,7 @@ async fn context_of(
         .iter()
         .find(|pending| pending.id == *id)
         .ok_or_else(|| gone(id))?;
-    approval_view(&view, pending)
+    approval_view(&view, pending, width)
 }
 
 fn gone(id: &str) -> Failure {

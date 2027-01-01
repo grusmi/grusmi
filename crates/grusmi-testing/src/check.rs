@@ -99,6 +99,16 @@ fn site_ops(nodes: &Nodes) -> Result<Vec<OpSpec>, String> {
 }
 
 pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
+    let level_of = |op: &str| {
+        file?
+            .nodes
+            .get(node_of(op))
+            .map(NodeSection::confidentiality)
+    };
+    Ok(Phrases::new(&operations(file)?)?.limited(level_of))
+}
+
+pub(crate) fn operations(file: Option<&CaseFile>) -> Result<Vec<OpSpec>, String> {
     let mut nodes: BTreeSet<&str> = BTreeSet::new();
     let mut simulated: Vec<OpSpec> = Vec::new();
     if let Some(file) = file {
@@ -124,7 +134,7 @@ pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
     if nodes.is_empty() {
         nodes.insert(DEFAULT_PREFIX);
     }
-    let ops: Vec<OpSpec> = nodes
+    let ops = nodes
         .into_iter()
         .map(|node| {
             let section = file.and_then(|file| file.nodes.get(node));
@@ -135,13 +145,7 @@ pub(crate) fn phrases(file: Option<&CaseFile>) -> Result<Phrases, String> {
         .chain(site_ops(file.map_or(&Nodes::new(), |file| &file.nodes))?)
         .chain(simulated)
         .collect();
-    let level_of = |op: &str| {
-        file?
-            .nodes
-            .get(node_of(op))
-            .map(NodeSection::confidentiality)
-    };
-    Ok(Phrases::new(&ops)?.limited(level_of))
+    Ok(ops)
 }
 
 pub fn check(source: &str, file: Option<&CaseFile>) -> Vec<Problem> {

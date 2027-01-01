@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub const LAUNCH_PROTOCOL: u32 = 1;
 pub const DRIVER_MEMORY: u64 = 1 << 30;
 
+const ELF_MACHINES: [(&str, u16); 2] = [("x86_64", 62), ("aarch64", 183)];
 const ELF_MAGIC: &[u8] = b"\x7fELF";
 const ELF_CLASS_64: u8 = 2;
 const ELF_LITTLE_ENDIAN: u8 = 1;
@@ -190,6 +191,11 @@ pub fn needs_loader(elf: &[u8]) -> Result<bool, String> {
         }
     }
     Ok(false)
+}
+
+pub fn is_for_machine(elf: &[u8], machine: &str) -> Result<bool, String> {
+    let code = u16::from_le_bytes(field(elf, 18)?);
+    Ok(ELF_MACHINES.contains(&(machine, code)))
 }
 
 pub fn lowest_fixed_address(elf: &[u8]) -> Result<Option<u64>, String> {

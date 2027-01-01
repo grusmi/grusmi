@@ -1,12 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use grusmi_abi::command::RUN_NODE;
+use grusmi_abi::copies::COPY_NODE;
 use grusmi_abi::exe::{Input, Piece, Reference, reference_spans};
-use grusmi_abi::{Schema, Step, Value, valid_name, with_the_misleading};
+use grusmi_abi::flows::node_of;
+use grusmi_abi::{Schema, Step, Value, is_syscall, valid_name, with_the_misleading};
 
 use crate::CompileError;
 use crate::actions::{first_mark, pieces};
 use crate::allows::{ALLOW, Asked, asked_by, is_an_allow};
-use crate::body::{Returns, Scope, parse_block};
+use crate::body::{Returns, Scope, parse_block, permissions};
 use crate::chooser::Chooser;
 use crate::header::{GOAL_KEYWORD, PROGRAM, first_rest, keyword_rest, parse_inputs};
 use crate::lines::{Line, count_lines, read_lines};
@@ -72,6 +75,38 @@ impl Part {
         }
         Some(given)
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartFacts {
+    pub phrase: String,
+    pub returns: bool,
+    pub allows: Vec<String>,
+    pub nodes: BTreeSet<String>,
+}
+
+pub fn describe_part(
+    name: &str,
+    source: &str,
+    phrases: &Phrases,
+) -> Result<PartFacts, CompileError> {
+    let part = read_part(name, source, phrases, None)?;
+    let uses = permissions(&part.body);
+    let of_a_node = |op: &String| !is_syscall(op) && ![COPY_NODE, RUN_NODE].contains(&node_of(op));
+    let nodes = uses.iter().map(|used| &used.op).filter(|op| of_a_node(op));
+    let nodes = nodes.map(|op| node_of(op).to_owned()).collect();
+    let mut allows: Vec<String> = Vec::new();
+    for asked in part.asked {
+        if !allows.contains(&asked.allow) {
+            allows.push(asked.allow);
+        }
+    }
+    Ok(PartFacts {
+        phrase: part.shown,
+        returns: part.returned.is_some(),
+        allows,
+        nodes,
+    })
 }
 
 fn capitalized(phrase: &str) -> String {

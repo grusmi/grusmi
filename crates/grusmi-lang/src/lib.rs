@@ -36,7 +36,10 @@ use linker::Linker;
 use parts::{Returned, check_size, check_visible, read_part};
 
 pub use calls::{named_neighbours, named_parts};
-pub use parts::{LONGEST_PART, LONGEST_SOURCE, MOST_PARTS, Parts, is_part, valid_part_name};
+pub use parts::{
+    LONGEST_PART, LONGEST_SOURCE, MOST_PARTS, PartFacts, Parts, describe_part, is_part,
+    valid_part_name,
+};
 pub use phrases::Phrases;
 pub use shares::settle_shares;
 
