@@ -62,9 +62,13 @@ use crate::operators::Operators;
 use crate::programs::{ProgramError, ProgramStore};
 use crate::roots::{check_root, declared_root};
 use crate::schedules::Schedules;
+use crate::sessions::Sessions;
 use crate::setup::secret_store;
 
 mod scheduling;
+mod signing;
+
+use self::signing::{equip, talks_to_a_server, with_accounts};
 
 #[derive(Clone)]
 pub struct DaemonOptions {
@@ -376,6 +380,7 @@ struct Daemon {
     watching: Vec<Sender<WatchEvent>>,
     file: DaemonFile,
     secrets: Arc<SecretStore>,
+    sessions: Arc<Sessions>,
     commands: UnboundedSender<Command>,
     notes: Store,
     programs: ProgramStore,
@@ -428,6 +433,7 @@ const STARTUP_PATIENCE: Duration = Duration::from_millis(500);
 const NOTES_FILE: &str = "notes.sqlite";
 const PROGRAMS_DIR: &str = "programs";
 const SCHEDULES_DIR: &str = "schedules";
+const SESSIONS_DIR: &str = "sessions";
 const COPIES_DIR: &str = "copies";
 const REMOVING_COPIES: Duration = Duration::from_secs(5);
 pub(crate) const DRIVERS_DIR: &str = "drivers";
@@ -675,6 +681,12 @@ fn duties(nodes: &[NodeManifest], external: &External) -> BTreeMap<String, Duty>
         .collect()
 }
 
+struct Supplies<'a> {
+    secrets: &'a Arc<SecretStore>,
+    berths: &'a Arc<Berths>,
+    sessions: &'a Arc<Sessions>,
+}
+
 struct Linked {
     demands: Vec<Demand>,
     effective: DaemonFile,
@@ -701,8 +713,7 @@ impl Linked {
         node: &NodeManifest,
         registry: &DriverRegistry,
         drivers: &mut dyn Drivers,
-        secrets: &Arc<SecretStore>,
-        berths: &Arc<Berths>,
+        supplies: &Supplies<'_>,
     ) -> Result<(), String> {
         check_node(node)?;
         if is_builtin_driver(&node.driver) {
@@ -722,11 +733,17 @@ impl Linked {
             check_images(node, &found.manifest)?;
             found.manifest.serving(node)?;
         }
+        if node.signed_in.is_none()
+            && let Some(problem) = supplies.sessions.problem_of(node)
+        {
+            return Err(problem);
+        }
         let request = LinkRequest {
             node,
             package,
-            secrets,
-            berths,
+            secrets: supplies.secrets,
+            berths: supplies.berths,
+            sessions: supplies.sessions,
         };
         match drivers.link(request)? {
             Link::Core(slot) => {
@@ -766,12 +783,11 @@ impl Linked {
         expected: Option<&Duty>,
         registry: &DriverRegistry,
         drivers: &mut dyn Drivers,
-        secrets: &Arc<SecretStore>,
-        berths: &Arc<Berths>,
+        supplies: &Supplies<'_>,
     ) -> Result<(), Unplaced> {
         let node = &demand.node;
         let outcome = self
-            .attach(node, registry, drivers, secrets, berths)
+            .attach(node, registry, drivers, supplies)
             .and_then(|()| duty(node, &self.external))
             .map_err(|reason| Unplaced {
                 reason,
@@ -827,7 +843,7 @@ fn link(
     file: &DaemonFile,
     registry: &mut DriverRegistry,
     drivers: &mut dyn Drivers,
-    secrets: &Arc<SecretStore>,
+    supplies: &Supplies<'_>,
     workshop: &Workshop,
     copies: &Arc<Copies>,
 ) -> (Linked, BoxFuture<'static, ()>) {
@@ -849,7 +865,7 @@ fn link(
         warnings: Vec::new(),
     };
     for node in nodes {
-        match linked.attach(&node, registry, drivers, secrets, workshop.berths()) {
+        match linked.attach(&node, registry, drivers, supplies) {
             Ok(()) => linked.effective.nodes.push(node),
             Err(error) => {
                 linked.warnings.push(format!(
@@ -974,12 +990,15 @@ fn only_reads(call: &Call) -> bool {
             | Call::Requests
             | Call::Inbox
             | Call::Schedules
+            | Call::Sessions
     )
 }
 
 fn waits_for_the_reload(command: &Command) -> bool {
     match command {
-        Command::Call { call, .. } | Command::Registry { call, .. } => !only_reads(call),
+        Command::Call { call, .. } | Command::Registry { call, .. } => {
+            !only_reads(call) && !talks_to_a_server(call)
+        }
         Command::Launch { .. } | Command::Cancel { .. } => true,
         Command::Attach { .. }
         | Command::Watch { .. }
@@ -1014,13 +1033,28 @@ pub async fn start(mut options: DaemonOptions, drivers: impl Drivers) -> Result<
         options.file.copies.limits(),
     ));
     let left_boxes = workshop.clear_leftovers(registry.list().nodes).await;
-    registry.sync_config_nodes(&options.file.nodes, daemon_identity())?;
     let secrets = Arc::new(secret_store(&options.file));
+    let clock = Arc::clone(&options.clock);
+    let (sessions, unread) = Sessions::open(
+        &options.state_dir.join(SESSIONS_DIR),
+        Arc::new(move || u64::try_from(clock.now().as_millisecond()).unwrap_or(0)),
+        &secrets,
+        drivers.errands(),
+    )?;
+    if !sessions.is_empty() {
+        equip(&sessions, &registry);
+    }
+    let declared = with_accounts(&options.file.nodes, &sessions, &registry);
+    registry.sync_config_nodes(&declared, daemon_identity())?;
     let (linked, stopping) = link(
         &options.file,
         &mut registry,
         drivers.as_mut(),
-        &secrets,
+        &Supplies {
+            secrets: &secrets,
+            berths: workshop.berths(),
+            sessions: &sessions,
+        },
         &workshop,
         &copies,
     );
@@ -1059,6 +1093,7 @@ pub async fn start(mut options: DaemonOptions, drivers: impl Drivers) -> Result<
     let mut warnings = options.file.rule_warnings(&registry.offered_ops());
     warnings.extend(secrets.credential_problems());
     warnings.extend(left_boxes);
+    warnings.extend(unread);
     warnings.extend(linked.warnings.iter().cloned());
     warnings.extend(retired);
     warnings.extend(recovery_warnings);
@@ -1138,6 +1173,7 @@ pub async fn start(mut options: DaemonOptions, drivers: impl Drivers) -> Result<
         watching: Vec::new(),
         file: options.file.clone(),
         secrets,
+        sessions,
         commands: commands.clone(),
         registry,
         drivers,
@@ -1438,6 +1474,17 @@ impl Daemon {
                             let _ = reply.send(answer);
                         });
                     }
+                    Some(Command::Registry { client, call, reply }) if talks_to_a_server(&call) => {
+                        let origin = Origin { channel: Channel::Grusmi, client };
+                        let errand = self.session_errand(call, &origin);
+                        tokio::spawn(async move {
+                            let answer = match errand {
+                                Ok(errand) => errand.await,
+                                Err(refused) => Err(refused),
+                            };
+                            let _ = reply.send(answer);
+                        });
+                    }
                     Some(Command::Registry { client, call, reply }) if only_reads(&call) => {
                         let _ = reply.send(self.registry_call(client, call));
                     }
@@ -1445,6 +1492,7 @@ impl Daemon {
                         let earlier = mem::take(&mut self.reload);
                         changed = Some((reply, self.registry_call(client, call)));
                         if self.reload {
+                            self.equip_sessions();
                             self.reconcile()?;
                         }
                         self.reload |= earlier;
@@ -1502,6 +1550,7 @@ impl Daemon {
             self.drain_traces();
             if self.reloading.is_none() {
                 self.launch_due()?;
+                self.check_scheduled_sessions();
                 self.fail_stranded()?;
                 self.start_reload();
             }
@@ -1727,6 +1776,9 @@ impl Daemon {
         if let Err(problem) = launch.check_levels(&executable) {
             return Ok(Err(ApiError::InvalidArgument(problem)));
         }
+        if let Err(ended) = self.check_sessions(&executable) {
+            return Ok(Err(ended));
+        }
         let policy = match self.file.user_policy(CLI_USER) {
             Ok(policy) => policy,
             Err(error) => return Ok(Err(ApiError::Internal(error))),
@@ -1935,6 +1987,7 @@ impl Daemon {
                 pauses,
             }
         }));
+        items.extend(self.session_notices());
         items
     }
 
@@ -2186,7 +2239,14 @@ impl Daemon {
             | Call::Schedules
             | Call::SchedulePause { .. }
             | Call::ScheduleResume { .. }
-            | Call::ScheduleRemove { .. } => Ok(Err(rejected(
+            | Call::ScheduleRemove { .. }
+            | Call::SessionLook { .. }
+            | Call::SessionBegin { .. }
+            | Call::SessionFinish { .. }
+            | Call::SessionKeep { .. }
+            | Call::SessionRenew { .. }
+            | Call::SessionEnd { .. }
+            | Call::Sessions => Ok(Err(rejected(
                 "registry calls need the identity of the client",
             ))),
         }
@@ -2198,15 +2258,20 @@ impl Daemon {
         approve: Option<&str>,
         origin: &Origin,
     ) -> Result<BoxFuture<'static, Result<Value, RpcError>>, RpcError> {
+        let bare = NodeManifest {
+            signed_in: None,
+            ..manifest.clone()
+        };
         let package = self
             .registry
-            .package_to_survey(manifest, approve, origin)
+            .package_to_survey(&bare, approve, origin)
             .map_err(registry_error)?;
         let request = LinkRequest {
-            node: manifest,
+            node: &self.signed_node(bare)?,
             package: Ok(package),
             secrets: &self.secrets,
             berths: self.workshop.berths(),
+            sessions: &self.sessions,
         };
         let survey = self.drivers.survey(request).map_err(rejected)?;
         Ok(Box::pin(async move {
@@ -2280,9 +2345,10 @@ impl Daemon {
                 Ok(json!({}))
             }
             Call::NodeAdd { manifest, approve } => {
+                let manifest = self.signed_node(*manifest)?;
                 let entry = self
                     .registry
-                    .add_node(*manifest, origin.clone())
+                    .add_node(manifest, origin.clone())
                     .map_err(registry_error)?;
                 self.reload = true;
                 let Some(approve) = approve else {
@@ -2343,6 +2409,9 @@ impl Daemon {
             | Call::SchedulePause { .. }
             | Call::ScheduleResume { .. }
             | Call::ScheduleRemove { .. } => self.schedule_call(origin.client, call),
+            Call::SessionBegin { .. } | Call::SessionKeep { .. } | Call::Sessions => {
+                self.session_call(call, &origin)
+            }
             _ => Err(rejected("this is not a registry call")),
         }
     }
@@ -2765,6 +2834,7 @@ impl Daemon {
         for entry in &mut view.nodes {
             entry.process = processes.remove(&entry.manifest.name);
         }
+        self.mark_sessions(&mut view);
         view
     }
 
@@ -2832,8 +2902,11 @@ impl Daemon {
                 expected,
                 &self.registry,
                 self.drivers.as_mut(),
-                &self.secrets,
-                self.workshop.berths(),
+                &Supplies {
+                    secrets: &self.secrets,
+                    berths: self.workshop.berths(),
+                    sessions: &self.sessions,
+                },
             );
             match placed {
                 Ok(()) => back.push(node.clone()),
@@ -2973,7 +3046,11 @@ impl Daemon {
             &self.file,
             &mut self.registry,
             self.drivers.as_mut(),
-            &self.secrets,
+            &Supplies {
+                secrets: &self.secrets,
+                berths: self.workshop.berths(),
+                sessions: &self.sessions,
+            },
             &self.workshop,
             &self.copies,
         );

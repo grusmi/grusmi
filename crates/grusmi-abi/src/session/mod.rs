@@ -3,6 +3,7 @@ mod address;
 mod client;
 mod form;
 mod talk;
+mod view;
 
 pub use account::{Account, SignedIn};
 pub use address::SecureAddress;
@@ -15,6 +16,12 @@ pub use talk::{
     LOOK_OP, LookTask, Looked, MOST_SCOPES, REFRESH, SecretWay, Signing, TASK_SETTING, TOKEN,
     VERIFIER, authorization_url, is_a_scope, read_scopes,
 };
+pub use view::{
+    SessionBegun, SessionEnded, SessionGranted, SessionKept, SessionLook, SessionOffer, SessionRow,
+    Wanted,
+};
+
+pub const RENEWAL_SCOPE: &str = "offline_access";
 
 pub const SESSION_HOST: &str = "session";
 pub const SESSION_PORT: u16 = 1;

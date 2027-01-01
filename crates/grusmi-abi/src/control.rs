@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::exe::Input;
 use crate::review::Review;
 use crate::schedule::Pausing;
+use crate::session::Wanted;
 use crate::{
     ActionOutcome, Block, Budget, Confidentiality, CoreId, CoreSize, Isolation, Item, JobBlock,
     JobId, LineTable, NodeManifest, PackageContents, Permission, Pid,
@@ -42,7 +43,7 @@ pub fn is_unmapped(uid: u32) -> bool {
     uid == OVERFLOW_UID || uid == u32::MAX
 }
 
-const METHODS: [&str; 33] = [
+const METHODS: [&str; 40] = [
     "ps",
     "reply",
     "kill",
@@ -76,6 +77,13 @@ const METHODS: [&str; 33] = [
     "schedule_pause",
     "schedule_resume",
     "schedule_remove",
+    "session_look",
+    "session_begin",
+    "session_finish",
+    "session_keep",
+    "session_renew",
+    "session_end",
+    "sessions",
 ];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -205,6 +213,32 @@ pub enum Call {
     ScheduleRemove {
         name: String,
     },
+    SessionLook {
+        wanted: Box<Wanted>,
+        #[serde(default)]
+        accepted: Vec<String>,
+    },
+    SessionBegin {
+        name: String,
+        digest: String,
+        port: u16,
+    },
+    SessionFinish {
+        name: String,
+        answer: String,
+    },
+    SessionKeep {
+        name: String,
+        digest: String,
+        keep: bool,
+    },
+    SessionRenew {
+        name: String,
+    },
+    SessionEnd {
+        name: String,
+    },
+    Sessions,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -253,6 +287,13 @@ impl Call {
                 | Call::SchedulePause { .. }
                 | Call::ScheduleResume { .. }
                 | Call::ScheduleRemove { .. }
+                | Call::SessionLook { .. }
+                | Call::SessionBegin { .. }
+                | Call::SessionFinish { .. }
+                | Call::SessionKeep { .. }
+                | Call::SessionRenew { .. }
+                | Call::SessionEnd { .. }
+                | Call::Sessions
         )
     }
 }
@@ -368,6 +409,7 @@ impl Request {
             && method != "isolation"
             && method != "commands"
             && method != "schedules"
+            && method != "sessions"
         {
             call.insert("params".to_owned(), params.clone());
         }

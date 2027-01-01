@@ -9,12 +9,14 @@ use grusmi_runtime::{CoreSlot, Cores, SecretStore};
 
 use crate::berths::Berths;
 use crate::registry::Package;
+use crate::sessions::{Errands, Nobody, Sessions};
 
 pub struct LinkRequest<'a> {
     pub node: &'a NodeManifest,
     pub package: Result<Package, String>,
     pub secrets: &'a Arc<SecretStore>,
     pub berths: &'a Arc<Berths>,
+    pub sessions: &'a Arc<Sessions>,
 }
 
 pub enum Link {
@@ -30,6 +32,10 @@ pub trait Drivers: Send + 'static {
         _request: LinkRequest<'_>,
     ) -> Result<BoxFuture<'static, Result<String, String>>, String> {
         Err("this daemon starts no drivers".to_owned())
+    }
+
+    fn errands(&self) -> Arc<dyn Errands> {
+        Arc::new(Nobody)
     }
 
     fn end_job(&mut self, _job: JobId) {}

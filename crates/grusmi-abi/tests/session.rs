@@ -22,6 +22,7 @@ fn signing() -> Signing {
         promises_issuer: true,
         takes_documents: true,
         registers: false,
+        has_a_renewal_scope: false,
         methods: Vec::new(),
         asked: Vec::new(),
         offered: Vec::new(),

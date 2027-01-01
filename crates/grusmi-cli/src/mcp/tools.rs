@@ -18,7 +18,7 @@ use crate::brief::LANGUAGE;
 use crate::client::{Attached, Client};
 use crate::context::{Environment, discover, reach};
 use crate::error::{ErrorCode, Failure};
-use crate::inbox::{Answer, call_for, told, waiting, what};
+use crate::inbox::{Answer, call_for, command_for, told, waiting, what};
 use crate::job::code_of;
 use crate::program::{both_views, checked_view};
 use crate::story::{blocked_steps, story, story_lines};
@@ -313,19 +313,26 @@ fn shown_to_a_person(id: &str) -> String {
     format!("grusmi inbox answer {id}")
 }
 
+fn done_by_a_person(item: &InboxItem) -> String {
+    match item {
+        InboxItem::Session { .. } => command_for(item),
+        item => shown_to_a_person(item.id()),
+    }
+}
+
 fn entry(item: &InboxItem) -> Value {
     json!({
         "id": item.id(),
         "what": what(item),
         "entry": told(item),
-        "answer_with": shown_to_a_person(item.id()),
+        "answer_with": done_by_a_person(item),
     })
 }
 
 fn is_of_job(item: &InboxItem, wanted: JobId) -> bool {
     match item {
         InboxItem::Question { job, .. } | InboxItem::Approval { job, .. } => *job == wanted,
-        InboxItem::Install { .. } => false,
+        InboxItem::Install { .. } | InboxItem::Session { .. } => false,
     }
 }
 
@@ -355,12 +362,15 @@ fn permission_for(item: &InboxItem) -> Option<Allowed> {
             request: RequestKind::Program,
             ..
         } => Some(Allowed::ApprovePrograms),
-        InboxItem::Install { .. } => None,
+        InboxItem::Install { .. } | InboxItem::Session { .. } => None,
     }
 }
 
 fn answer_to(item: &InboxItem, given: Answered) -> Result<Answer, Failure> {
     match (item, given) {
+        (InboxItem::Session { .. }, _) => {
+            Err(Failure::usage("only a person signs in, in a terminal"))
+        }
         (
             InboxItem::Question { .. },
             Answered {
@@ -599,10 +609,7 @@ impl Tools {
                 ErrorCode::PendingApproval,
                 format!("`{}` has to be answered by a person", given.id),
             )
-            .with_hint(format!(
-                "they can answer with: {}",
-                shown_to_a_person(&given.id)
-            )));
+            .with_hint(format!("they can answer with: {}", done_by_a_person(item))));
         }
         let answer = answer_to(item, given)?;
         request(&mut client, call_for(item, &answer)).await?;

@@ -50,6 +50,8 @@ pub struct Signing {
     pub takes_documents: bool,
     pub registers: bool,
     #[serde(default)]
+    pub has_a_renewal_scope: bool,
+    #[serde(default)]
     pub methods: Vec<String>,
     #[serde(default)]
     pub asked: Vec<String>,

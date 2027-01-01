@@ -7,7 +7,8 @@ use grusmi_abi::inbox::{InboxItem, question_text};
 use grusmi_abi::registry::{RegistryView, RequestKind};
 use grusmi_abi::review::{Action, Review};
 use grusmi_abi::schedule::Pausing;
-use grusmi_abi::{Item, JobId};
+use grusmi_abi::session::start_command;
+use grusmi_abi::{Item, JobId, join_with};
 use serde_json::{Value, json};
 
 use crate::approval::{inbox_summary, inbox_view, seen_in_the_inbox, shown_in};
@@ -53,6 +54,7 @@ pub(crate) fn command_for(item: &InboxItem) -> String {
         InboxItem::Install { id, digest, .. } => {
             format!("grusmi inbox answer {id} --digest {digest}")
         }
+        InboxItem::Session { name, .. } => start_command(name),
     }
 }
 
@@ -190,6 +192,21 @@ pub(crate) fn what(item: &InboxItem) -> String {
                 pausing(pauses)
             )
         }
+        InboxItem::Session {
+            name,
+            reason,
+            nodes,
+            ..
+        } => {
+            let users = match nodes.as_slice() {
+                [] => String::new(),
+                nodes => format!("; used by {}", join_with(nodes, "and")),
+            };
+            format!(
+                "session {name} ended: {reason}{users}; sign in again with {}",
+                start_command(name)
+            )
+        }
     };
     printable(&text)
 }
@@ -210,10 +227,16 @@ fn inbox_table(items: &[InboxItem], width: Option<usize>) -> String {
     let rows: Vec<ScreenLine> = rows.lines().map(ScreenLine::own).collect();
     let views = items.iter().filter_map(|item| inbox_summary(item, width));
     let views: String = views.map(|view| format!("\n{view}\n")).collect();
-    format!(
-        "{}\n{views}next: grusmi inbox answer <id>",
-        fitted(&rows, width).join("\n")
-    )
+    let to_answer = items.iter().find(|item| !is_a_session(item));
+    let next = match (to_answer, items) {
+        (None, [item, ..]) => command_for(item),
+        _ => "grusmi inbox answer <id>".to_owned(),
+    };
+    format!("{}\n{views}next: {next}", fitted(&rows, width).join("\n"))
+}
+
+fn is_a_session(item: &InboxItem) -> bool {
+    matches!(item, InboxItem::Session { .. })
 }
 
 async fn context_of(
@@ -260,6 +283,9 @@ fn checked(item: &InboxItem, answer: Option<Answer>) -> Result<Answer, Failure> 
         | (InboxItem::Install { .. }, Some(answer @ (Answer::Approve(Some(_)) | Answer::Deny))) => {
             Ok(answer)
         }
+        (InboxItem::Session { .. }, _) => {
+            Err(misfit(item, "has no answer: it ends when you sign in"))
+        }
         (InboxItem::Question { .. }, _) => Err(misfit(item, "is a question: it needs a text")),
         (InboxItem::Approval { .. }, _) => {
             Err(misfit(item, "is an approval: it needs --approve or --deny"))
@@ -276,7 +302,7 @@ fn checked(item: &InboxItem, answer: Option<Answer>) -> Result<Answer, Failure> 
 pub(crate) fn prompt_of(item: &InboxItem) -> &'static str {
     match item {
         InboxItem::Question { .. } => "answer (an empty line leaves it waiting): ",
-        InboxItem::Approval { .. } | InboxItem::Install { .. } => {
+        InboxItem::Approval { .. } | InboxItem::Install { .. } | InboxItem::Session { .. } => {
             "approve? [y/n, an empty line leaves it waiting] "
         }
     }
@@ -302,6 +328,7 @@ pub(crate) fn typed_answer(item: &InboxItem, line: &str) -> Option<Answer> {
         (InboxItem::Install { digest, .. }, "y" | "yes") => {
             Some(Answer::Approve(Some(digest.clone())))
         }
+        (InboxItem::Session { .. }, _) => None,
         (_, "n" | "no") => Some(Answer::Deny),
         _ => None,
     }
@@ -342,6 +369,7 @@ pub(crate) fn call_for(item: &InboxItem, answer: &Answer) -> Call {
             digest: digest.clone(),
         },
         (InboxItem::Install { id, .. }, _) => Call::RequestDeny { id: id.clone() },
+        (InboxItem::Session { .. }, _) => Call::Sessions,
         (
             InboxItem::Question {
                 job, pid, question, ..
@@ -412,6 +440,7 @@ fn outcome(item: &InboxItem, answer: &Answer) -> String {
                 text
             }
         }
+        InboxItem::Session { name, .. } => format!("session {name}: {verdict}"),
     }
 }
 
@@ -470,7 +499,9 @@ pub(crate) async fn run(
         ));
     }
     let answer = match given(text, public, approve, deny, digest) {
-        None if context.interactive() => ask(&mut client, &item, public, &mut context, out).await?,
+        None if context.interactive() && !is_a_session(&item) => {
+            ask(&mut client, &item, public, &mut context, out).await?
+        }
         answer => checked(&item, answer)?,
     };
     request(&mut client, call_for(&item, &answer)).await?;

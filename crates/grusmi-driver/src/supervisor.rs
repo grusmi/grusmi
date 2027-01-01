@@ -909,7 +909,8 @@ impl DeviceDriver for Link {
     fn call<'a>(&'a self, call: &'a DeviceCall) -> BoxFuture<'a, Result<String, DriverError>> {
         Box::pin(async move {
             let effects = self.0.has_effects(&call.op);
-            self.0.ask(effects, Call(call)).await
+            let answer = self.0.ask(effects, Call(call)).await;
+            answer.map(|text| self.0.plan.late.cover(text))
         })
     }
 

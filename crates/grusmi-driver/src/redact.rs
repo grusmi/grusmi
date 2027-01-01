@@ -42,11 +42,15 @@ pub struct Late(Arc<RwLock<VecDeque<Redactor>>>);
 
 impl Late {
     pub fn learn(&self, secrets: &BTreeMap<String, Vec<u8>>) {
+        let fresh = Redactor::new(secrets);
         let mut learned = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        if learned.iter().any(|known| known.needles == fresh.needles) {
+            return;
+        }
         while learned.len() >= MOST_LATE {
             learned.pop_front();
         }
-        learned.push_back(Redactor::new(secrets));
+        learned.push_back(fresh);
     }
 
     pub fn cover(&self, text: String) -> String {

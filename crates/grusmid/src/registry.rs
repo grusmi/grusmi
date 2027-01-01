@@ -12,6 +12,7 @@ use grusmi_abi::registry::{
     ApprovalPolicy, ApprovedDriver, AuditLine, Builtin, Channel, DriverEntry, FileEntry, NodeEntry,
     Origin, RegistryView, Request, RequestKind, Status,
 };
+use grusmi_abi::session::SignedIn;
 pub use grusmi_abi::tree_digest;
 use grusmi_abi::{
     NodeManifest, PACKAGE_MANIFEST, PackageContents, check_package_path, needs_loader,
@@ -694,6 +695,7 @@ impl Registry {
     fn is_in_force(&self, asked: &NodeManifest) -> bool {
         let without_ops = |node: &NodeManifest| NodeManifest {
             ops: Vec::new(),
+            signed_in: None,
             ..node.clone()
         };
         let known = self.nodes.get(&asked.name);
@@ -773,6 +775,88 @@ impl Registry {
         Ok(self.audit("denied", Some(origin), Some(&request), &request.digest)?)
     }
 
+    pub fn accounts_of(&self, node: &NodeManifest) -> Vec<SignedIn> {
+        let entry = self.nodes.get(&node.name);
+        let known = entry.map(|entry| [entry.approved.as_ref(), Some(&entry.manifest)]);
+        let known = known.into_iter().flatten().flatten();
+        known
+            .filter(|known| known.session == node.session)
+            .filter_map(|known| known.signed_in.clone())
+            .collect()
+    }
+
+    pub fn admit_session(&self, origin: &Origin) -> Result<(), RegistryError> {
+        if self.policy.allows(origin.channel, RequestKind::Node) {
+            return Ok(());
+        }
+        Err(format!(
+            "the `{}` channel is not allowed to sign in to a server",
+            origin.channel.label()
+        )
+        .into())
+    }
+
+    pub fn note_session(
+        &self,
+        event: &str,
+        name: &str,
+        digest: &str,
+        origin: &Origin,
+    ) -> Result<(), String> {
+        let line = AuditLine {
+            ts_ms: self.now(),
+            event: event.to_owned(),
+            channel: Some(origin.channel),
+            client: Some(origin.client.clone()),
+            kind: None,
+            name: Some(name.to_owned()),
+            digest: digest.to_owned(),
+            request: None,
+            taint: self.taint(),
+        };
+        append_audit(&self.dir, &line)
+    }
+
+    pub fn sign_in_node(
+        &mut self,
+        node: NodeManifest,
+        origin: &Origin,
+    ) -> Result<NodeEntry, RegistryError> {
+        let is_declared = self
+            .nodes
+            .get(&node.name)
+            .is_some_and(|entry| entry.origin == Channel::Config);
+        if !is_declared {
+            return self.add_node(node, origin.clone());
+        }
+        let origin = Origin {
+            channel: Channel::Config,
+            client: origin.client.clone(),
+        };
+        self.add_declared(node, &origin)
+    }
+
+    fn add_declared(
+        &mut self,
+        node: NodeManifest,
+        origin: &Origin,
+    ) -> Result<NodeEntry, RegistryError> {
+        let entry = self.add_node(node, origin.clone())?;
+        let approved = entry.approved.as_ref();
+        let account = approved.and_then(|approved| approved.signed_in.as_ref());
+        let is_another = account.is_some() && account != entry.manifest.signed_in.as_ref();
+        let is_open = entry.state == Status::Pending
+            && !is_another
+            && self.policy.allows(Channel::Config, RequestKind::Node);
+        if !is_open {
+            return Ok(entry);
+        }
+        let name = &entry.manifest.name;
+        let id = request_id(RequestKind::Node, name, &entry.digest);
+        self.approve(&id, &entry.digest, origin)?;
+        Ok(self.nodes[name].clone())
+    }
+
     pub fn sync_config_nodes(
         &mut self,
         nodes: &[NodeManifest],
@@ -783,13 +867,7 @@ impl Registry {
             client: daemon,
         };
         for node in nodes {
-            let entry = self.add_node(node.clone(), origin.clone())?;
-            if entry.state == Status::Pending
-                && self.policy.allows(Channel::Config, RequestKind::Node)
-            {
-                let id = request_id(RequestKind::Node, &node.name, &entry.digest);
-                self.approve(&id, &entry.digest, &origin)?;
-            }
+            self.add_declared(node.clone(), &origin)?;
         }
         let declared: BTreeSet<&str> = nodes.iter().map(|node| node.name.as_str()).collect();
         let dropped: Vec<String> = self
@@ -1095,6 +1173,13 @@ impl Registry {
             None if digest == entry.digest => Some(&entry.manifest),
             None => None,
         }
+    }
+
+    pub fn nodes_in_force(&self) -> Vec<NodeManifest> {
+        let nodes = self.nodes.values();
+        nodes
+            .filter_map(|entry| self.in_force(entry).cloned())
+            .collect()
     }
 
     pub fn nodes_ready(&self) -> Vec<NodeManifest> {

@@ -28,6 +28,7 @@ const LONGEST_TITLE: usize = 60;
 const BEARER: &str = "bearer";
 
 type Object = Map<String, Value>;
+type Pairs = Vec<(&'static str, String)>;
 
 fn refused(code: impl Into<String>, is_final: bool) -> Asked {
     Asked::Refused {
@@ -39,7 +40,7 @@ fn refused(code: impl Into<String>, is_final: bool) -> Asked {
 fn credential(
     task: &AskTask,
     secrets: &BTreeMap<String, String>,
-) -> Result<(Option<HeaderValue>, Vec<(&'static str, String)>), String> {
+) -> Result<(Option<HeaderValue>, Pairs), String> {
     let client = || ("client_id", task.client.clone());
     let secret = secrets.get(CLIENT_SECRET);
     match (task.secret, secret) {
@@ -59,10 +60,7 @@ fn credential(
     }
 }
 
-fn question(
-    task: &AskTask,
-    secrets: &BTreeMap<String, String>,
-) -> Result<Vec<(&'static str, String)>, String> {
+fn question(task: &AskTask, secrets: &BTreeMap<String, String>) -> Result<Pairs, String> {
     let given = |name: &str| {
         let secret = secrets.get(name).cloned();
         secret.ok_or_else(|| format!("the session has no {name}"))

@@ -1,4 +1,4 @@
-use grusmi_abi::session::{LookTask, Looked, SecureAddress, Signing, read_scopes};
+use grusmi_abi::session::{LookTask, Looked, RENEWAL_SCOPE, SecureAddress, Signing, read_scopes};
 use http::StatusCode;
 use serde_json::{Map, Value};
 
@@ -201,6 +201,9 @@ async fn found(pages: &Pages, task: &LookTask) -> Result<Looked, Stop> {
         promises_issuer: says(&server, "authorization_response_iss_parameter_supported"),
         takes_documents: says(&server, "client_id_metadata_document_supported"),
         registers: text(&server, "registration_endpoint").is_some(),
+        has_a_renewal_scope: texts(&server, "scopes_supported")
+            .iter()
+            .any(|scope| scope == RENEWAL_SCOPE),
         methods: texts(&server, "token_endpoint_auth_methods_supported"),
         asked: scopes(challenge.scope.as_deref())?,
         offered: scopes(Some(&texts(&resource, "scopes_supported").join(" ")))?,

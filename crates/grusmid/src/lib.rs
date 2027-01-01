@@ -20,6 +20,7 @@ mod roots;
 mod schedules;
 mod server;
 mod servers;
+mod sessions;
 mod setup;
 
 pub use api::{describe_reply, launch_api};
@@ -43,4 +44,5 @@ pub use programs::{ProgramError, ProgramStore};
 pub use room::{Limit, Seat};
 pub use roots::{is_same_folder, mounted_from};
 pub use server::{Service, bind, launch, launch_with_api};
+pub use sessions::{Errand, Errands, Messenger, Sessions};
 pub use setup::{config_report, daemon_paths, load_config, with_api_socket};

@@ -138,6 +138,7 @@ async fn the_way_to_sign_in_is_found_from_the_address_of_the_server() {
         promises_issuer: true,
         takes_documents: true,
         registers: false,
+        has_a_renewal_scope: false,
         methods: vec!["none".to_owned(), "client_secret_post".to_owned()],
         asked: vec!["read".to_owned()],
         offered: vec!["read".to_owned(), "write".to_owned()],

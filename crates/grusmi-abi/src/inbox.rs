@@ -92,6 +92,14 @@ pub enum InboxItem {
         request: String,
         call: String,
     },
+    Session {
+        id: String,
+        name: String,
+        reason: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        nodes: Vec<String>,
+        since_ms: u64,
+    },
 }
 
 impl InboxItem {
@@ -137,7 +145,8 @@ impl InboxItem {
         match self {
             InboxItem::Install { id, .. }
             | InboxItem::Question { id, .. }
-            | InboxItem::Approval { id, .. } => id,
+            | InboxItem::Approval { id, .. }
+            | InboxItem::Session { id, .. } => id,
         }
     }
 }

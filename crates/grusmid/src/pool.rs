@@ -13,6 +13,7 @@ use grusmi_abi::registry::{DriverState, ProcessView};
 use grusmi_abi::{
     Confidentiality, DriverClass, Isolation, JobId, LaunchFailure, Layer, NodeManifest,
 };
+use grusmi_driver::redact::Late;
 use grusmi_driver::{
     DEVICE_DEADLINE, LaunchRequest, Launcher, Limits, Running, SecretReader, StartError, Starter,
     Supervised, Supervisor,
@@ -24,16 +25,17 @@ use serde_json::json;
 use tokio::sync::{Semaphore, oneshot, watch};
 use tokio::time::timeout;
 
-use crate::berths::Berths;
 use crate::drivers::{Drivers, Link, LinkRequest};
 use crate::registry::Package;
 use crate::servers::ServerNode;
+use crate::sessions::{Drawer, Errand, Errands, Messenger, Sessions};
 
 pub const PROCESS_PREFIX: &str = "grusmi-driver:";
 
 const DEVICE_MARGIN: Duration = Duration::from_secs(10);
 const SURVEY_DEADLINE: Duration = Duration::from_secs(60);
 const SURVEYS_AT_ONCE: usize = 2;
+const ERRAND_DEADLINE: Duration = Duration::from_secs(60);
 const LONGEST_DEVICE_CALL: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Clone)]
@@ -145,6 +147,7 @@ impl DriverPool {
         node: &NodeManifest,
         package: Package,
         secrets: &Arc<SecretStore>,
+        sessions: &Arc<Sessions>,
     ) -> Result<(Supervised, NodeStarter), String> {
         let network = network_rules(node)?;
         if let Some(entries) = network.with_private_names_marked() {
@@ -159,6 +162,11 @@ impl DriverPool {
             Vec::new()
         };
         let limits = limits(node);
+        let late = Late::default();
+        let drawer = node
+            .session
+            .as_ref()
+            .map(|_| Drawer::new(sessions, node, &late) as Arc<dyn LocalServer>);
         let starter = NodeStarter {
             launcher: Arc::clone(&self.launcher),
             dialer: Arc::clone(&self.dialer),
@@ -166,6 +174,7 @@ impl DriverPool {
             node: node.name.clone(),
             seat: node.name.clone(),
             server: None,
+            session: drawer,
             binary: package.binary,
             sha256: package.sha256,
             paths: node.paths.iter().map(PathBuf::from).collect(),
@@ -179,6 +188,7 @@ impl DriverPool {
             ops,
             settings: node.settings_with_ops(),
             secrets: reader(node, secrets)?,
+            late,
             limits,
             confidentiality: node.max_confidentiality,
         };
@@ -189,10 +199,14 @@ impl DriverPool {
         &self,
         node: &NodeManifest,
         package: Package,
-        secrets: &Arc<SecretStore>,
-        berths: &Arc<Berths>,
+        LinkRequest {
+            secrets,
+            berths,
+            sessions,
+            ..
+        }: &LinkRequest<'_>,
     ) -> Result<Keeper, String> {
-        let (plan, starter) = self.planned(node, package, secrets)?;
+        let (plan, starter) = self.planned(node, package, secrets, sessions)?;
         let Some(server_box) = &node.server_box else {
             return Ok(Keeper::One(Supervisor::new(plan, Arc::new(starter))));
         };
@@ -247,13 +261,8 @@ fn reader(node: &NodeManifest, secrets: &Arc<SecretStore>) -> Result<SecretReade
 
 impl Drivers for DriverPool {
     fn link(&mut self, request: LinkRequest<'_>) -> Result<Link, String> {
-        let LinkRequest {
-            node,
-            package,
-            secrets,
-            berths,
-        } = request;
-        let package = package?;
+        let node = request.node;
+        let package = request.package.clone()?;
         if node.class == DriverClass::Accelerator {
             return Err("accelerators cannot be used yet".to_owned());
         }
@@ -268,7 +277,7 @@ impl Drivers for DriverPool {
                 let seat = Seat {
                     node_digest: node.digest(),
                     tree_digest: package.tree_digest.clone(),
-                    keeper: self.keeper(node, package, secrets, berths)?,
+                    keeper: self.keeper(node, package, &request)?,
                 };
                 let keeper = seat.keeper.clone();
                 if let Some(replaced) = self.seats.insert(node.name.clone(), seat) {
@@ -298,7 +307,7 @@ impl Drivers for DriverPool {
         let place = Arc::clone(&self.surveys)
             .try_acquire_owned()
             .map_err(|_| "other servers are being asked now; try again".to_owned())?;
-        let keeper = self.keeper(&bare, request.package?, request.secrets, request.berths)?;
+        let keeper = self.keeper(&bare, request.package.clone()?, &request)?;
         let (supervisor, device) = match keeper {
             Keeper::One(supervisor) => (Arc::clone(&supervisor), supervisor.device()),
             Keeper::OnePerJob(servers) => {
@@ -313,6 +322,15 @@ impl Drivers for DriverPool {
             drop(place);
             answer
         }))
+    }
+
+    fn errands(&self) -> Arc<dyn Errands> {
+        Arc::new(Courier {
+            launcher: Arc::clone(&self.launcher),
+            dialer: Arc::clone(&self.dialer),
+            leaving: self.leaving.clone(),
+            sent: AtomicU64::new(0),
+        })
     }
 
     fn end_job(&mut self, job: JobId) {
@@ -342,28 +360,133 @@ impl Drivers for DriverPool {
     }
 }
 
-async fn surveyed(
-    supervisor: &Supervisor,
-    device: Arc<dyn DeviceDriver>,
-) -> Result<String, String> {
-    let call = DeviceCall {
-        op: SURVEY_OP.to_owned(),
+fn plain_call(op: &str) -> DeviceCall {
+    DeviceCall {
+        op: op.to_owned(),
         arguments: json!({}),
         idempotency_key: None,
         confidentiality: Confidentiality::Public,
         scope: Vec::new(),
         resolved: None,
-    };
-    let answer = timeout(SURVEY_DEADLINE, device.call(&call))
+    }
+}
+
+async fn surveyed(
+    supervisor: &Supervisor,
+    device: Arc<dyn DeviceDriver>,
+) -> Result<String, String> {
+    answered(supervisor, device, SURVEY_OP, SURVEY_DEADLINE).await
+}
+
+async fn answered(
+    supervisor: &Supervisor,
+    device: Arc<dyn DeviceDriver>,
+    op: &str,
+    deadline: Duration,
+) -> Result<String, String> {
+    let answer = timeout(deadline, device.call(&plain_call(op)))
         .await
         .map_err(|_| "the server did not answer in time".to_owned())?;
-    answer.map_err(|error| match error {
+    answer.map_err(|error| told(supervisor, error))
+}
+
+fn told(supervisor: &Supervisor, error: DriverError) -> String {
+    match error {
         DriverError::Permanent { reason } => reason,
         _ => supervisor
             .view()
             .reason
             .unwrap_or_else(|| "the driver did not answer".to_owned()),
-    })
+    }
+}
+
+struct Courier {
+    launcher: Arc<Launcher>,
+    dialer: Arc<Dialer>,
+    leaving: Leaving,
+    sent: AtomicU64,
+}
+
+struct Parting {
+    seat: String,
+    supervisor: Arc<Supervisor>,
+    leaving: Leaving,
+}
+
+impl Messenger for Parting {
+    fn ask(self: Box<Self>, op: &'static str) -> BoxFuture<'static, Result<String, String>> {
+        Box::pin(async move {
+            let device = self.supervisor.device();
+            answered(&self.supervisor, device, op, ERRAND_DEADLINE).await
+        })
+    }
+}
+
+impl Errands for Courier {
+    fn prepare(&self, errand: Errand) -> BoxFuture<'static, Result<Box<dyn Messenger>, String>> {
+        let Errand {
+            name,
+            package,
+            settings,
+            network,
+            paths,
+            secrets,
+        } = errand;
+        let rules = network
+            .iter()
+            .map(|rule| rule.parse())
+            .collect::<Result<Vec<NetworkRule>, _>>();
+        let sent = self.sent.fetch_add(1, Ordering::Relaxed);
+        let (node, seat) = (format!("session-{name}"), format!("session-{name}#{sent}"));
+        let limits = Limits {
+            silence: DEVICE_DEADLINE,
+            total: DEVICE_DEADLINE,
+        };
+        let plan = Supervised {
+            node: node.clone(),
+            manifest: package.manifest,
+            ops: Vec::new(),
+            settings,
+            secrets: Arc::new(move || Ok(secrets.clone())),
+            late: Late::default(),
+            limits,
+            confidentiality: Confidentiality::Confidential,
+        };
+        let (launcher, dialer) = (Arc::clone(&self.launcher), Arc::clone(&self.dialer));
+        let leaving = self.leaving.clone();
+        Box::pin(async move {
+            let starter = NodeStarter {
+                launcher,
+                dialer,
+                leaving: leaving.clone(),
+                node,
+                seat: seat.clone(),
+                server: None,
+                session: None,
+                binary: package.binary,
+                sha256: package.sha256,
+                paths: paths.into_iter().map(PathBuf::from).collect(),
+                isolation: Isolation::Full,
+                rules: rules?,
+                deadline: limits.total,
+            };
+            let ready = Parting {
+                seat,
+                supervisor: Supervisor::new(plan, Arc::new(starter)),
+                leaving,
+            };
+            let started = ready.supervisor.start().await;
+            started.map_err(|error| told(&ready.supervisor, error))?;
+            Ok(Box::new(ready) as Box<dyn Messenger>)
+        })
+    }
+}
+
+impl Drop for Parting {
+    fn drop(&mut self) {
+        let supervisor = Arc::clone(&self.supervisor);
+        self.leaving.stop(mem::take(&mut self.seat), supervisor);
+    }
 }
 
 #[derive(Clone)]
@@ -374,6 +497,7 @@ struct NodeStarter {
     node: String,
     seat: String,
     server: Option<Arc<dyn LocalServer>>,
+    session: Option<Arc<dyn LocalServer>>,
     binary: PathBuf,
     sha256: String,
     paths: Vec<PathBuf>,
@@ -403,6 +527,14 @@ impl NodeStarter {
             egress: true,
         };
         let mut process = self.launcher.launch(request).await.map_err(refusal)?;
+        if self.session.is_some()
+            && let Err(reason) = process.memory.clone()
+        {
+            process.kill().await;
+            return Err(StartError::Permanent(format!(
+                "the driver got no session: {reason}"
+            )));
+        }
         let Some(egress) = process.egress.take() else {
             process.kill().await;
             return Err(StartError::Transient(
@@ -416,6 +548,7 @@ impl NodeStarter {
             Arc::clone(&self.dialer),
         )
         .with_server(self.server.clone())
+        .with_session(self.session.clone())
         .serve(egress);
         let pid = process.pid();
         let (fence, memory) = (process.fence, process.memory.clone());
