@@ -1,0 +1,7 @@
+Program docs-search
+Goal: answer a question with what the documentation says
+Input question (public): what you want to know
+
+Look up {question} in learn.microsoft.com, into pages
+Write a short answer to {question} with only what {pages} says, into answer
+Return answer

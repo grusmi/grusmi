@@ -251,6 +251,19 @@ phrases = ["Use purge in {site}"]
 }
 
 #[test]
+fn the_example_is_a_confirmed_node_and_simulates_what_it_declares() {
+    let example = |file: &str| {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/docs-search");
+        std::fs::read_to_string(folder.join(file)).unwrap()
+    };
+    let file = example("docs.toml");
+    let node: NodeManifest = toml::from_str(&file).unwrap();
+    node.check_ops().unwrap();
+    assert_eq!(node_file(&node), file);
+    assert!(example("docs-search.test.toml").starts_with(&case_section(&node)));
+}
+
+#[test]
 fn a_tool_that_cannot_be_used_or_is_not_there_gives_no_draft() {
     let failed = |tool: &str| {
         drafted(bare(), &survey(), &[tool.to_owned()])

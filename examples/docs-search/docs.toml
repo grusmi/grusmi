@@ -1,0 +1,21 @@
+name = "docs"
+driver = "mcp"
+class = "device"
+max_confidentiality = "public"
+
+[settings]
+confidential = "false"
+site = "learn.microsoft.com"
+url = "https://learn.microsoft.com/api/mcp"
+
+[[ops]]
+name = "search"
+tool = "microsoft_docs_search"
+class = "observe"
+mode = "search"
+phrase = "Look up {question} in {site}"
+to = "site"
+arguments = { query = "{question}" }
+hints = ["read_only"]
+fingerprint = "sha256:682e33dc493915078a9d0fd4c793481cf3d7c4c0884c66644c443091b2fee764"
+text_fingerprint = "sha256:4c0ea74a35767337a5359554690c6ee86087ae209dcce28a22f5ff2038759b36"

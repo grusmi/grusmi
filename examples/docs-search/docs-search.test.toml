@@ -1,0 +1,41 @@
+[nodes.docs]
+confidential = false
+
+[[nodes.docs.ops]]
+name = "search"
+class = "observe"
+mode = "search"
+exports = true
+destinations = ["site"]
+phrases = ["Look up {question} in {site}"]
+
+[[case]]
+name = "the answer comes from what was found"
+inputs = { question = "how often can a timer start a function" }
+
+[[case.answer]]
+op = "docs.search"
+text = "{\"results\":[{\"title\":\"Timer trigger\",\"content\":\"The schedule has six fields; the first one is seconds.\"}]}"
+
+[[case.reply]]
+step = "Write a short answer"
+result = "Up to once a second: the schedule has a field for seconds."
+
+[case.expect]
+output = "Up to once a second: the schedule has a field for seconds."
+calls = ["docs.search"]
+told = []
+
+[[case]]
+name = "a tool that changed stops the program before any model reads it"
+inputs = { question = "how often can a timer start a function" }
+
+[[case.answer]]
+op = "docs.search"
+error = "the operation `docs.search` is blocked: the server changed `microsoft_docs_search` after this node was approved"
+
+[case.expect]
+status = "failed"
+failure_contains = "the server changed"
+calls = ["docs.search"]
+skipped = ["Write a short answer"]

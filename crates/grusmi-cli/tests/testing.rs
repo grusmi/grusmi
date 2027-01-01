@@ -441,6 +441,14 @@ async fn the_example_with_two_mailboxes_passes_its_cases() {
 }
 
 #[tokio::test]
+async fn the_example_with_an_mcp_server_passes_its_cases() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/docs-search");
+    let (result, out) = test(false, &example, &[]).await;
+    assert_eq!(result, Ok(0), "{out}");
+    assert!(out.ends_with("2 passed, 0 failed\n"), "{out}");
+}
+
+#[tokio::test]
 async fn the_inspect_example_passes_its_cases() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/inspect");
     let (result, out) = test(false, &example, &[]).await;
