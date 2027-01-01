@@ -1,7 +1,7 @@
 {
   "driver": {
     "command": "grusmi driver install ~/drivers/mcp",
-    "output": "driver mcp version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     node_ops\n  operations:\n    (each node writes its own)\n  binary:    mcp\n  files:\n    2c8a110ed951  driver.toml\n    6b8f689f7f45  mcp\n  digest:    615ae777b95192cf41f1fd9aac6b8676c6392a02d059ea7765e1b71e4041a682\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mcp` at digest 615ae777b951? [y/N] y\ndriver mcp approved\ndigest 615ae777b95192cf41f1fd9aac6b8676c6392a02d059ea7765e1b71e4041a682",
+    "output": "driver mcp version 1 (pending approval)\n  class:     device\n  abi:       1\n  flags:     node_ops\n  operations:\n    (each node writes its own)\n  binary:    mcp\n  files:\n    2c8a110ed951  driver.toml\n    ffa327055b07  mcp\n  digest:    41a1b96c810bf9356018dcf3bfe0306e7b7eeb1f3c2457c29c49f4c862d97663\n  requested by: uid 1000 running /home/you/bin/grusmi\n\nInstall driver `mcp` at digest 41a1b96c810b? [y/N] y\ndriver mcp approved\ndigest 41a1b96c810bf9356018dcf3bfe0306e7b7eeb1f3c2457c29c49f4c862d97663",
     "exit": 0
   },
   "tools": {
@@ -46,7 +46,7 @@
   },
   "compare": {
     "command": "grusmi node draft tracker --compare > changed.toml",
-    "output": "search: the same\ncomment: CHANGED, it is blocked\n  it now requires `visibility` (text)\n| add_comment (body, number, owner, repo, visibility)",
+    "output": "search: the same\ncomment: CHANGED, it is blocked\n| add_comment (body, number, owner, repo, visibility)\n  the server requires `visibility` (text) and comment does not send it: every call fails until you write it in arguments",
     "exit": 0
   },
   "doctor": {

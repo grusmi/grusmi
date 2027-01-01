@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 import termios
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,6 +23,7 @@ HOME = "/home/you"
 LONGEST_STEP = 25
 LONGEST_SCENARIO = 100
 AT_ONCE = 4
+TURN_FOR_BOXES = threading.Lock()
 BASE_IMAGE = "docker.io/library/alpine:3.20"
 ESCAPES = re.compile(r"\x1b\[([0-9;?]*)([a-zA-Z])")
 WINDOW = struct.pack("HHHH", 50, 126, 0, 0)
@@ -232,6 +234,11 @@ def run_with_boxes(command, work):
 
 def capture(name, binaries, drivers, scratch):
     scenario = json.loads((SITE / "scenarios" / f"{name}.json").read_text(encoding="utf-8"))
+    with TURN_FOR_BOXES if scenario.get("boxes", False) else contextlib.nullcontext():
+        return captured(name, scenario, binaries, drivers, scratch)
+
+
+def captured(name, scenario, binaries, drivers, scratch):
     boxes = scenario.get("boxes", False)
     work = SITE / ".b" if boxes else scratch / name
     if work.exists():
@@ -253,9 +260,9 @@ def capture(name, binaries, drivers, scratch):
         run_with_boxes(command, work)
     else:
         subprocess.run([*sandbox(work), *command], check=True, timeout=LONGEST_SCENARIO)
-    captured = (work / "results.json").read_text(encoding="utf-8")
+    results = (work / "results.json").read_text(encoding="utf-8")
     shutil.rmtree(work)
-    return json.loads(captured.replace(f"{home}/r/", f"{HOME}/.run/").replace(home, HOME))
+    return json.loads(results.replace(f"{home}/r/", f"{HOME}/.run/").replace(home, HOME))
 
 
 def masked(line):
@@ -268,6 +275,7 @@ def without_changes(captured):
     steps = {
         name: {
             **step,
+            "command": masked(step["command"]),
             "output": []
             if step.get("live")
             else sorted(masked(line) for line in step["output"].split("\n")),
@@ -308,20 +316,20 @@ def main():
             print(f"failed  {name}: {str(ended.exception())[-200:]}")
             failed = True
             continue
-        captured = ended.result()
-        unexpected = captured.pop("unexpected", [])
+        found = ended.result()
+        unexpected = found.pop("unexpected", [])
         target = SITE / "src/captures" / f"{name}.json"
         if options.check:
             same = target.exists() and without_changes(
                 json.loads(target.read_text(encoding="utf-8"))
-            ) == without_changes(captured)
+            ) == without_changes(found)
             print(f"{'ok' if same else 'changed'}  {name}")
             if not same and target.exists():
-                print_difference(json.loads(target.read_text(encoding="utf-8")), captured)
+                print_difference(json.loads(target.read_text(encoding="utf-8")), found)
             failed |= not same
         else:
-            target.write_text(json.dumps(captured, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            print(f"captured  {name}: {len(captured)} steps")
+            target.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"captured  {name}: {len(found)} steps")
         failed |= bool(unexpected)
     return int(failed)
 
