@@ -59,9 +59,7 @@ impl DeviceDriver for Words {
     fn call<'a>(&'a self, call: &'a DeviceCall) -> BoxFuture<'a, Result<String, DriverError>> {
         Box::pin(async move {
             match call.op.as_str() {
-                COUNT => {
-                    count(&call.arguments).map_err(|reason| DriverError::Permanent { reason })
-                }
+                COUNT => count(&call.arguments).map_err(|reason| DriverError::Permanent { reason }),
                 _ => Err(DriverError::UnknownOperation {
                     op: call.op.clone(),
                 }),

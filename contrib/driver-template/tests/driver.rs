@@ -17,7 +17,10 @@ fn the_package_and_its_node_are_of_this_driver() {
     };
     let (package, node, manifest) = (read("package.toml"), read("node.toml"), manifest());
     assert_eq!(package["name"].as_str(), Some(manifest.driver.as_str()));
-    assert_eq!(package["version"].as_integer(), Some(manifest.version.into()));
+    assert_eq!(
+        package["version"].as_integer(),
+        Some(manifest.version.into())
+    );
     assert_eq!(node["driver"].as_str(), Some(manifest.driver.as_str()));
     manifest.check().unwrap();
 }

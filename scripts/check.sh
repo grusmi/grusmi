@@ -87,6 +87,7 @@ check_template() {
   (
     cd "$folder"
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}/template"
+    run cargo fmt --check
     run cargo test
     run ./build.sh
   )
