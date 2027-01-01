@@ -73,22 +73,22 @@ check_packages() {
   check_template "$folder"
 }
 
-patch_template() {
-  local name
-  for name in abi driver egress hal lang launcher proto; do
-    printf '%s\n' --config "patch.\"https://github.com/grusmi/grusmi\".grusmi-$name.path=\"$repo/crates/grusmi-$name\""
-  done
+use_this_repository() {
+  sed -E -i "s|^(grusmi-[a-z]+) = \{ git = .*|\1 = { path = \"$repo/crates/\1\" }|" "$1/Cargo.toml"
+  if grep -q github.com/grusmi/grusmi "$1/Cargo.toml"; then
+    fail "the template still asks for a published version"
+  fi
 }
 
 check_template() {
-  local folder="$1/template" options
-  mapfile -t options < <(patch_template)
+  local folder="$1/template"
   cp -r "$repo/contrib/driver-template" "$folder"
+  use_this_repository "$folder"
   (
     cd "$folder"
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}/template"
-    run cargo test "${options[@]}"
-    run ./build.sh "${options[@]}"
+    run cargo test
+    run ./build.sh
   )
   check_static "$folder/x86_64-linux/words"
   run cargo run --locked --quiet -p grusmi-cli -- pack "$folder" --out "$1/template-dist"
