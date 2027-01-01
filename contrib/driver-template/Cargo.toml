@@ -6,9 +6,9 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-grusmi-abi = { git = "https://github.com/grusmi/grusmi", tag = "v0.1.1" }
-grusmi-driver = { git = "https://github.com/grusmi/grusmi", tag = "v0.1.1" }
-grusmi-hal = { git = "https://github.com/grusmi/grusmi", tag = "v0.1.1" }
+grusmi-abi = { git = "https://github.com/grusmi/grusmi", tag = "v0.2.0" }
+grusmi-driver = { git = "https://github.com/grusmi/grusmi", tag = "v0.2.0" }
+grusmi-hal = { git = "https://github.com/grusmi/grusmi", tag = "v0.2.0" }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 

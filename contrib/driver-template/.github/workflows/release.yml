@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  GRUSMI_VERSION: 0.1.1
+  GRUSMI_VERSION: 0.2.0
 
 defaults:
   run:

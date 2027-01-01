@@ -13,7 +13,7 @@
   "runtimeDir": "$XDG_RUNTIME_DIR/grusmi",
   "systemDir": "/etc/grusmi",
   "socketVariable": "GRUSMI_SOCKET",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "site": "https://grusmi.com",
   "repository": "https://github.com/grusmi/grusmi",
   "contact": "hello@grusmi.com",
