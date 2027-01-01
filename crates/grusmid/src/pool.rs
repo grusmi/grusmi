@@ -4,25 +4,30 @@ use std::fs::File;
 use std::mem;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use grusmi_abi::bridge::SURVEY_OP;
 use grusmi_abi::network::{NetworkRule, network_rules};
 use grusmi_abi::registry::{DriverState, ProcessView};
-use grusmi_abi::{Confidentiality, DriverClass, Isolation, LaunchFailure, Layer, NodeManifest};
+use grusmi_abi::{
+    Confidentiality, DriverClass, Isolation, JobId, LaunchFailure, Layer, NodeManifest,
+};
 use grusmi_driver::{
     DEVICE_DEADLINE, LaunchRequest, Launcher, Limits, Running, SecretReader, StartError, Starter,
     Supervised, Supervisor,
 };
-use grusmi_egress::{Dialer, Proxy};
-use grusmi_hal::{BoxFuture, DeviceCall, DriverError};
+use grusmi_egress::{Dialer, LocalServer, Proxy};
+use grusmi_hal::{BoxFuture, DeviceCall, DeviceDriver, DriverError};
 use grusmi_runtime::{CoreSlot, SecretStore, setting};
 use serde_json::json;
 use tokio::sync::{Semaphore, oneshot, watch};
 use tokio::time::timeout;
 
+use crate::berths::Berths;
 use crate::drivers::{Drivers, Link, LinkRequest};
 use crate::registry::Package;
+use crate::servers::ServerNode;
 
 pub const PROCESS_PREFIX: &str = "grusmi-driver:";
 
@@ -31,10 +36,36 @@ const SURVEY_DEADLINE: Duration = Duration::from_secs(60);
 const SURVEYS_AT_ONCE: usize = 2;
 const LONGEST_DEVICE_CALL: Duration = Duration::from_secs(60 * 60);
 
+#[derive(Clone)]
+enum Keeper {
+    One(Arc<Supervisor>),
+    OnePerJob(Arc<ServerNode>),
+}
+
+impl Keeper {
+    fn view(&self) -> ProcessView {
+        match self {
+            Keeper::One(supervisor) => supervisor.view(),
+            Keeper::OnePerJob(servers) => servers.view(),
+        }
+    }
+
+    fn leave(self, node: &str, leaving: &Leaving) {
+        match self {
+            Keeper::One(supervisor) => leaving.stop(node.to_owned(), supervisor),
+            Keeper::OnePerJob(servers) => {
+                for server in servers.stop() {
+                    leaving.stop(server.seat, server.supervisor);
+                }
+            }
+        }
+    }
+}
+
 struct Seat {
     node_digest: String,
     tree_digest: String,
-    supervisor: Arc<Supervisor>,
+    keeper: Keeper,
 }
 
 impl Seat {
@@ -42,7 +73,7 @@ impl Seat {
         self.node_digest == node.digest()
             && self.tree_digest == package.tree_digest
             && !matches!(
-                self.supervisor.view().state,
+                self.keeper.view().state,
                 DriverState::Degraded | DriverState::Stopped
             )
     }
@@ -94,6 +125,7 @@ pub struct DriverPool {
     seats: BTreeMap<String, Seat>,
     leaving: Leaving,
     surveys: Arc<Semaphore>,
+    asked: AtomicU64,
 }
 
 impl DriverPool {
@@ -104,15 +136,16 @@ impl DriverPool {
             seats: BTreeMap::new(),
             leaving: Leaving::default(),
             surveys: Arc::new(Semaphore::new(SURVEYS_AT_ONCE)),
+            asked: AtomicU64::new(0),
         }
     }
 
-    fn supervisor(
+    fn planned(
         &self,
         node: &NodeManifest,
         package: Package,
         secrets: &Arc<SecretStore>,
-    ) -> Result<Arc<Supervisor>, String> {
+    ) -> Result<(Supervised, NodeStarter), String> {
         let network = network_rules(node)?;
         if let Some(entries) = network.with_private_names_marked() {
             return Err(format!(
@@ -131,6 +164,8 @@ impl DriverPool {
             dialer: Arc::clone(&self.dialer),
             leaving: self.leaving.clone(),
             node: node.name.clone(),
+            seat: node.name.clone(),
+            server: None,
             binary: package.binary,
             sha256: package.sha256,
             paths: node.paths.iter().map(PathBuf::from).collect(),
@@ -147,7 +182,30 @@ impl DriverPool {
             limits,
             confidentiality: node.max_confidentiality,
         };
-        Ok(Supervisor::new(plan, Arc::new(starter)))
+        Ok((plan, starter))
+    }
+
+    fn keeper(
+        &self,
+        node: &NodeManifest,
+        package: Package,
+        secrets: &Arc<SecretStore>,
+        berths: &Arc<Berths>,
+    ) -> Result<Keeper, String> {
+        let (plan, starter) = self.planned(node, package, secrets)?;
+        let Some(server_box) = &node.server_box else {
+            return Ok(Keeper::One(Supervisor::new(plan, Arc::new(starter))));
+        };
+        berths.admits(server_box)?;
+        let starter_of = Box::new(move |seat: &str, server: Arc<dyn LocalServer>| {
+            Arc::new(NodeStarter {
+                seat: seat.to_owned(),
+                server: Some(server),
+                ..starter.clone()
+            }) as Arc<dyn Starter>
+        });
+        let servers = ServerNode::new(plan, server_box.clone(), berths, starter_of);
+        Ok(Keeper::OnePerJob(servers))
     }
 }
 
@@ -193,6 +251,7 @@ impl Drivers for DriverPool {
             node,
             package,
             secrets,
+            berths,
         } = request;
         let package = package?;
         if node.class == DriverClass::Accelerator {
@@ -202,28 +261,29 @@ impl Drivers for DriverPool {
             .seats
             .get(&node.name)
             .filter(|seat| seat.serves(node, &package))
-            .map(|seat| Arc::clone(&seat.supervisor));
-        let supervisor = match reused {
-            Some(supervisor) => supervisor,
+            .map(|seat| seat.keeper.clone());
+        let keeper = match reused {
+            Some(keeper) => keeper,
             None => {
                 let seat = Seat {
                     node_digest: node.digest(),
                     tree_digest: package.tree_digest.clone(),
-                    supervisor: self.supervisor(node, package, secrets)?,
+                    keeper: self.keeper(node, package, secrets, berths)?,
                 };
-                let supervisor = Arc::clone(&seat.supervisor);
+                let keeper = seat.keeper.clone();
                 if let Some(replaced) = self.seats.insert(node.name.clone(), seat) {
-                    self.leaving.stop(node.name.clone(), replaced.supervisor);
+                    replaced.keeper.leave(&node.name, &self.leaving);
                 }
-                supervisor
+                keeper
             }
         };
-        Ok(match node.class {
-            DriverClass::Core => Link::Core(CoreSlot {
+        Ok(match (node.class, keeper) {
+            (DriverClass::Core, Keeper::One(supervisor)) => Link::Core(CoreSlot {
                 spec: node.core_spec()?,
                 driver: supervisor.core(),
             }),
-            _ => Link::Device(supervisor.device()),
+            (_, Keeper::One(supervisor)) => Link::Device(supervisor.device()),
+            (_, Keeper::OnePerJob(servers)) => Link::Device(servers),
         })
     }
 
@@ -238,19 +298,37 @@ impl Drivers for DriverPool {
         let place = Arc::clone(&self.surveys)
             .try_acquire_owned()
             .map_err(|_| "other servers are being asked now; try again".to_owned())?;
-        let supervisor = self.supervisor(&bare, request.package?, request.secrets)?;
+        let keeper = self.keeper(&bare, request.package?, request.secrets, request.berths)?;
+        let (supervisor, device) = match keeper {
+            Keeper::One(supervisor) => (Arc::clone(&supervisor), supervisor.device()),
+            Keeper::OnePerJob(servers) => {
+                let asked = self.asked.fetch_add(1, Ordering::Relaxed);
+                let server = servers.server(&format!("survey-{asked}"));
+                (Arc::clone(&server.supervisor), server.device())
+            }
+        };
         Ok(Box::pin(async move {
-            let answer = surveyed(&supervisor).await;
+            let answer = surveyed(&supervisor, device).await;
             supervisor.stop().await;
             drop(place);
             answer
         }))
     }
 
+    fn end_job(&mut self, job: JobId) {
+        for seat in self.seats.values() {
+            if let Keeper::OnePerJob(servers) = &seat.keeper
+                && let Some(server) = servers.end(job)
+            {
+                self.leaving.stop(server.seat, server.supervisor);
+            }
+        }
+    }
+
     fn retain(&mut self, nodes: &BTreeSet<String>) -> BoxFuture<'static, ()> {
         let gone = self.seats.extract_if(.., |name, _| !nodes.contains(name));
         for (node, seat) in gone {
-            self.leaving.stop(node, seat.supervisor);
+            seat.keeper.leave(&node, &self.leaving);
         }
         let leaving = self.leaving.clone();
         Box::pin(async move { leaving.until(BTreeMap::is_empty).await })
@@ -259,12 +337,15 @@ impl Drivers for DriverPool {
     fn views(&self) -> BTreeMap<String, ProcessView> {
         self.seats
             .iter()
-            .map(|(node, seat)| (node.clone(), seat.supervisor.view()))
+            .map(|(node, seat)| (node.clone(), seat.keeper.view()))
             .collect()
     }
 }
 
-async fn surveyed(supervisor: &Supervisor) -> Result<String, String> {
+async fn surveyed(
+    supervisor: &Supervisor,
+    device: Arc<dyn DeviceDriver>,
+) -> Result<String, String> {
     let call = DeviceCall {
         op: SURVEY_OP.to_owned(),
         arguments: json!({}),
@@ -273,7 +354,6 @@ async fn surveyed(supervisor: &Supervisor) -> Result<String, String> {
         scope: Vec::new(),
         resolved: None,
     };
-    let device = supervisor.device();
     let answer = timeout(SURVEY_DEADLINE, device.call(&call))
         .await
         .map_err(|_| "the server did not answer in time".to_owned())?;
@@ -286,11 +366,14 @@ async fn surveyed(supervisor: &Supervisor) -> Result<String, String> {
     })
 }
 
+#[derive(Clone)]
 struct NodeStarter {
     launcher: Arc<Launcher>,
     leaving: Leaving,
     dialer: Arc<Dialer>,
     node: String,
+    seat: String,
+    server: Option<Arc<dyn LocalServer>>,
     binary: PathBuf,
     sha256: String,
     paths: Vec<PathBuf>,
@@ -332,6 +415,7 @@ impl NodeStarter {
             self.deadline,
             Arc::clone(&self.dialer),
         )
+        .with_server(self.server.clone())
         .serve(egress);
         let pid = process.pid();
         let (fence, memory) = (process.fence, process.memory.clone());
@@ -361,7 +445,7 @@ impl Starter for NodeStarter {
     fn start(&self) -> BoxFuture<'_, Result<Running, StartError>> {
         Box::pin(async {
             self.leaving
-                .until(|leaving| !leaving.contains_key(&self.node))
+                .until(|leaving| !leaving.contains_key(&self.seat))
                 .await;
             self.launch().await
         })

@@ -76,13 +76,25 @@ fn launcher() -> Result<PathBuf, String> {
         .map_err(|error| format!("cannot find the folder of grusmid: {error}"))
 }
 
-fn configuration(cli: &Cli) -> Result<DaemonFile, String> {
-    let fallback = config_path(
+fn own_configuration() -> Option<PathBuf> {
+    config_path(
         variable("XDG_CONFIG_HOME").as_deref(),
         variable("HOME").as_deref(),
     )
-    .unwrap_or_default();
-    load_config(cli.config.as_deref(), &fallback)
+}
+
+fn configuration(cli: &Cli) -> Result<DaemonFile, String> {
+    load_config(
+        cli.config.as_deref(),
+        &own_configuration().unwrap_or_default(),
+    )
+}
+
+fn private_places(cli: &Cli) -> Vec<PathBuf> {
+    let own = own_configuration().and_then(|file| file.parent().map(PathBuf::from));
+    let given = cli.config.as_ref();
+    let given = given.and_then(|file| std::path::absolute(file).ok());
+    own.into_iter().chain(given).collect()
 }
 
 fn check(cli: &Cli) -> Result<(), String> {
@@ -130,6 +142,7 @@ async fn serve(cli: Cli) -> Result<(), String> {
     let mut terminate = signal(SignalKind::terminate())
         .map_err(|error| format!("cannot watch SIGTERM: {error}"))?;
     let file = configuration(&cli)?;
+    let private = private_places(&cli);
     let paths = with_api_socket(
         daemon_paths(
             cli.state_dir,
@@ -147,6 +160,7 @@ async fn serve(cli: Cli) -> Result<(), String> {
     );
     let options = DaemonOptions {
         state_dir: paths.state_dir.clone(),
+        private,
         launcher,
         file,
         probe_interval: Duration::from_secs(10),

@@ -236,6 +236,7 @@ pub fn calls(step: usize, calls: Vec<(&str, Value)>) -> Reply {
 pub fn options(state_dir: &Path) -> DaemonOptions {
     DaemonOptions {
         state_dir: state_dir.to_path_buf(),
+        private: Vec::new(),
         launcher: "/nonexistent/grusmi-launcher".into(),
         file: parse_file(""),
         probe_interval: Duration::from_millis(50),

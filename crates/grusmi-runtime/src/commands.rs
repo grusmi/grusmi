@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 const PODMAN: &str = "podman";
 const AT_ONCE: NonZeroUsize = NonZeroUsize::new(2).unwrap();
+const SERVERS_AT_ONCE: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 const MEMORY_MB: NonZeroU64 = NonZeroU64::new(256).unwrap();
 const SECONDS: NonZeroU64 = NonZeroU64::new(60).unwrap();
 
@@ -16,6 +17,7 @@ const SECONDS: NonZeroU64 = NonZeroU64::new(60).unwrap();
 pub struct BoxesFile {
     pub podman: String,
     pub at_once: NonZeroUsize,
+    pub servers_at_once: NonZeroUsize,
 }
 
 impl Default for BoxesFile {
@@ -23,6 +25,7 @@ impl Default for BoxesFile {
         BoxesFile {
             podman: PODMAN.to_owned(),
             at_once: AT_ONCE,
+            servers_at_once: SERVERS_AT_ONCE,
         }
     }
 }

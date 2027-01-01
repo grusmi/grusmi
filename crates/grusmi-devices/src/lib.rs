@@ -23,6 +23,7 @@ pub use compare::{CompareError, compare_folders};
 pub use copies::{
     CopyError, CopyLimits, CopySize, CopyState, copy_folder, copy_state, remove_copy,
 };
+pub use ended::Ended;
 pub use files::{
     CopyDriver, DEFAULT_PREFIX, FileDriver, copies_manifest, files_manifest,
     prefixed_files_manifest,

@@ -3,17 +3,17 @@ use std::collections::BTreeMap;
 use grusmi_abi::JobId;
 
 #[derive(Debug, Default)]
-pub(crate) struct Ended {
+pub struct Ended {
     spans: BTreeMap<u64, u64>,
 }
 
 impl Ended {
-    pub(crate) fn holds(&self, job: JobId) -> bool {
+    pub fn holds(&self, job: JobId) -> bool {
         let span = self.spans.range(..=job.0).next_back();
         span.is_some_and(|(_, last)| *last >= job.0)
     }
 
-    pub(crate) fn add(&mut self, job: JobId) {
+    pub fn add(&mut self, job: JobId) {
         if self.holds(job) {
             return;
         }

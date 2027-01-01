@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::berths::Berths;
 use crate::clock::WallClock;
 use crate::commands::Workshop;
 use crate::drivers::{Drivers, Link, LinkRequest};
@@ -68,6 +69,7 @@ mod scheduling;
 #[derive(Clone)]
 pub struct DaemonOptions {
     pub state_dir: PathBuf,
+    pub private: Vec<PathBuf>,
     pub launcher: PathBuf,
     pub file: DaemonFile,
     pub probe_interval: Duration,
@@ -700,6 +702,7 @@ impl Linked {
         registry: &DriverRegistry,
         drivers: &mut dyn Drivers,
         secrets: &Arc<SecretStore>,
+        berths: &Arc<Berths>,
     ) -> Result<(), String> {
         check_node(node)?;
         if is_builtin_driver(&node.driver) {
@@ -723,6 +726,7 @@ impl Linked {
             node,
             package,
             secrets,
+            berths,
         };
         match drivers.link(request)? {
             Link::Core(slot) => {
@@ -763,10 +767,11 @@ impl Linked {
         registry: &DriverRegistry,
         drivers: &mut dyn Drivers,
         secrets: &Arc<SecretStore>,
+        berths: &Arc<Berths>,
     ) -> Result<(), Unplaced> {
         let node = &demand.node;
         let outcome = self
-            .attach(node, registry, drivers, secrets)
+            .attach(node, registry, drivers, secrets, berths)
             .and_then(|()| duty(node, &self.external))
             .map_err(|reason| Unplaced {
                 reason,
@@ -844,7 +849,7 @@ fn link(
         warnings: Vec::new(),
     };
     for node in nodes {
-        match linked.attach(&node, registry, drivers, secrets) {
+        match linked.attach(&node, registry, drivers, secrets, workshop.berths()) {
             Ok(()) => linked.effective.nodes.push(node),
             Err(error) => {
                 linked.warnings.push(format!(
@@ -999,7 +1004,11 @@ pub async fn start(mut options: DaemonOptions, drivers: impl Drivers) -> Result<
         .with_policy(options.file.approval.clone())
         .with_permissive(options.file.registry.permissive)
         .with_secrets(options.file.secrets.keys().cloned().collect());
-    let workshop = Arc::new(Workshop::new(&options.file, &options.state_dir));
+    let workshop = Arc::new(Workshop::new(
+        &options.file,
+        &options.state_dir,
+        &options.private,
+    ));
     let copies = Arc::new(Copies::new(
         &options.state_dir.join(COPIES_DIR),
         options.file.copies.limits(),
@@ -1160,7 +1169,8 @@ pub async fn start(mut options: DaemonOptions, drivers: impl Drivers) -> Result<
         }
         Err(failure) => {
             daemon.engine.shutdown();
-            daemon.settle_boxes().await;
+            let leaving = daemon.drivers.retain(&BTreeSet::new());
+            tokio::join!(leaving, daemon.settle_boxes());
             return Err(daemon.abandoned(failure));
         }
     }
@@ -1362,8 +1372,8 @@ impl Daemon {
             let _ = reloading.task.await;
         }
         self.engine.shutdown();
-        self.settle_boxes().await;
-        self.drivers.retain(&BTreeSet::new()).await;
+        let leaving = self.drivers.retain(&BTreeSet::new());
+        tokio::join!(leaving, self.settle_boxes());
         if let Some(stopping) = self.stopping.take() {
             stopping.await;
         }
@@ -1821,6 +1831,7 @@ impl Daemon {
         let denied = self.denied.remove(&job).unwrap_or_default();
         self.trackers.stop(job);
         self.remove_copies(job);
+        self.drivers.end_job(job);
         let Some(entry) = self.jobs.get_mut(&job) else {
             return;
         };
@@ -2194,6 +2205,7 @@ impl Daemon {
             node: manifest,
             package: Ok(package),
             secrets: &self.secrets,
+            berths: self.workshop.berths(),
         };
         let survey = self.drivers.survey(request).map_err(rejected)?;
         Ok(Box::pin(async move {
@@ -2820,6 +2832,7 @@ impl Daemon {
                 &self.registry,
                 self.drivers.as_mut(),
                 &self.secrets,
+                self.workshop.berths(),
             );
             match placed {
                 Ok(()) => back.push(node.clone()),

@@ -29,7 +29,7 @@ use tokio::time::{Instant, sleep, timeout};
 
 const WATCH: &str = "Program watch\nInput data: the sales of the day\n\nRun compare on {data}, into changes\nReturn changes\n";
 
-const UNCLEAN: &str = "the boxes of an earlier run could not be removed, and no command runs until the daemon starts again";
+const UNCLEAN: &str = "the boxes of an earlier run could not be removed, and no box starts until the daemon starts again";
 
 const PODMAN: &str = r#"#!/bin/sh
 here="$(dirname "$0")"

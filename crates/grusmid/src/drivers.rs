@@ -3,16 +3,18 @@ use std::future::ready;
 use std::sync::Arc;
 
 use grusmi_abi::registry::ProcessView;
-use grusmi_abi::{CoreId, NodeManifest};
+use grusmi_abi::{CoreId, JobId, NodeManifest};
 use grusmi_hal::{BoxFuture, DeviceDriver};
 use grusmi_runtime::{CoreSlot, Cores, SecretStore};
 
+use crate::berths::Berths;
 use crate::registry::Package;
 
 pub struct LinkRequest<'a> {
     pub node: &'a NodeManifest,
     pub package: Result<Package, String>,
     pub secrets: &'a Arc<SecretStore>,
+    pub berths: &'a Arc<Berths>,
 }
 
 pub enum Link {
@@ -29,6 +31,8 @@ pub trait Drivers: Send + 'static {
     ) -> Result<BoxFuture<'static, Result<String, String>>, String> {
         Err("this daemon starts no drivers".to_owned())
     }
+
+    fn end_job(&mut self, _job: JobId) {}
 
     fn retain(&mut self, _nodes: &BTreeSet<String>) -> BoxFuture<'static, ()> {
         Box::pin(ready(()))
