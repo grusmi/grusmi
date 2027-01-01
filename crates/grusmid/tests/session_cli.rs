@@ -183,7 +183,7 @@ impl Home {
         }
     }
 
-    fn start<'a>(&self, more: &[&'a str]) -> Vec<String> {
+    fn start(&self, more: &[&str]) -> Vec<String> {
         let mut args: Vec<String> = ["session", "start", "shop"].map(str::to_owned).into();
         args.extend([
             "--mcp".to_owned(),

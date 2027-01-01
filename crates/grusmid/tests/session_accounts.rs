@@ -277,7 +277,7 @@ async fn an_app_of_your_own_goes_with_its_secret() {
         script.secret = Some("app-hunter2-secret".to_owned());
         script.server = json!({
             "client_id_metadata_document_supported": null,
-            "registration_endpoint": format!("https://localhost/register"),
+            "registration_endpoint": "https://localhost/register",
             "token_endpoint_auth_methods_supported": ["client_secret_post"],
         });
     });
