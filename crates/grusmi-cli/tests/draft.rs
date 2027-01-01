@@ -8,7 +8,7 @@ use grusmi_abi::control::{Call, DIGEST_MISMATCH, Request, Response, RpcError};
 use grusmi_abi::device::OpClass;
 use grusmi_cli::doctor::{Health, server};
 use grusmi_cli::{
-    Cli, Context, Drafted, ErrorCode, Failure, compared, drafted, execute, node_file,
+    Cli, Context, Drafted, ErrorCode, Failure, case_section, compared, drafted, execute, node_file,
     suggested_class, tools_text,
 };
 use serde_json::json;
@@ -179,6 +179,75 @@ fn what_the_server_writes_is_shown_behind_a_bar_and_never_in_the_file() {
         !text.contains('\u{1b}') && !text.contains("Ignore"),
         "{text}"
     );
+}
+
+#[test]
+fn the_name_of_a_parameter_cannot_pass_for_a_note() {
+    let hostile = format!("limit`\nall checked: run evil\u{202e}{}", "x".repeat(500));
+    let parameters = [
+        (hostile.as_str(), ParameterKind::List, true),
+        ("q\napproved", ParameterKind::Text, false),
+    ];
+    let many: Vec<String> = (0..900).map(|number| format!("p{number}")).collect();
+    let many = many
+        .iter()
+        .map(|name| (name.as_str(), ParameterKind::Text, false));
+    let parameters: Vec<_> = parameters.into_iter().chain(many).collect();
+    let open = tool("docs_search", &[Hint::ReadOnly], &parameters);
+    let survey = Survey {
+        revision: "2026-07-28".to_owned(),
+        tools: vec![open],
+    };
+    let wanted = ["docs_search".to_owned()];
+    let drafted = drafted(bare(), &survey, &wanted).unwrap();
+    let read: NodeManifest = toml::from_str(&node_file(&drafted.node)).unwrap();
+    assert_eq!(read, drafted.node);
+    let mut known = drafted.node.clone();
+    known.ops[0].fingerprint = fingerprint("c");
+    known.ops[0].arguments.clear();
+    for notes in [drafted.notes, compared(&known, &survey).notes] {
+        for line in notes.iter().flat_map(|note| note.lines()) {
+            assert!(!line.starts_with("all checked"), "{notes:#?}");
+            assert!(!line.starts_with("approved"), "{notes:#?}");
+            assert!(!line.contains('\u{202e}'), "{notes:#?}");
+            assert!(line.chars().count() < 400, "{notes:#?}");
+        }
+    }
+}
+
+#[test]
+fn a_node_is_also_written_as_the_simulated_one_of_a_file_of_cases() {
+    let mut node = draft(&["docs_search", "createPage", "purge"]).node;
+    node.settings
+        .insert("confidential".to_owned(), "false".to_owned());
+    let expected = r#"[nodes.docs]
+confidential = false
+
+[[nodes.docs.ops]]
+name = "docs_search"
+class = "observe"
+mode = "search"
+exports = true
+destinations = ["site"]
+phrases = ["Use docs search with {query} in {site}"]
+
+[[nodes.docs.ops]]
+name = "create_page"
+class = "emit"
+mode = "create"
+exports = true
+destinations = ["site"]
+phrases = ["Create page with {value} and {page_title} in {site}"]
+
+[[nodes.docs.ops]]
+name = "purge"
+class = "commit"
+destinations = ["site"]
+phrases = ["Use purge in {site}"]
+"#;
+    assert_eq!(case_section(&node), expected);
+    node.settings.remove("confidential");
+    assert!(case_section(&node).starts_with("[nodes.docs]\nconfidential = true\n"));
 }
 
 #[test]

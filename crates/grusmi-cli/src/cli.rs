@@ -514,6 +514,12 @@ pub enum NodeCommand {
         compare: bool,
         #[arg(
             long,
+            conflicts_with_all = ["mcp", "compare", "digest"],
+            help = "Write a node you already have as a simulated one, for the file of cases of grusmi test"
+        )]
+        cases: bool,
+        #[arg(
+            long,
             value_name = "HASH",
             help = "Accept giving the server a secret or a private address; needed without a terminal"
         )]

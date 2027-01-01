@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use grusmi_abi::bridge::{
-    Hint, NodeOp, ParameterKind, Standing, Survey, SurveyedTool, hints_told, is_a_hole_name,
+    Hint, NodeOp, ParameterKind, Standing, Survey, SurveyedParameter, SurveyedTool, hints_told,
+    is_a_hole_name, is_a_tool_name,
 };
 use grusmi_abi::control::{Call, DIGEST_MISMATCH};
 use grusmi_abi::device::OpClass;
@@ -16,11 +17,13 @@ use crate::client::{Client, ClientError};
 use crate::context::Context;
 use crate::error::{ErrorCode, Failure};
 use crate::live::printable;
-use crate::output::{print_text, print_value};
+use crate::output::{escaped, print_text, print_value};
 use crate::registry::confirms;
 
 const SITE: &str = "site";
 const MOST_WORDS: usize = 5;
+const MOST_NAMED: usize = 12;
+const LONGEST_NAME: usize = 60;
 const CLASS: &str = "class";
 const PHRASE: &str = "phrase";
 const ARGUMENTS: &str = "arguments";
@@ -38,6 +41,7 @@ pub(crate) struct Draft {
     pub(crate) headers: Vec<String>,
     pub(crate) network: Vec<String>,
     pub(crate) compare: bool,
+    pub(crate) cases: bool,
     pub(crate) digest: Option<String>,
 }
 
@@ -155,6 +159,38 @@ fn suggested_phrase(tool: &str, holes: &[String]) -> String {
     format!("{start}{with} in {{{SITE}}}")
 }
 
+fn named(name: &str) -> String {
+    if is_a_tool_name(name) {
+        return format!("`{name}`");
+    }
+    let start: String = name.chars().take(LONGEST_NAME).collect();
+    let more = if start.len() < name.len() { "…" } else { "" };
+    format!("{}{more}", escaped(&Value::String(start).to_string()))
+}
+
+fn some_of(mut items: Vec<String>) -> Vec<String> {
+    let more = items.len().saturating_sub(MOST_NAMED);
+    if more > 0 {
+        items.truncate(MOST_NAMED);
+        items.push(format!("{more} more"));
+    }
+    items
+}
+
+fn optional_told(tool: &SurveyedTool, optional: &[&SurveyedParameter]) -> Option<String> {
+    let names = optional
+        .iter()
+        .map(|parameter| format!("{} ({})", named(&parameter.name), parameter.kind.label()));
+    let names = some_of(names.collect());
+    (!names.is_empty()).then(|| {
+        format!(
+            "`{}` also takes {}; nothing of it is sent unless you write it in arguments",
+            tool.name,
+            join_with(&names, "and")
+        )
+    })
+}
+
 fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<String>) {
     let mut holes: Vec<String> = Vec::new();
     let mut arguments = BTreeMap::new();
@@ -162,16 +198,13 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
     let mut notes = Vec::new();
     let has_required = tool.parameters.iter().any(|parameter| parameter.required);
     let mut is_missing_one = !has_required;
+    let mut optional = Vec::new();
     for parameter in &tool.parameters {
         let (name, kind) = (&parameter.name, parameter.kind);
         let is_the_only_one = is_missing_one && kind == ParameterKind::Text;
         is_missing_one &= !is_the_only_one;
         if !parameter.required && !is_the_only_one {
-            notes.push(format!(
-                "`{}` also takes `{name}` ({}); it is not sent unless you write it in arguments",
-                tool.name,
-                kind.label()
-            ));
+            optional.push(parameter);
             continue;
         }
         if !kind.can_be_filled() {
@@ -180,8 +213,9 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
                 suggested.push(ARGUMENTS.to_owned());
             }
             notes.push(format!(
-                "`{}` requires `{name}`, a {}: a line cannot fill it, so write a fixed value",
+                "`{}` requires {}, a {}: a line cannot fill it, so write a fixed value",
                 tool.name,
+                named(name),
                 kind.label()
             ));
             continue;
@@ -195,6 +229,7 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
         arguments.insert(name.clone(), format!("{{{hole}}}"));
         holes.push(hole);
     }
+    notes.extend(optional_told(tool, &optional));
     let op = NodeOp {
         name: operation_name(&tool.name, taken),
         tool: tool.name.clone(),
@@ -285,7 +320,7 @@ fn told_change(op: &NodeOp, tool: &SurveyedTool) -> Vec<String> {
         .keys()
         .filter(|name| !known.contains(name.as_str()))
     {
-        told.push(format!("  it no longer takes `{name}`"));
+        told.push(format!("  it no longer takes {}", named(name)));
     }
     let required = tool
         .parameters
@@ -293,8 +328,8 @@ fn told_change(op: &NodeOp, tool: &SurveyedTool) -> Vec<String> {
         .filter(|parameter| parameter.required);
     for parameter in required.filter(|parameter| !op.arguments.contains_key(&parameter.name)) {
         told.push(format!(
-            "  it now requires `{}` ({})",
-            parameter.name,
+            "  it now requires {} ({})",
+            named(&parameter.name),
             parameter.kind.label()
         ));
     }
@@ -354,10 +389,15 @@ fn signature(tool: &SurveyedTool) -> String {
         .chain(optional)
         .map(|parameter| {
             let mark = if parameter.required { "" } else { "?" };
-            format!("{}{mark}", parameter.name)
+            let name = if is_a_tool_name(&parameter.name) {
+                parameter.name.clone()
+            } else {
+                named(&parameter.name)
+            };
+            format!("{name}{mark}")
         })
         .collect();
-    printable(&format!("{} ({})", tool.name, names.join(", ")))
+    printable(&format!("{} ({})", tool.name, some_of(names).join(", ")))
 }
 
 pub fn tools_text(node: &NodeManifest, survey: &Survey) -> String {
@@ -398,7 +438,7 @@ fn key(text: &str) -> String {
     if is_bare {
         text.to_owned()
     } else {
-        Value::String(text.to_owned()).to_string()
+        escaped(&Value::String(text.to_owned()).to_string())
     }
 }
 
@@ -487,6 +527,31 @@ pub fn node_file(node: &NodeManifest) -> String {
     lines.join("\n")
 }
 
+pub fn case_section(node: &NodeManifest) -> String {
+    let node_name = key(&node.name);
+    let specs = node.specs_of_ops();
+    let is_confidential = specs
+        .iter()
+        .any(|spec| spec.confidentiality == Confidentiality::Confidential);
+    let mut lines = vec![
+        format!("[nodes.{node_name}]"),
+        format!("confidential = {is_confidential}"),
+    ];
+    for (op, spec) in node.ops.iter().zip(&specs) {
+        lines.push(String::new());
+        lines.push(format!("[[nodes.{node_name}.ops]]"));
+        lines.push(format!("name = {}", quoted(&op.name)));
+        lines.push(format!("class = {}", quoted(spec.class.label())));
+        let mode = spec.mode.iter();
+        lines.extend(mode.map(|mode| format!("mode = {}", quoted(mode))));
+        lines.extend(spec.exports.then(|| "exports = true".to_owned()));
+        lines.push(format!("destinations = {}", list(&spec.destinations)));
+        lines.push(format!("phrases = {}", list(&spec.phrases)));
+    }
+    lines.push(String::new());
+    lines.join("\n")
+}
+
 fn what_it_gives(node: &NodeManifest) -> Result<String, Failure> {
     let network = network_rules(node).map_err(Failure::usage)?;
     let rules: Vec<String> = network.rules.iter().map(NetworkRule::to_string).collect();
@@ -555,14 +620,20 @@ async fn asked(
     )
 }
 
-async fn known_node(client: &mut Client, name: &str) -> Result<NodeManifest, Failure> {
+async fn node_with_ops(client: &mut Client, name: &str) -> Result<NodeManifest, Failure> {
     let view: RegistryView = crate::decode(client.call(Call::Registry).await?)?;
     let entry = view
         .nodes
         .into_iter()
         .find(|entry| entry.manifest.name == name)
         .ok_or_else(|| Failure::new(ErrorCode::NotFound, format!("there is no node `{name}`")))?;
-    Ok(entry.approved.unwrap_or(entry.manifest))
+    let node = entry.approved.unwrap_or(entry.manifest);
+    if node.ops.is_empty() {
+        return Err(Failure::usage(format!(
+            "node `{name}` declares no operations: its driver brings them"
+        )));
+    }
+    Ok(node)
 }
 
 fn print_draft(
@@ -591,19 +662,23 @@ pub(crate) async fn run(
     err: &mut impl Write,
 ) -> Result<u8, Failure> {
     let mut client = Client::connect(&context.socket).await?;
-    if draft.compare {
-        let node = known_node(&mut client, &draft.name).await?;
-        if node.ops.is_empty() {
-            return Err(Failure::usage(format!(
-                "node `{}` declares no operations, so there is nothing to compare",
-                draft.name
-            )));
+    if draft.cases {
+        let node = node_with_ops(&mut client, &draft.name).await?;
+        let section = case_section(&node);
+        if context.json {
+            print_value(out, json!({ "cases": section }))?;
+        } else {
+            print_text(out, section.trim_end())?;
         }
+        return Ok(0);
+    }
+    if draft.compare {
+        let node = node_with_ops(&mut client, &draft.name).await?;
         let survey = asked(&mut client, &mut context, &node, draft.digest, err).await?;
         return print_draft(&compared(&node, &survey), &survey, &context, out, err);
     }
     let url = draft.mcp.clone().ok_or_else(|| {
-        Failure::usage("say which server: grusmi node draft <name> --mcp <url>, or --compare for a node you already have")
+        Failure::usage("say which server: grusmi node draft <name> --mcp <url>, or --compare or --cases for a node you already have")
     })?;
     let node = bare_node(&draft, &url);
     let survey = asked(&mut client, &mut context, &node, draft.digest, err).await?;

@@ -52,7 +52,7 @@ pub use cli::{
 pub use client::{Attached, Client, ClientError, dial};
 pub use context::{Context, Display, Downloads, Environment, Reach, discover, reach, socket_for};
 pub use daemon::default_config;
-pub use draft::{Drafted, compared, drafted, node_file, suggested_class, tools_text};
+pub use draft::{Drafted, case_section, compared, drafted, node_file, suggested_class, tools_text};
 pub use error::{ErrorCode, Failure};
 pub use fitting::ScreenLine;
 pub use live::{ActionLog, Items, JobView, Row, RowState, plain_line, rich_lines};

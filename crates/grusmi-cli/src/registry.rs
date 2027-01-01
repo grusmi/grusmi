@@ -611,6 +611,7 @@ pub(crate) async fn node(
             headers,
             network,
             compare,
+            cases,
             digest,
         } => {
             let draft = Draft {
@@ -621,6 +622,7 @@ pub(crate) async fn node(
                 headers,
                 network,
                 compare,
+                cases,
                 digest,
             };
             draft::run(draft, context, out, err).await
