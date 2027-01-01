@@ -110,7 +110,7 @@ fn an_agent_receives_its_data_its_objective_and_its_limit() {
     assert!(data < line, "{prompt}");
     assert!(
         prompt[line..].starts_with(
-            "Line 5.\nObjective: Help (variable who).\nBe brief.\nYou may use at most 5 actions.\nFinish by calling sys_exit"
+            "Line 5.\nObjective: Help (variable who).\nBe brief.\nWhere each tool works:\n- inbox/: fs.read\n- notes/: fs.read, fs.write\nYou may use at most 5 actions.\nFinish by calling sys_exit"
         ),
         "{prompt}"
     );

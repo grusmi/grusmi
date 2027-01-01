@@ -269,7 +269,9 @@ fn an_agent_is_told_how_many_messages_it_may_send() {
     let (_, step) = agent(TEAM, "5 minutes and 1 message");
     let prompt = request(&step).messages[1].text.clone().unwrap();
     assert!(
-        prompt.contains("Tell them.\nYou may send at most 1 message.\n"),
+        prompt.contains(
+            "Tell them.\nWhere each tool works:\n- to team@example.com: mail.send\nYou may send at most 1 message.\n"
+        ),
         "{prompt}"
     );
 }

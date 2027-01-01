@@ -16,6 +16,7 @@ use grusmi_abi::{Confidentiality, ImageRef, Item, LineTable, MessageImage, Schem
 use crate::ending::Closing;
 use crate::images::{Images, Loaded};
 use crate::listing::{Given, read_answer};
+use crate::places::places;
 pub use rounds::Progress;
 use rounds::{Outside, Rounds};
 
@@ -439,8 +440,9 @@ impl Interpreter {
                 into,
             } => {
                 let order = format!(
-                    "Objective: {}{}{}",
+                    "Objective: {}{}{}{}",
                     self.shown(objective),
+                    places(can),
                     workplace(can),
                     allowance(limits)
                 );
