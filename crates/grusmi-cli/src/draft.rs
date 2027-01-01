@@ -9,6 +9,7 @@ use grusmi_abi::control::{Call, DIGEST_MISMATCH};
 use grusmi_abi::device::OpClass;
 use grusmi_abi::network::{MCP_DRIVER, NetworkRule, network_rules};
 use grusmi_abi::registry::RegistryView;
+use grusmi_abi::server_box::ServerBox;
 use grusmi_abi::{Confidentiality, DriverClass, Isolation, NodeManifest, join_with};
 use serde_json::{Value, json};
 use toml::Value as Written;
@@ -18,10 +19,12 @@ use crate::context::Context;
 use crate::error::{ErrorCode, Failure};
 use crate::install::quoted as shell_quoted;
 use crate::live::printable;
+use crate::local::LocalServer;
 use crate::output::{escaped, print_text, print_value};
 use crate::registry::confirms;
 
 const SITE: &str = "site";
+const PLACE: &str = "place";
 const MOST_WORDS: usize = 5;
 const MOST_NAMED: usize = 12;
 const LONGEST_NAME: usize = 60;
@@ -37,6 +40,7 @@ const VERBS: [&str; 24] = [
 pub(crate) struct Draft {
     pub(crate) name: String,
     pub(crate) mcp: Option<String>,
+    pub(crate) local: Option<LocalServer>,
     pub(crate) tools: Vec<String>,
     pub(crate) secret: Option<String>,
     pub(crate) headers: Vec<String>,
@@ -51,16 +55,31 @@ pub struct Drafted {
     pub notes: Vec<String>,
 }
 
-fn bare_node(draft: &Draft, url: &str) -> NodeManifest {
-    let mut settings = BTreeMap::from([("url".to_owned(), url.to_owned())]);
+fn bare_node(draft: &Draft) -> Result<NodeManifest, Failure> {
+    let server_box = draft
+        .local
+        .as_ref()
+        .map(LocalServer::declared)
+        .transpose()?;
+    if draft.mcp.is_none() && server_box.is_none() {
+        return Err(Failure::usage(
+            "say which server: grusmi node draft <name> with --mcp <url> or --mcp-box <image>, or with --compare or --cases for a node you already have",
+        ));
+    }
+    let url = draft.mcp.iter().map(|url| ("url".to_owned(), url.clone()));
+    let mut settings: BTreeMap<String, String> = url.collect();
     if !draft.headers.is_empty() {
         settings.insert("headers".to_owned(), draft.headers.join("; "));
     }
-    NodeManifest {
+    Ok(NodeManifest {
         name: draft.name.clone(),
         driver: MCP_DRIVER.to_owned(),
         class: DriverClass::Device,
-        max_confidentiality: Confidentiality::Public,
+        max_confidentiality: if server_box.is_some() {
+            Confidentiality::Confidential
+        } else {
+            Confidentiality::Public
+        },
         settings,
         secrets: draft.secret.clone().into_iter().collect(),
         network: draft.network.clone(),
@@ -68,9 +87,9 @@ fn bare_node(draft: &Draft, url: &str) -> NodeManifest {
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
-        server_box: None,
+        server_box,
         ops: Vec::new(),
-    }
+    })
 }
 
 fn host_of(node: &NodeManifest) -> Result<String, Failure> {
@@ -79,12 +98,14 @@ fn host_of(node: &NodeManifest) -> Result<String, Failure> {
     host.ok_or_else(|| Failure::usage("the address names no host"))
 }
 
-pub fn suggested_class(hints: &[Hint]) -> OpClass {
+pub fn suggested_class(hints: &[Hint], is_local: bool) -> OpClass {
     let says = |hint| hints.contains(&hint);
     if says(Hint::Destructive) {
         OpClass::Commit
     } else if says(Hint::ReadOnly) {
         OpClass::Observe
+    } else if says(Hint::Additive) && is_local {
+        OpClass::Change
     } else if says(Hint::Additive) {
         OpClass::Emit
     } else {
@@ -111,7 +132,7 @@ fn words_of(name: &str) -> Vec<String> {
 
 fn joined(words: &[String], other: &str) -> String {
     let word = words.join("_");
-    if is_a_hole_name(&word) && word != SITE {
+    if is_a_hole_name(&word) && ![SITE, PLACE].contains(&word.as_str()) {
         word
     } else {
         other.to_owned()
@@ -141,7 +162,7 @@ fn suggested_mode(tool: &str, class: OpClass) -> Option<String> {
     verb.or_else(|| (class == OpClass::Observe).then(|| "read".to_owned()))
 }
 
-fn suggested_phrase(tool: &str, holes: &[String]) -> String {
+fn suggested_phrase(tool: &str, holes: &[String], to: &str) -> String {
     let words = words_of(tool);
     let start = match words.as_slice() {
         words if words.is_empty() || words.len() > MOST_WORDS => "Use a tool".to_owned(),
@@ -158,7 +179,11 @@ fn suggested_phrase(tool: &str, holes: &[String]) -> String {
     } else {
         format!(" with {}", holes.join(" and "))
     };
-    format!("{start}{with} in {{{SITE}}}")
+    if to.is_empty() {
+        format!("{start}{with}")
+    } else {
+        format!("{start}{with} in {{{to}}}")
+    }
 }
 
 fn named(name: &str) -> String {
@@ -193,7 +218,17 @@ fn optional_told(tool: &SurveyedTool, optional: &[&SurveyedParameter]) -> Option
     })
 }
 
-fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<String>) {
+fn drafted_op(
+    tool: &SurveyedTool,
+    taken: &BTreeSet<String>,
+    is_local: bool,
+) -> (NodeOp, Vec<String>) {
+    let class = suggested_class(&tool.hints, is_local);
+    let to = match (is_local, class) {
+        (false, _) => SITE,
+        (true, OpClass::Commit) => PLACE,
+        (true, _) => "",
+    };
     let mut holes: Vec<String> = Vec::new();
     let mut arguments = BTreeMap::new();
     let mut suggested = vec![CLASS.to_owned(), PHRASE.to_owned()];
@@ -236,10 +271,10 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
         name: operation_name(&tool.name, taken),
         tool: tool.name.clone(),
         suggested,
-        class: suggested_class(&tool.hints),
-        mode: suggested_mode(&tool.name, suggested_class(&tool.hints)),
-        phrase: suggested_phrase(&tool.name, &holes),
-        to: SITE.to_owned(),
+        class,
+        mode: suggested_mode(&tool.name, class),
+        phrase: suggested_phrase(&tool.name, &holes, to),
+        to: to.to_owned(),
         hints: tool.hints.clone(),
         fingerprint: tool.fingerprint.clone(),
         text_fingerprint: Some(tool.text_fingerprint.clone()),
@@ -250,11 +285,13 @@ fn drafted_op(tool: &SurveyedTool, taken: &BTreeSet<String>) -> (NodeOp, Vec<Str
 }
 
 pub fn drafted(bare: NodeManifest, survey: &Survey, wanted: &[String]) -> Result<Drafted, Failure> {
-    let host = host_of(&bare)?;
+    let is_local = bare.server_box.is_some();
     let mut node = bare;
+    if !is_local {
+        node.settings.insert(SITE.to_owned(), host_of(&node)?);
+    }
     let mut notes = Vec::new();
     let mut taken = BTreeSet::new();
-    node.settings.insert(SITE.to_owned(), host);
     node.settings
         .insert("confidential".to_owned(), "true".to_owned());
     for name in wanted {
@@ -273,7 +310,7 @@ pub fn drafted(bare: NodeManifest, survey: &Survey, wanted: &[String]) -> Result
                 "`{name}` cannot be used: {problem}"
             )));
         }
-        let (op, told) = drafted_op(tool, &taken);
+        let (op, told) = drafted_op(tool, &taken, is_local);
         taken.insert(op.name.clone());
         if !tool.description.is_empty() {
             notes.push(format!("the server describes `{name}`:"));
@@ -291,7 +328,16 @@ pub fn drafted(bare: NodeManifest, survey: &Survey, wanted: &[String]) -> Result
                 node.name, op.name
             ));
         }
+        if op.to == PLACE {
+            node.settings.insert(PLACE.to_owned(), node.name.clone());
+        }
         node.ops.push(op);
+    }
+    if is_local {
+        notes.push(
+            "each job has its own box: what the server keeps in memory ends with the job"
+                .to_owned(),
+        );
     }
     notes.push(
         "nothing is installed; the class and the phrase are only a suggestion: correct them and remove each line `suggested`"
@@ -421,13 +467,20 @@ fn signature(tool: &SurveyedTool) -> String {
 }
 
 pub fn tools_text(node: &NodeManifest, survey: &Survey) -> String {
-    let url = node.settings.get("url").map_or("", String::as_str);
+    let server = match &node.server_box {
+        Some(server_box) => format!(
+            "`{}`, in a box of {},",
+            server_box.run_told(),
+            server_box.short_image()
+        ),
+        None => node.settings.get("url").cloned().unwrap_or_default(),
+    };
     let plural = if survey.tools.len() == 1 { "" } else { "s" };
     let mut lines = vec![
         format!(
             "{}: {} speaks MCP {} and has {} tool{plural}",
             node.name,
-            printable(url),
+            printable(&server),
             printable(&survey.revision),
             survey.tools.len()
         ),
@@ -475,6 +528,24 @@ fn inline(entries: &BTreeMap<String, String>) -> String {
     format!("{{ {} }}", entries.join(", "))
 }
 
+fn box_section(server_box: &ServerBox) -> Vec<String> {
+    let mut lines = vec![
+        String::new(),
+        "[box]".to_owned(),
+        format!("image = {}", quoted(&server_box.image)),
+        format!("run = {}", list(&server_box.run)),
+        format!("memory_mb = {}", server_box.memory_mb),
+    ];
+    for folder in &server_box.folders {
+        lines.push(String::new());
+        lines.push("[[box.folders]]".to_owned());
+        lines.push(format!("path = {}", quoted(&folder.path)));
+        lines.push(format!("at = {}", quoted(&folder.at)));
+        lines.extend(folder.change.then(|| "change = true".to_owned()));
+    }
+    lines
+}
+
 fn op_lines(op: &NodeOp) -> Vec<String> {
     let mut lines = vec![
         String::new(),
@@ -492,7 +563,9 @@ fn op_lines(op: &NodeOp) -> Vec<String> {
             .map(|mode| format!("mode = {}", quoted(mode))),
     );
     lines.push(format!("phrase = {}", quoted(&op.phrase)));
-    lines.push(format!("to = {}", quoted(&op.to)));
+    if !op.to.is_empty() {
+        lines.push(format!("to = {}", quoted(&op.to)));
+    }
     if !op.split.is_empty() {
         lines.push(format!("split = {}", inline(&op.split)));
     }
@@ -542,6 +615,7 @@ pub fn node_file(node: &NodeManifest) -> String {
     for (name, value) in &node.settings {
         lines.push(format!("{} = {}", key(name), quoted(value)));
     }
+    lines.extend(node.server_box.iter().flat_map(box_section));
     lines.extend(node.ops.iter().flat_map(op_lines));
     lines.push(String::new());
     lines.join("\n")
@@ -579,8 +653,11 @@ fn first_to_try(survey: &Survey) -> Option<&SurveyedTool> {
         .or_else(|| usable().next())
 }
 
-fn next_step(draft: &Draft, url: &str, tool: &str) -> String {
-    let mut words = vec!["--mcp", url];
+fn next_step(draft: &Draft, tool: &str) -> String {
+    let box_flags = draft.local.as_ref().map(LocalServer::flags);
+    let box_flags = box_flags.unwrap_or_default();
+    let mut words: Vec<&str> = box_flags.iter().map(String::as_str).collect();
+    words.extend(draft.mcp.iter().flat_map(|url| ["--mcp", url]));
     words.extend(draft.secret.iter().flat_map(|name| ["--secret", name]));
     words.extend(draft.headers.iter().flat_map(|header| ["--header", header]));
     words.extend(draft.network.iter().flat_map(|rule| ["--network", rule]));
@@ -593,7 +670,22 @@ fn next_step(draft: &Draft, url: &str, tool: &str) -> String {
     )
 }
 
+fn what_it_runs(server_box: &ServerBox) -> String {
+    let folders = server_box.folders_told();
+    format!(
+        "run `{}` of the image {} in a box without network{}",
+        server_box.run_told(),
+        server_box.short_image(),
+        folders
+            .map(|told| format!(" that {told}"))
+            .unwrap_or_default()
+    )
+}
+
 fn what_it_gives(node: &NodeManifest) -> Result<String, Failure> {
+    if let Some(server_box) = &node.server_box {
+        return Ok(what_it_runs(server_box));
+    }
     let network = network_rules(node).map_err(Failure::usage)?;
     let rules: Vec<String> = network.rules.iter().map(NetworkRule::to_string).collect();
     let address = join_with(&rules, "and");
@@ -718,10 +810,7 @@ pub(crate) async fn run(
         let survey = asked(&mut client, &mut context, &node, draft.digest, err).await?;
         return print_draft(&compared(&node, &survey), &survey, &context, out, err);
     }
-    let url = draft.mcp.clone().ok_or_else(|| {
-        Failure::usage("say which server: grusmi node draft <name> --mcp <url>, or --compare or --cases for a node you already have")
-    })?;
-    let node = bare_node(&draft, &url);
+    let node = bare_node(&draft)?;
     let digest = draft.digest.clone();
     let survey = asked(&mut client, &mut context, &node, digest, err).await?;
     if !draft.tools.is_empty() {
@@ -734,7 +823,7 @@ pub(crate) async fn run(
     }
     print_text(out, &tools_text(&node, &survey))?;
     if let Some(tool) = first_to_try(&survey) {
-        print_text(out, &next_step(&draft, &url, &tool.name))?;
+        print_text(out, &next_step(&draft, &tool.name))?;
     }
     Ok(0)
 }

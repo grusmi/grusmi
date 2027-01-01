@@ -14,6 +14,7 @@ mod inbox;
 mod install;
 mod job;
 mod live;
+mod local;
 mod locations;
 mod mcp;
 mod memory;

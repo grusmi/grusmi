@@ -420,6 +420,15 @@ fn a_suggested_node_asks_and_never_decides() {
         "a".repeat(64)
     );
     assert!(suggesting("commit =", &classified).contains("says what each tool does"));
+    let boxed = format!(
+        "box = {{ image = \"sha256:{}\", run = [\"serve\"] }}\ncommit =",
+        "a".repeat(64)
+    );
+    let refused = suggesting("commit =", &boxed);
+    assert!(
+        refused.contains("it cannot run an image of this machine"),
+        "{refused}"
+    );
     let mut folder = driver();
     let listing = listing("ana/slack", 3).replace("\"commit\"", "\"emit\"");
     folder.trees = BTreeMap::from([(X86.to_owned(), tree(&listing, &static_elf("x86_64", "")))]);

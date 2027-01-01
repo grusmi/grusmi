@@ -16,6 +16,7 @@ use crate::error::ErrorCode;
 use crate::fitting::{ScreenLine, fitted};
 use crate::inbox::{approval_command, of_item, question_command};
 use crate::live::printable;
+use crate::local::box_lines;
 use grusmi_abi::network::network_rules;
 use grusmi_abi::review::{ModelStep, Review, Through};
 use grusmi_abi::{Confidentiality, CoreProperties, CoreSize, FileFence, NodeManifest};
@@ -1105,6 +1106,7 @@ pub fn node_approval_view(entry: &NodeEntry, request: &Request) -> String {
     lines.push(format!("  secrets:             {}", listed(&node.secrets)));
     lines.push(format!("  network:             {}", network_text(node)));
     lines.push(format!("  paths:               {}", listed(&node.paths)));
+    lines.extend(node.server_box.iter().flat_map(box_lines));
     lines.extend(images_line(node));
     lines.extend(commit_line(node));
     lines.extend(isolation_line(node));
@@ -1148,19 +1150,33 @@ fn sent_with(op: &NodeOp) -> String {
     }
 }
 
+fn reach_told(node: &NodeManifest, op: &NodeOp) -> String {
+    let receivers = node.settings.get(&op.to).map(String::as_str);
+    match (&node.server_box, receivers) {
+        (None, receivers) => {
+            format!(
+                "sends what it is given to {}",
+                receivers.unwrap_or("nobody")
+            )
+        }
+        (Some(_), None) => "sends nothing out".to_owned(),
+        (Some(_), Some(place)) => format!("sends nothing out, and changes {place} for good"),
+    }
+}
+
 fn node_op_lines(node: &NodeManifest) -> Vec<String> {
     if node.ops.is_empty() {
         return Vec::new();
     }
     let mut lines = vec!["  operations:".to_owned()];
     for op in &node.ops {
-        let receivers = node.settings.get(&op.to).map_or("nobody", String::as_str);
         let mode = op.mode.iter().map(|mode| format!(", mode {mode}"));
         lines.push(format!(
-            "    {}.{}  {}, sends what it is given to {receivers}{}",
+            "    {}.{}  {}, {}{}",
             node.prefix(),
             op.name,
             op.class.label(),
+            reach_told(node, op),
             mode.collect::<String>()
         ));
         lines.push(format!("      line:   {}", op.phrase));
@@ -1294,6 +1310,7 @@ fn manifest_lines(node: &NodeManifest, lines: &mut Vec<String>) {
     lines.push(format!("  secrets:             {}", listed(&node.secrets)));
     lines.push(format!("  network:             {}", network_text(node)));
     lines.push(format!("  paths:               {}", listed(&node.paths)));
+    lines.extend(node.server_box.iter().flat_map(box_lines));
     lines.extend(images_line(node));
     lines.extend(commit_line(node));
     lines.extend(isolation_line(node));

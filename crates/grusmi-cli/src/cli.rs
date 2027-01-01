@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::path::PathBuf;
 
 use clap::{ArgGroup, Parser, Subcommand};
@@ -475,14 +476,48 @@ pub enum NodeCommand {
         #[arg(
             long,
             value_name = "URL",
+            group = "server",
             conflicts_with = "compare",
             help = "Address of the server"
         )]
         mcp: Option<String>,
         #[arg(
+            long,
+            value_name = "IMAGE",
+            group = "server",
+            conflicts_with = "compare",
+            requires = "run",
+            help = "Id of the local image of a server that runs in a box, as in sha256:<64 digits>"
+        )]
+        mcp_box: Option<String>,
+        #[arg(
+            long,
+            value_name = "PROGRAM",
+            requires = "mcp_box",
+            conflicts_with = "mcp",
+            help = "Program of the image that serves, with its words: \"stock-mcp /data\""
+        )]
+        run: Option<String>,
+        #[arg(
+            long = "folder",
+            value_name = "FOLDER",
+            requires = "mcp_box",
+            conflicts_with = "mcp",
+            help = "Folder that the box reads, at /data: ~/papers, ~/papers:/data or ~/papers:/data:change; repeat it for several"
+        )]
+        folders: Vec<String>,
+        #[arg(
+            long,
+            value_name = "MIB",
+            requires = "mcp_box",
+            conflicts_with = "mcp",
+            help = "Most memory of the box: 256 without it"
+        )]
+        memory_mb: Option<NonZeroU64>,
+        #[arg(
             long = "tool",
             value_name = "TOOL",
-            requires = "mcp",
+            requires = "server",
             help = "Write an operation for this tool; repeat it for several. Without it, list them all"
         )]
         tools: Vec<String>,
@@ -490,6 +525,7 @@ pub enum NodeCommand {
             long,
             value_name = "NAME",
             requires = "mcp",
+            conflicts_with = "mcp_box",
             help = "Secret of daemon.toml to send as the key"
         )]
         secret: Option<String>,
@@ -497,6 +533,7 @@ pub enum NodeCommand {
             long = "header",
             value_name = "NAME: VALUE",
             requires = "mcp",
+            conflicts_with = "mcp_box",
             help = "Fixed header to send in every call"
         )]
         headers: Vec<String>,
@@ -504,6 +541,7 @@ pub enum NodeCommand {
             long,
             value_name = "RULE",
             requires = "mcp",
+            conflicts_with = "mcp_box",
             help = "Network rule of the node, as in tools.lan:8080/private"
         )]
         network: Vec<String>,
@@ -514,14 +552,14 @@ pub enum NodeCommand {
         compare: bool,
         #[arg(
             long,
-            conflicts_with_all = ["mcp", "compare", "digest"],
+            conflicts_with_all = ["server", "compare", "digest"],
             help = "Write a node you already have as a simulated one, for the file of cases of grusmi test"
         )]
         cases: bool,
         #[arg(
             long,
             value_name = "HASH",
-            help = "Accept giving the server a secret or a private address; needed without a terminal"
+            help = "Accept giving the server a secret or a private address, or running its image; needed without a terminal"
         )]
         digest: Option<String>,
     },

@@ -185,6 +185,12 @@ fn check_suggestion(node: &NodeManifest, manifest: &Manifest) -> Result<(), Stri
                 .to_owned(),
         );
     }
+    if node.server_box.is_some() {
+        return Err(
+            "it cannot run an image of this machine: only the person who installs chooses it"
+                .to_owned(),
+        );
+    }
     if !node.isolation.is_full() {
         return Err("it cannot ask for less isolation".to_owned());
     }

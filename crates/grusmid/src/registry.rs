@@ -723,7 +723,7 @@ impl Registry {
         }
         if !self.policy.allows(origin.channel, RequestKind::Node) {
             return Err(format!(
-                "the `{}` channel is not allowed to give a secret or a private address to a server",
+                "the `{}` channel is not allowed to give a secret or a private address to a server, nor to run one",
                 origin.channel.label()
             )
             .into());
@@ -1165,15 +1165,26 @@ fn remove_file(path: &Path) -> Result<(), String> {
 fn gives_something(manifest: &NodeManifest) -> Result<bool, String> {
     let network = network_rules(manifest)?;
     let is_private = network.rules.iter().any(|rule| rule.private);
-    let is_plain =
-        manifest.secrets.is_empty() && manifest.paths.is_empty() && manifest.isolation.is_full();
+    let is_plain = manifest.secrets.is_empty()
+        && manifest.paths.is_empty()
+        && manifest.isolation.is_full()
+        && manifest.server_box.is_none();
     Ok(is_private || !is_plain)
 }
 
 fn what_it_uses(manifest: &NodeManifest) -> String {
-    match manifest.secrets.first() {
-        Some(secret) => format!("the secret `{secret}`"),
-        None => "a private address or files of this machine".to_owned(),
+    match (&manifest.server_box, manifest.secrets.first()) {
+        (Some(server_box), _) => format!(
+            "the image {} of this machine to run `{}`{}",
+            server_box.short_image(),
+            server_box.run_told(),
+            server_box
+                .folders_told()
+                .map(|told| format!(", which {told}"))
+                .unwrap_or_default()
+        ),
+        (None, Some(secret)) => format!("the secret `{secret}`"),
+        (None, None) => "a private address or files of this machine".to_owned(),
     }
 }
 

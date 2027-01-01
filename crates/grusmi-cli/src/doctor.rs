@@ -681,7 +681,11 @@ pub fn server(node: &NodeManifest, survey: &Result<Survey, String>) -> Check {
                 Health::Warn,
                 name,
                 format!("its tools cannot be listed: {reason}"),
-                "check its address and its secret, then try again",
+                if node.server_box.is_some() {
+                    "check its image, its program and its folders, then try again"
+                } else {
+                    "check its address and its secret, then try again"
+                },
             );
         }
     };

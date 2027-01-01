@@ -82,15 +82,24 @@ fn draft(tools: &[&str]) -> Drafted {
 
 #[test]
 fn a_doubt_suggests_the_strictest_class() {
-    for (hints, expected) in [
-        (vec![], OpClass::Commit),
-        (vec![Hint::Idempotent], OpClass::Commit),
-        (vec![Hint::ReadOnly], OpClass::Observe),
-        (vec![Hint::Additive], OpClass::Emit),
-        (vec![Hint::ReadOnly, Hint::Destructive], OpClass::Commit),
-        (vec![Hint::Additive, Hint::Destructive], OpClass::Commit),
+    for (hints, remote, local) in [
+        (vec![], OpClass::Commit, OpClass::Commit),
+        (vec![Hint::Idempotent], OpClass::Commit, OpClass::Commit),
+        (vec![Hint::ReadOnly], OpClass::Observe, OpClass::Observe),
+        (vec![Hint::Additive], OpClass::Emit, OpClass::Change),
+        (
+            vec![Hint::ReadOnly, Hint::Destructive],
+            OpClass::Commit,
+            OpClass::Commit,
+        ),
+        (
+            vec![Hint::Additive, Hint::Destructive],
+            OpClass::Commit,
+            OpClass::Commit,
+        ),
     ] {
-        assert_eq!(suggested_class(&hints), expected, "{hints:?}");
+        assert_eq!(suggested_class(&hints, false), remote, "{hints:?}");
+        assert_eq!(suggested_class(&hints, true), local, "{hints:?}");
     }
 }
 
@@ -115,6 +124,69 @@ fn a_draft_is_a_node_that_is_worth_nothing_until_it_is_confirmed() {
     assert_eq!(read.ops[1].phrase, "Use purge in {site}");
     assert_eq!(read.ops[0].mode.as_deref(), Some("search"));
     assert_eq!(read.ops[1].mode, None);
+}
+
+fn local() -> NodeManifest {
+    let image = fingerprint("c");
+    toml::from_str(&format!(
+        r#"name = "stock"
+driver = "mcp"
+class = "device"
+max_confidentiality = "confidential"
+[box]
+image = "{image}"
+run = ["stock-mcp", "/data"]
+[[box.folders]]
+path = "/home/you/bakery"
+at = "/data"
+[[box.folders]]
+path = "/home/you/orders"
+at = "/orders"
+change = true
+"#
+    ))
+    .unwrap()
+}
+
+#[test]
+fn a_draft_of_a_local_server_sends_nothing_out() {
+    let wanted = ["docs_search", "createPage", "purge"].map(str::to_owned);
+    let mut drafted = drafted(local(), &survey(), &wanted).unwrap();
+    let file = node_file(&drafted.node);
+    let read: NodeManifest = toml::from_str(&file).unwrap();
+    assert_eq!(read, drafted.node, "{file}");
+    let ops = &mut drafted.node.ops;
+    let of = |class: OpClass, phrase: &str, to: &str| (class, phrase.to_owned(), to.to_owned());
+    let found: Vec<_> = ops
+        .iter()
+        .map(|op| (op.class, op.phrase.clone(), op.to.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            of(OpClass::Observe, "Use docs search with {query}", ""),
+            of(
+                OpClass::Change,
+                "Create page with {value} and {page_title}",
+                ""
+            ),
+            of(OpClass::Commit, "Use purge in {place}", "place"),
+        ]
+    );
+    for op in ops {
+        op.suggested.clear();
+    }
+    drafted.node.check_ops().unwrap();
+    assert_eq!(drafted.node.settings["place"], "stock");
+    assert!(!drafted.node.settings.contains_key("site"));
+    let notes = drafted.notes.join("\n");
+    assert!(notes.contains("ends with the job"), "{notes}");
+    let cases = case_section(&drafted.node);
+    assert!(
+        cases.contains("class = \"change\"\nmode = \"create\"\ndestinations = []\n"),
+        "{cases}"
+    );
+    assert!(!cases.contains("exports"), "{cases}");
 }
 
 #[test]
@@ -372,7 +444,8 @@ fn daemon(socket: &Path) -> JoinHandle<Vec<Call>> {
             let request = Request::parse(&line).unwrap();
             let reply = match &request.call {
                 Call::NodeSurvey { manifest, approve }
-                    if manifest.secrets.is_empty() || *approve == Some(manifest.digest()) =>
+                    if manifest.secrets.is_empty() && manifest.server_box.is_none()
+                        || *approve == Some(manifest.digest()) =>
                 {
                     Response::result(request.id, json!(survey()))
                 }
@@ -479,4 +552,85 @@ fn a_draft_needs_a_server_or_a_comparison() {
     assert!(parsed(&["--compare"]));
     assert!(!parsed(&["--compare", "--mcp", URL]));
     assert!(!parsed(&["--tool", "x"]));
+    let image = fingerprint("c");
+    let in_a_box = ["--mcp-box", &image, "--run", "stock-mcp"];
+    assert!(parsed(&in_a_box));
+    assert!(parsed(&[&in_a_box[..], &["--tool", "x"]].concat()));
+    for other in [
+        ["--mcp", URL],
+        ["--secret", "x"],
+        ["--header", "A: b"],
+        ["--network", "a.example"],
+    ] {
+        assert!(!parsed(&[&in_a_box[..], &other].concat()), "{other:?}");
+    }
+    assert!(!parsed(&["--mcp-box", &image]));
+    assert!(!parsed(&["--mcp", URL, "--folder", "/x"]));
+}
+
+#[tokio::test]
+async fn an_image_runs_only_when_a_person_accepts_it() {
+    let folder = TempDir::new().unwrap();
+    let real = folder.path().canonicalize().unwrap();
+    let image = fingerprint("c");
+    let written = format!("{}:/stock:change", folder.path().display());
+    let args = [
+        "--mcp-box",
+        &image,
+        "--run",
+        "stock-mcp /stock",
+        "--folder",
+        &written,
+        "--memory-mb",
+        "64",
+    ];
+    let refused = ran(&args, true, "\n").await;
+    assert_eq!(refused.result.unwrap_err().code, ErrorCode::PendingApproval);
+    assert_eq!(refused.calls, 1);
+    let asked = format!(
+        "run `stock-mcp /stock` of the image cccccccccccc in a box without network that changes {}?",
+        real.display()
+    );
+    assert!(refused.err.contains(&asked), "{}", refused.err);
+    let accepted = ran(&args, true, "y\n").await;
+    assert_eq!(accepted.result, Ok(0));
+    assert!(
+        accepted
+            .out
+            .contains("docs: `stock-mcp /stock`, in a box of cccccccccccc, speaks MCP"),
+        "{}",
+        accepted.out
+    );
+    let next = format!(
+        "next: grusmi node draft docs --mcp-box {image} --run 'stock-mcp /stock' --folder {written} --memory-mb 64 --tool docs_search > docs.toml"
+    );
+    assert!(accepted.out.contains(&next), "{}", accepted.out);
+    let args = [&args[..], &["--tool", "docs_search"]].concat();
+    let drafted = ran(&args, true, "y\n").await;
+    let node: NodeManifest = toml::from_str(&drafted.out).unwrap();
+    let server_box = node.server_box.unwrap();
+    assert_eq!(server_box.memory_mb.get(), 64);
+    assert_eq!(server_box.folders[0].path, real.to_str().unwrap());
+    assert!(server_box.folders[0].change);
+}
+
+#[tokio::test]
+async fn a_box_is_refused_before_it_is_asked_for() {
+    let image = fingerprint("c");
+    let told = async |image: &str, run: &str, folder: &str| {
+        let args = ["--mcp-box", image, "--run", run, "--folder", folder];
+        let ran = ran(&args, true, "y\n").await;
+        assert_eq!(ran.calls, 0);
+        ran.result.unwrap_err().message
+    };
+    let missing = told(&image, "stock-mcp", "/not/there").await;
+    assert!(missing.contains("/not/there cannot be used"), "{missing}");
+    let quoted = told(&image, "sh -c 'rm x'", "/usr").await;
+    assert!(quoted.contains("without quotes"), "{quoted}");
+    let named = told("alpine:latest", "stock-mcp", "/usr").await;
+    assert!(named.contains("the id of a local image"), "{named}");
+    let odd = told(&image, "stock-mcp", "/usr:/data:write").await;
+    assert!(odd.contains("is not a folder"), "{odd}");
+    let machine = told(&image, "stock-mcp", "/proc").await;
+    assert!(machine.contains("belongs to the machine"), "{machine}");
 }

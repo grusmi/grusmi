@@ -1097,6 +1097,80 @@ fn the_approval_view_warns_about_open_files() {
     assert!(!text.contains("isolation"), "{text}");
 }
 
+fn stock() -> NodeManifest {
+    toml::from_str(&format!(
+        r#"name = "stock"
+driver = "mcp"
+class = "device"
+max_confidentiality = "confidential"
+[settings]
+place = "shelf"
+[box]
+image = "sha256:{0}"
+run = ["stock-mcp", "/data"]
+[[box.folders]]
+path = "/home/you/bakery"
+at = "/data"
+[[ops]]
+name = "count"
+tool = "count"
+class = "observe"
+mode = "count"
+phrase = "Count {{product}}"
+fingerprint = "sha256:{0}"
+arguments = {{ product = "{{product}}" }}
+[[ops]]
+name = "discard"
+tool = "discard"
+class = "commit"
+phrase = "Discard {{product}} of {{place}}"
+to = "place"
+fingerprint = "sha256:{0}"
+arguments = {{ product = "{{product}}" }}
+"#,
+        "c".repeat(64)
+    ))
+    .unwrap()
+}
+
+#[test]
+fn the_approval_view_says_what_a_local_server_runs_and_reaches() {
+    let approved = stock();
+    approved.check_ops().unwrap();
+    let view = pending_view(&approved, None);
+    for text in [
+        node_approval_view(&view.nodes[0], &view.requests[0]),
+        node_text(&view.nodes[0], None),
+    ] {
+        for expected in [
+            "  server:              in a box without network, one for each job\n",
+            &format!("    image:             sha256:{}\n", "c".repeat(64)),
+            "    runs:              stock-mcp /data\n",
+            "    memory:            256 MiB at most\n",
+            "    folder:            reads /home/you/bakery, as /data\n",
+            "    stock.count  observe, sends nothing out, mode count\n",
+            "    stock.discard  commit, sends nothing out, and changes shelf for good\n",
+        ] {
+            assert!(text.contains(expected), "{expected}\n{text}");
+        }
+    }
+    let mut changed = approved.clone();
+    let server_box = changed.server_box.as_mut().unwrap();
+    server_box.folders[0].change = true;
+    server_box.run.push("--all".to_owned());
+    let view = pending_view(&changed, Some(&approved));
+    let text = node_approval_view(&view.nodes[0], &view.requests[0]);
+    assert!(
+        text.contains("changes /home/you/bakery, as /data"),
+        "{text}"
+    );
+    let changes = text.split_once("changes since").unwrap().1;
+    assert!(
+        changes.contains("box.folders") && changes.contains("box.run"),
+        "{text}"
+    );
+}
+
 #[test]
 fn a_first_approval_has_no_diff_section() {
     let fresh = node("https://api.example.com/v1");

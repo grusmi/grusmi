@@ -18,6 +18,7 @@ use crate::draft::{self, Draft};
 use crate::error::{ErrorCode, Failure};
 use crate::fitting::{ScreenLine, fitted};
 use crate::install::{Approved, Pending, Retry, confirm, pending_failure, report};
+use crate::local::LocalServer;
 use crate::output::{print_text, print_value};
 use crate::package::read_package;
 use crate::reading::read_source;
@@ -606,6 +607,10 @@ pub(crate) async fn node(
         NodeCommand::Draft {
             name,
             mcp,
+            mcp_box,
+            run,
+            folders,
+            memory_mb,
             tools,
             secret,
             headers,
@@ -614,9 +619,16 @@ pub(crate) async fn node(
             cases,
             digest,
         } => {
+            let local = mcp_box.map(|image| LocalServer {
+                image,
+                run,
+                folders,
+                memory_mb,
+            });
             let draft = Draft {
                 name,
                 mcp,
+                local,
                 tools,
                 secret,
                 headers,
