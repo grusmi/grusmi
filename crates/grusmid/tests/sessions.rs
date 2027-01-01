@@ -198,11 +198,13 @@ async fn the_file_of_a_session_is_only_for_its_owner() {
     let file = session_file(&bench);
     assert_eq!(mode(&file), 0o600);
     assert_eq!(mode(file.parent().unwrap()), 0o700);
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
     let left = file.with_file_name("shop.json.new");
     fs::write(&left, "{}").unwrap();
     fs::write(file.with_file_name("broken.json"), "{ \"at-hunter2\"").unwrap();
     let bench = bench.again().await;
     assert!(!left.exists());
+    assert_eq!(mode(&file), 0o600);
     let warnings = bench.daemon.warnings.join("\n");
     assert!(
         warnings.contains("broken.json` cannot be read"),
@@ -422,6 +424,31 @@ async fn a_key_without_renewal_lasts_what_the_server_said() {
     bench.clock.set(AFTER_AN_HOUR);
     assert_eq!(bench.started("guide").await.unwrap_err(), ENDED);
     assert!(bench.office.renewals().is_empty());
+    let told: Value = ask(bench.handle(), Call::Inbox).await.unwrap();
+    assert_eq!(
+        told[0]["reason"],
+        "its time passed, and the server gave no way to renew it"
+    );
+    bench.close().await;
+}
+
+#[tokio::test]
+async fn a_renewal_that_cannot_be_noted_is_not_asked() {
+    let bench = Bench::ready().await;
+    install_program(bench.handle(), GUIDE).await;
+    let staged = session_file(&bench).with_file_name("shop.json.new");
+    fs::create_dir(&staged).unwrap();
+    for minute in 1..4 {
+        bench.clock.set(&format!("2027-01-01T13:0{minute}:00Z"));
+        let ended = bench.ended("guide").await;
+        assert!(told(&ended).contains("cannot write"), "{ended:?}");
+    }
+    assert!(bench.office.renewals().is_empty());
+    assert_eq!(bench.row().await.problem, None);
+    fs::remove_dir(&staged).unwrap();
+    bench.clock.set("2027-01-01T13:04:00Z");
+    let ended = bench.ended("guide").await;
+    assert_eq!(ended.status, JobStatus::Done, "{ended:?}");
     bench.close().await;
 }
 

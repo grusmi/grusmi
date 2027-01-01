@@ -142,7 +142,8 @@ fn granted(task: &AskTask, answer: &Object, known: Option<&String>) -> Asked {
     if !is_right {
         return refused("a key that cannot be used", true);
     }
-    let Ok(scopes) = text(answer, "scope").map(read_scopes).transpose() else {
+    let named = text(answer, "scope").filter(|scopes| !scopes.trim().is_empty());
+    let Ok(scopes) = named.map(read_scopes).transpose() else {
         return refused("permissions that cannot be read", true);
     };
     let team = answer.get("team").and_then(Value::as_object);

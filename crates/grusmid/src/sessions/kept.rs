@@ -1,5 +1,6 @@
 use std::fmt;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use grusmi_abi::session::{Grant, SecretWay, SignedIn, Signing};
@@ -160,6 +161,7 @@ pub(crate) fn load(dir: &Path) -> Result<(Vec<Kept>, Vec<String>), String> {
         let Some(name) = file.strip_suffix(SUFFIX) else {
             continue;
         };
+        let _ = fs::set_permissions(entry.path(), fs::Permissions::from_mode(0o600));
         match read(&entry.path(), name) {
             Ok(kept) => found.push(kept),
             Err(problem) => problems.push(problem),

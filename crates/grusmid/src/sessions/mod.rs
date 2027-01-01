@@ -37,6 +37,7 @@ const JUST_RENEWED_MS: u64 = 60 * 1_000;
 const HOUR_MS: u64 = 60 * 60 * 1_000;
 const DAY_MS: u64 = 24 * HOUR_MS;
 const BETWEEN_TRIES_MS: u64 = 30 * 1_000;
+const MOST_PLACES: usize = 4;
 const MOST_UNANSWERED: u8 = 2;
 const NO_ANSWER: &str = "the server left two renewals without an answer";
 const MCP_MISSING: &str = "the driver mcp is not ready";
@@ -88,13 +89,25 @@ impl Session {
     }
 }
 
-fn is_over(kept: &Kept, now_ms: u64) -> bool {
-    match &kept.tokens {
-        None => true,
-        Some(tokens) => {
-            tokens.refresh.is_none() && tokens.expires_ms.is_some_and(|expires| expires <= now_ms)
-        }
-    }
+fn end_of(kept: &Kept, now_ms: u64) -> Option<Closed> {
+    let Some(tokens) = &kept.tokens else {
+        let unknown = || Closed {
+            reason: "its keys are gone".to_owned(),
+            at_ms: kept.renewed_ms,
+        };
+        return Some(kept.closed.clone().unwrap_or_else(unknown));
+    };
+    let expires = tokens.expires_ms.filter(|expires| *expires <= now_ms)?;
+    tokens.refresh.is_none().then(|| Closed {
+        reason: "its time passed, and the server gave no way to renew it".to_owned(),
+        at_ms: expires,
+    })
+}
+
+fn is_within(since_ms: u64, now_ms: u64, limit_ms: u64) -> bool {
+    now_ms
+        .checked_sub(since_ms)
+        .is_some_and(|passed| passed < limit_ms)
 }
 
 fn read<T: DeserializeOwned>(text: &str) -> Result<T, String> {
@@ -319,7 +332,11 @@ impl Sessions {
         let address = terms.signing.token.clone();
         let asked = self
             .ask(terms, &address, Ask::Renew, secrets, || {
-                count(unanswered + 1)
+                count(unanswered + 1).inspect_err(|_| {
+                    if let Some(tokens) = &mut lock(&session.kept).tokens {
+                        tokens.unanswered = unanswered;
+                    }
+                })
             })
             .await;
         let is_sent = || {
@@ -423,7 +440,7 @@ impl Sessions {
         };
         let kept = session.kept();
         Sessions::unfit(&kept, node)
-            .or_else(|| is_over(&kept, self.now()).then(|| ended(name)))
+            .or_else(|| end_of(&kept, self.now()).map(|_| ended(name)))
             .or_else(|| Sessions::changed(&kept, node))
     }
 
@@ -435,7 +452,7 @@ impl Sessions {
         let kept = session.kept();
         match Sessions::unfit(&kept, node) {
             Some(problem) => Err(problem),
-            None if is_over(&kept, self.now()) => Err(ended(name)),
+            None if end_of(&kept, self.now()).is_some() => Err(ended(name)),
             None => Ok(()),
         }
     }
@@ -460,7 +477,7 @@ impl Sessions {
         let since = now.saturating_sub(kept.renewed_ms);
         let left = tokens.expires_ms.map(|expires| expires.saturating_sub(now));
         let is_near = left.is_some_and(|left| left < MARGIN_MS.min((left + since) / 2));
-        if is_refused && since < JUST_RENEWED_MS {
+        if is_refused && is_within(kept.renewed_ms, now, JUST_RENEWED_MS) {
             return Err(format!(
                 "the server does not accept your session {name}, and it was just renewed"
             ));
@@ -469,7 +486,7 @@ impl Sessions {
             return Ok(tokens);
         }
         let earlier = lock(&session.stumble).clone();
-        let recent = earlier.filter(|known| now.saturating_sub(known.at_ms) < BETWEEN_TRIES_MS);
+        let recent = earlier.filter(|known| is_within(known.at_ms, now, BETWEEN_TRIES_MS));
         let renewed = match recent {
             Some(stumble) => Err(Trouble::Now(stumble.reason)),
             None => self.renewed(&session).await,
@@ -541,7 +558,7 @@ impl Sessions {
             let can_renew = kept.tokens.is_some_and(|tokens| tokens.refresh.is_some());
             let is_old = now.saturating_sub(kept.renewed_ms) >= DAY_MS;
             let tried = checked.get(name).copied();
-            let is_recent = tried.is_some_and(|tried| now.saturating_sub(tried) < HOUR_MS);
+            let is_recent = tried.is_some_and(|tried| is_within(tried, now, HOUR_MS));
             if can_renew && is_old && !is_recent {
                 checked.insert(name.clone(), now);
                 due.push(name.clone());
@@ -559,11 +576,7 @@ impl Sessions {
             let users = nodes
                 .iter()
                 .filter(|node| node.session.as_ref() == Some(&name));
-            let problem = match &kept.closed {
-                Some(closed) => Some(closed.reason.clone()),
-                None => is_over(&kept, now)
-                    .then(|| "its time passed, and the server gave no way to renew it".to_owned()),
-            };
+            let problem = end_of(&kept, now).map(|closed| closed.reason);
             let offer = offer_of(&kept.terms, None);
             SessionRow {
                 url: kept.terms.url,
@@ -586,12 +599,13 @@ impl Sessions {
     }
 
     pub(crate) fn notices(&self, nodes: &[NodeManifest]) -> Vec<InboxItem> {
+        let now = self.now();
         let sessions: Vec<Arc<Session>> = lock(&self.known).values().cloned().collect();
         sessions
             .into_iter()
             .filter_map(|session| {
                 let kept = session.kept();
-                let closed = kept.closed?;
+                let closed = end_of(&kept, now)?;
                 let name = kept.terms.name;
                 let users = nodes
                     .iter()
@@ -621,6 +635,9 @@ impl Sessions {
             return Err(format!(
                 "`{name}` cannot name a session: use lowercase letters, digits, - and _"
             ));
+        }
+        if accepted.len() > MOST_PLACES {
+            return Err("the server sends to too many places".to_owned());
         }
         let earlier = self.earlier(name).map(|kept| kept.terms);
         let known = earlier.as_ref();
@@ -712,7 +729,7 @@ impl Sessions {
             stage: Stage::Offered,
             terms,
         };
-        lock(&self.attempts).insert(name.clone(), attempt);
+        self.attempts().insert(name.clone(), attempt);
         Ok(SessionLook::Offer(Box::new(offer)))
     }
 
@@ -856,7 +873,7 @@ impl Sessions {
             })),
             terms,
         };
-        lock(&self.attempts).insert(name, attempt);
+        self.attempts().insert(name, attempt);
         Ok(granted)
     }
 
