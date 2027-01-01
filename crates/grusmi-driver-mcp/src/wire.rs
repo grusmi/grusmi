@@ -19,7 +19,7 @@ const EVENTS: &str = "text/event-stream";
 const ACCEPTED: &str = "application/json, text/event-stream";
 const JSON: &str = "application/json";
 const AGENT: &str = "grusmi";
-const PING: &str = "ping";
+pub(crate) const PING: &str = "ping";
 const NEVER_RAN: [i64; 7] = [
     -32_700,
     -32_600,
@@ -43,6 +43,7 @@ pub(crate) enum Trouble {
         reason: String,
     },
     Lost(String),
+    Ended,
 }
 
 impl Trouble {
@@ -51,6 +52,7 @@ impl Trouble {
             Trouble::Unsent(reason) | Trouble::Lost(reason) | Trouble::Refused { reason, .. } => {
                 reason
             }
+            Trouble::Ended => "the local server ended before the call",
         }
     }
 }
@@ -67,7 +69,7 @@ pub(crate) struct Wire {
     client: HttpsClient,
 }
 
-fn lost(reason: impl Into<String>) -> Trouble {
+pub(crate) fn lost(reason: impl Into<String>) -> Trouble {
     Trouble::Lost(reason.into())
 }
 
@@ -128,7 +130,7 @@ fn error_of(message: &Value) -> Option<(i64, String)> {
     Some((code, format!("the server refused it; {}", quoted(text))))
 }
 
-fn settled(message: Value) -> Result<Value, Trouble> {
+pub(crate) fn settled(message: Value) -> Result<Value, Trouble> {
     if let Some((code, reason)) = error_of(&message) {
         return Err(if NEVER_RAN.contains(&code) {
             Trouble::Refused {

@@ -6,15 +6,17 @@ use grusmi_abi::bridge::Survey;
 use http::{HeaderName, HeaderValue};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
-use tokio::time::Instant;
+use tokio::time::{Instant, timeout};
 
+use crate::link::{Link, Source};
 use crate::tools::Listing;
-use crate::wire::{HEADER_MISMATCH, Headers, MESSAGE_LIMIT, Trouble, Wire, header_text};
+use crate::wire::{HEADER_MISMATCH, Headers, MESSAGE_LIMIT, Trouble, header_text};
 
 const REVISION: &str = "2026-07-28";
 const EARLIER: [&str; 2] = ["2025-11-25", "2025-06-18"];
 const MISSING_CAPABILITY: i64 = -32_021;
 const RECHECK: Duration = Duration::from_secs(10 * 60);
+const TIME_TO_BE_DISCOVERED: Duration = Duration::from_secs(15);
 const MOST_PAGES: usize = 100;
 const LIST_LIMIT: usize = 8 * 1024 * 1024;
 const NOT_FOUND: u16 = 404;
@@ -44,18 +46,20 @@ impl Era {
 
 #[derive(Clone)]
 pub(crate) struct Known {
+    link: Link,
     pub(crate) era: Era,
     pub(crate) listing: Arc<Listing>,
 }
 
 #[derive(Default)]
 struct State {
+    link: Option<Link>,
     era: Option<Era>,
     listing: Option<(Instant, Arc<Listing>)>,
 }
 
 pub(crate) struct Session {
-    wire: Wire,
+    source: Source,
     state: Mutex<State>,
     last: AtomicU64,
 }
@@ -71,14 +75,14 @@ fn may_be_earlier(trouble: &Trouble) -> bool {
                 && !(300..400).contains(status)
                 && !code.is_some_and(|code| [HEADER_MISMATCH, MISSING_CAPABILITY].contains(&code))
         }
-        Trouble::Unsent(_) | Trouble::Lost(_) => false,
+        Trouble::Unsent(_) | Trouble::Lost(_) | Trouble::Ended => false,
     }
 }
 
 impl Session {
-    pub(crate) fn new(wire: Wire) -> Session {
+    pub(crate) fn new(source: Source) -> Session {
         Session {
-            wire,
+            source,
             state: Mutex::default(),
             last: AtomicU64::new(0),
         }
@@ -115,11 +119,20 @@ impl Session {
         headers
     }
 
-    async fn discover(&self) -> Result<Option<Era>, Trouble> {
+    async fn discover(&self, link: &Link) -> Result<Option<Era>, Trouble> {
         let method = "server/discover";
         let message = self.message(&Era::Current, method, json!({}));
         let headers = Session::headers(&Era::Current, method);
-        match self.wire.ask(&message, headers, MESSAGE_LIMIT).await {
+        let asked = link.ask(&message, headers, MESSAGE_LIMIT);
+        let answer = if link.is_local() {
+            let Ok(answer) = timeout(TIME_TO_BE_DISCOVERED, asked).await else {
+                return Ok(None);
+            };
+            answer
+        } else {
+            asked.await
+        };
+        match answer {
             Ok(reply) => {
                 let versions = reply
                     .result
@@ -132,11 +145,12 @@ impl Session {
                 Ok(speaks.then_some(Era::Current))
             }
             Err(trouble) if may_be_earlier(&trouble) => Ok(None),
+            Err(Trouble::Lost(_)) if link.is_local() && link.is_open() => Ok(None),
             Err(trouble) => Err(trouble),
         }
     }
 
-    async fn initialize(&self) -> Result<Era, Trouble> {
+    async fn initialize(&self, link: &Link) -> Result<Era, Trouble> {
         let message = json!({
             "jsonrpc": "2.0",
             "id": self.next(),
@@ -147,10 +161,7 @@ impl Session {
                 "clientInfo": client(),
             },
         });
-        let reply = self
-            .wire
-            .ask(&message, Headers::new(), MESSAGE_LIMIT)
-            .await?;
+        let reply = link.ask(&message, Headers::new(), MESSAGE_LIMIT).await?;
         let agreed = reply.result.get("protocolVersion").and_then(Value::as_str);
         let revision = EARLIER
             .into_iter()
@@ -169,20 +180,18 @@ impl Session {
         };
         let method = "notifications/initialized";
         let ready = json!({ "jsonrpc": "2.0", "method": method });
-        self.wire
-            .notify(&ready, Session::headers(&era, method))
-            .await?;
+        link.notify(&ready, Session::headers(&era, method)).await?;
         Ok(era)
     }
 
-    async fn agree(&self) -> Result<Era, Trouble> {
-        match self.discover().await? {
+    async fn agree(&self, link: &Link) -> Result<Era, Trouble> {
+        match self.discover(link).await? {
             Some(era) => Ok(era),
-            None => self.initialize().await,
+            None => self.initialize(link).await,
         }
     }
 
-    async fn list(&self, era: &Era) -> Result<Listing, Trouble> {
+    async fn list(&self, link: &Link, era: &Era) -> Result<Listing, Trouble> {
         let method = "tools/list";
         let mut listing = Listing::default();
         let mut cursor: Option<Value> = None;
@@ -192,7 +201,7 @@ impl Session {
             let message = self.message(era, method, params);
             let headers = Session::headers(era, method);
             let limit = left.min(MESSAGE_LIMIT);
-            let reply = self.wire.ask(&message, headers, limit).await?;
+            let reply = link.ask(&message, headers, limit).await?;
             left = left.saturating_sub(reply.size);
             listing.add(&reply.result).map_err(Trouble::Lost)?;
             cursor = reply.result.get("nextCursor").cloned();
@@ -205,36 +214,45 @@ impl Session {
         )))
     }
 
-    async fn listed(&self, state: &mut State) -> Result<(Era, Listing), Trouble> {
+    async fn listed(&self, link: &Link, state: &mut State) -> Result<(Era, Listing), Trouble> {
         if let Some(era) = state.era.clone() {
-            match self.list(&era).await {
+            match self.list(link, &era).await {
                 Err(Trouble::Refused {
                     status: NOT_FOUND, ..
                 }) => state.era = None,
                 listed => return listed.map(|listing| (era, listing)),
             }
         }
-        let era = self.agree().await?;
+        let era = self.agree(link).await?;
         state.era = Some(era.clone());
-        let listing = self.list(&era).await?;
+        let listing = self.list(link, &era).await?;
         Ok((era, listing))
     }
 
     pub(crate) async fn known(&self) -> Result<Known, Trouble> {
         let mut state = self.state.lock().await;
+        let link = match state.link.clone().filter(Link::is_open) {
+            Some(link) => link,
+            None => {
+                *state = State::default();
+                let link = self.source.connect().await?;
+                state.link.insert(link).clone()
+            }
+        };
         if let (Some(era), Some((at, listing))) = (&state.era, &state.listing)
             && at.elapsed() < RECHECK
         {
             return Ok(Known {
+                link,
                 era: era.clone(),
                 listing: Arc::clone(listing),
             });
         }
         state.listing = None;
-        let (era, listing) = self.listed(&mut state).await?;
+        let (era, listing) = self.listed(&link, &mut state).await?;
         let listing = Arc::new(listing);
         state.listing = Some((Instant::now(), Arc::clone(&listing)));
-        Ok(Known { era, listing })
+        Ok(Known { link, era, listing })
     }
 
     pub(crate) async fn doubt_the_list(&self) {
@@ -253,11 +271,12 @@ impl Session {
 
     pub(crate) async fn call(
         &self,
-        era: &Era,
+        known: &Known,
         tool: &str,
         arguments: &Value,
         mirrored: Vec<(String, String)>,
     ) -> Result<Value, Trouble> {
+        let (link, era) = (&known.link, &known.era);
         let method = "tools/call";
         let params = json!({ "name": tool, "arguments": arguments });
         let message = self.message(era, method, params);
@@ -270,7 +289,7 @@ impl Session {
                 headers.push((name, header_text(&value).map_err(Trouble::Unsent)?));
             }
         }
-        let reply = self.wire.ask(&message, headers, MESSAGE_LIMIT).await?;
+        let reply = link.ask(&message, headers, MESSAGE_LIMIT).await?;
         Ok(reply.result)
     }
 }

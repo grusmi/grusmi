@@ -9,6 +9,7 @@ use std::task::{Context, Poll};
 
 use bytes::Bytes;
 use grusmi_abi::network::Host;
+use grusmi_abi::server_box::{BOX_HOST, BOX_PORT};
 use http::{Method, Request, Response, Uri};
 use http_body_util::Empty;
 use hyper::body::Incoming;
@@ -18,6 +19,7 @@ use hyper::upgrade::Upgraded;
 use hyper_util::client::legacy::connect::{Connected, Connection};
 use hyper_util::rt::TokioIo;
 use rustix::net::{AddressFamily, SocketType, sockopt};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::UnixStream;
 use tokio::sync::OnceCell;
 use tower::Service;
@@ -224,6 +226,18 @@ impl Egress {
             .map_err(|error| format!("cannot open the egress channel: {error}"))?;
         tokio::spawn(connection.with_subscriber(NoSubscriber::new()));
         Ok(Egress { proxy })
+    }
+
+    pub async fn local_server(
+        &self,
+    ) -> Result<impl AsyncRead + AsyncWrite + Send + Unpin + use<>, EgressError> {
+        let uri = Uri::builder()
+            .scheme("http")
+            .authority(format!("{BOX_HOST}:{BOX_PORT}"))
+            .path_and_query("/")
+            .build()
+            .map_err(|error| EgressError::Tunnel(error.to_string()))?;
+        self.clone().open(uri).await.map(TokioIo::new)
     }
 
     async fn open(mut self, uri: Uri) -> Result<Tunnel, EgressError> {

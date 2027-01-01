@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use grusmi_abi::bridge::{NodeOp, OPS_SETTING};
 use grusmi_abi::mcp::fixed_headers;
+use grusmi_abi::server_box::BOX_SETTING;
 use http::header::AUTHORIZATION;
 use http::{HeaderName, HeaderValue, Uri};
 
@@ -12,7 +13,7 @@ use crate::wire::Headers;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(110);
 
 pub(crate) struct Settings {
-    pub(crate) url: Uri,
+    pub(crate) url: Option<Uri>,
     pub(crate) headers: Headers,
     pub(crate) roots: Option<PathBuf>,
     pub(crate) timeout: Duration,
@@ -56,10 +57,14 @@ impl Settings {
         settings: &BTreeMap<String, String>,
         secrets: &BTreeMap<String, Vec<u8>>,
     ) -> Result<Settings, String> {
-        let url = settings.get("url").ok_or("the setting `url` is missing")?;
-        let url: Uri = url
-            .parse()
-            .map_err(|error| format!("the setting `url` cannot be read: {error}"))?;
+        let url = match settings.get("url") {
+            Some(url) => Some(
+                url.parse()
+                    .map_err(|error| format!("the setting `url` cannot be read: {error}"))?,
+            ),
+            None if settings.contains_key(BOX_SETTING) => None,
+            None => return Err("the setting `url` is missing".to_owned()),
+        };
         let mut headers = Headers::new();
         for (name, value) in fixed_headers(settings.get("headers").map_or("", String::as_str))? {
             let name = HeaderName::try_from(name).map_err(|error| error.to_string())?;

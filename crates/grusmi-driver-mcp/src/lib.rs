@@ -1,6 +1,8 @@
 #![deny(clippy::print_stdout)]
 
 mod answer;
+mod line;
+mod link;
 mod schema;
 mod session;
 mod settings;
@@ -26,6 +28,7 @@ use tokio::net::UnixStream;
 use tokio::time::timeout;
 
 use crate::answer::Unusable;
+use crate::link::Source;
 use crate::schema::{header_value, headers, required, typed};
 use crate::session::{Known, Session};
 use crate::settings::Settings;
@@ -82,6 +85,9 @@ fn values(op: &NodeOp, call: &DeviceCall, admitted: &[String]) -> Result<Values,
         let text = call.arguments.get(hole).and_then(Value::as_str);
         let text = text.ok_or_else(|| permanent(format!("missing argument `{hole}`")))?;
         values.insert(hole.to_owned(), text.to_owned());
+    }
+    if op.to.is_empty() {
+        return Ok(values);
     }
     let target = values.get(&op.to).cloned().unwrap_or_default();
     if !admits(admitted, &target) {
@@ -198,7 +204,7 @@ impl Bridge {
         is_sent.store(true, Ordering::SeqCst);
         let called = self
             .session
-            .call(&known.era, &op.tool, &ready.arguments, ready.mirrored)
+            .call(&known, &op.tool, &ready.arguments, ready.mirrored)
             .await;
         Ok(called)
     }
@@ -221,7 +227,8 @@ impl Bridge {
                         ..
                     }
             );
-            if !has_effects && is_worth_repeating {
+            let never_ran = matches!(trouble, Trouble::Ended);
+            if never_ran || (!has_effects && is_worth_repeating) {
                 called = self.attempt(op, values, is_sent).await?;
             }
         }
@@ -293,14 +300,19 @@ impl Mcp {
     ) -> Result<(), DriverError> {
         let read = Settings::read(settings, secrets).map_err(permanent)?;
         let egress = self.egress.open().await.map_err(permanent)?;
-        let wire =
-            Wire::new(read.url, read.headers, egress, read.roots.as_deref()).map_err(permanent)?;
+        let source = match read.url {
+            Some(url) => {
+                let wire = Wire::new(url, read.headers, egress, read.roots.as_deref());
+                Source::Remote(Arc::new(wire.map_err(permanent)?))
+            }
+            None => Source::Local(egress),
+        };
         let admitted = read.ops.iter().filter_map(|op| {
             let setting = settings.get(&op.to)?;
             Some((op.to.clone(), listed(setting)))
         });
         let bridge = Bridge {
-            session: Session::new(wire),
+            session: Session::new(source),
             admitted: admitted.collect(),
             timeout: read.timeout,
             redactor: (!secrets.is_empty()).then(|| Redactor::new(secrets)),
@@ -326,6 +338,12 @@ impl Driver for Mcp {
         secrets: &'a BTreeMap<String, Vec<u8>>,
     ) -> BoxFuture<'a, Result<(), DriverError>> {
         Box::pin(self.prepare(settings, secrets))
+    }
+
+    fn shutdown(&self) -> BoxFuture<'_, ()> {
+        Box::pin(async {
+            *self.bridge.write().unwrap_or_else(PoisonError::into_inner) = None;
+        })
     }
 }
 
