@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
+use std::path::PathBuf;
 
 use grusmi_abi::bridge::{
     Hint, NodeOp, ParameterKind, Standing, Survey, SurveyedParameter, SurveyedTool, hints_told,
@@ -44,8 +45,10 @@ pub(crate) struct Draft {
     pub(crate) local: Option<LocalServer>,
     pub(crate) tools: Vec<String>,
     pub(crate) secret: Option<String>,
+    pub(crate) session: Option<String>,
     pub(crate) headers: Vec<String>,
     pub(crate) network: Vec<String>,
+    pub(crate) ca_file: Option<PathBuf>,
     pub(crate) compare: bool,
     pub(crate) cases: bool,
     pub(crate) digest: Option<String>,
@@ -62,8 +65,10 @@ impl From<NewNode> for Draft {
             memory_mb,
             tools,
             secret,
+            session,
             headers,
             network,
+            ca_file,
             compare,
             cases,
             digest,
@@ -80,8 +85,10 @@ impl From<NewNode> for Draft {
             local,
             tools,
             secret,
+            session,
             headers,
             network,
+            ca_file,
             compare,
             cases,
             digest,
@@ -92,6 +99,12 @@ impl From<NewNode> for Draft {
 pub struct Drafted {
     pub node: NodeManifest,
     pub notes: Vec<String>,
+}
+
+pub(crate) fn readable(file: &PathBuf) -> Result<String, Failure> {
+    let path = std::path::absolute(file).and_then(|path| path.metadata().map(|_| path));
+    path.map(|path| path.display().to_string())
+        .map_err(|error| Failure::usage(format!("{}: {error}", file.display())))
 }
 
 fn bare_node(draft: &Draft) -> Result<NodeManifest, Failure> {
@@ -110,6 +123,8 @@ fn bare_node(draft: &Draft) -> Result<NodeManifest, Failure> {
     if !draft.headers.is_empty() {
         settings.insert("headers".to_owned(), draft.headers.join("; "));
     }
+    let ca_file = draft.ca_file.as_ref().map(readable).transpose()?;
+    settings.extend(ca_file.clone().map(|path| ("ca_file".to_owned(), path)));
     Ok(NodeManifest {
         name: draft.name.clone(),
         driver: MCP_DRIVER.to_owned(),
@@ -122,12 +137,12 @@ fn bare_node(draft: &Draft) -> Result<NodeManifest, Failure> {
         settings,
         secrets: draft.secret.clone().into_iter().collect(),
         network: draft.network.clone(),
-        paths: Vec::new(),
+        paths: ca_file.into_iter().collect(),
         commit: Vec::new(),
         isolation: Isolation::Full,
         core: None,
         server_box,
-        session: None,
+        session: draft.session.clone(),
         signed_in: None,
         ops: Vec::new(),
     })
@@ -638,6 +653,8 @@ pub fn node_file(node: &NodeManifest) -> String {
         format!("class = {}", quoted(node.class.label())),
         format!("max_confidentiality = {}", quoted(level)),
     ];
+    let session = node.session.iter();
+    lines.extend(session.map(|name| format!("session = {}", quoted(name))));
     for (name, items) in [
         ("secrets", &node.secrets),
         ("network", &node.network),
@@ -702,8 +719,14 @@ fn next_step(draft: &Draft, tool: &str) -> String {
     let mut words: Vec<&str> = box_flags.iter().map(String::as_str).collect();
     words.extend(draft.mcp.iter().flat_map(|url| ["--mcp", url]));
     words.extend(draft.secret.iter().flat_map(|name| ["--secret", name]));
+    words.extend(draft.session.iter().flat_map(|name| ["--session", name]));
     words.extend(draft.headers.iter().flat_map(|header| ["--header", header]));
     words.extend(draft.network.iter().flat_map(|rule| ["--network", rule]));
+    let ca_file = draft
+        .ca_file
+        .as_ref()
+        .map(|path| path.display().to_string());
+    words.extend(ca_file.iter().flat_map(|path| ["--ca-file", path]));
     words.extend(["--tool", tool]);
     let words: Vec<String> = words.into_iter().map(shell_quoted).collect();
     let name = &draft.name;

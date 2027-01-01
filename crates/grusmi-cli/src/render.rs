@@ -1010,10 +1010,41 @@ fn diff_values(old: &serde_json::Value, new: &serde_json::Value) -> Vec<String> 
 }
 
 pub fn node_diff(old: &NodeManifest, new: &NodeManifest) -> Vec<String> {
-    diff_values(
-        &serde_json::to_value(old).unwrap_or_default(),
-        &serde_json::to_value(new).unwrap_or_default(),
-    )
+    let bare = |node: &NodeManifest| {
+        let bare = NodeManifest {
+            signed_in: None,
+            ..node.clone()
+        };
+        serde_json::to_value(bare).unwrap_or_default()
+    };
+    let mut lines = diff_values(&bare(old), &bare(new));
+    lines.extend(match (&old.signed_in, &new.signed_in) {
+        (Some(before), Some(now)) => now
+            .changes_since(before)
+            .iter()
+            .map(|change| format!("~ {change}"))
+            .collect(),
+        (None, Some(now)) => vec![format!("+ it signs in as {now}")],
+        (Some(before), None) => vec![format!("- it signed in as {before}")],
+        (None, None) => Vec::new(),
+    });
+    lines
+}
+
+fn session_lines(node: &NodeManifest) -> Vec<String> {
+    let Some(name) = &node.session else {
+        return Vec::new();
+    };
+    let mut lines = vec![format!("  session:             {name}")];
+    match &node.signed_in {
+        Some(signed_in) => lines.extend([
+            format!("  account:             {}", signed_in.account),
+            format!("  issuer:              {}", signed_in.issuer),
+            format!("  permissions:         {}", signed_in.permissions()),
+        ]),
+        None => lines.push("  account:             nobody signed in yet".to_owned()),
+    }
+    lines
 }
 
 fn listed(items: &[String]) -> String {
@@ -1105,6 +1136,7 @@ pub fn node_approval_view(entry: &NodeEntry, request: &Request) -> String {
         lines.push(format!("    {key} = {value}"));
     }
     lines.push(format!("  secrets:             {}", listed(&node.secrets)));
+    lines.extend(session_lines(node));
     lines.push(format!("  network:             {}", network_text(node)));
     lines.push(format!("  paths:               {}", listed(&node.paths)));
     lines.extend(node.server_box.iter().flat_map(box_lines));
@@ -1309,6 +1341,7 @@ fn manifest_lines(node: &NodeManifest, lines: &mut Vec<String>) {
         lines.push(format!("    {key} = {value}"));
     }
     lines.push(format!("  secrets:             {}", listed(&node.secrets)));
+    lines.extend(session_lines(node));
     lines.push(format!("  network:             {}", network_text(node)));
     lines.push(format!("  paths:               {}", listed(&node.paths)));
     lines.extend(node.server_box.iter().flat_map(box_lines));

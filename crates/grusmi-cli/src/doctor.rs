@@ -14,6 +14,7 @@ use grusmi_abi::control::{
 use grusmi_abi::network::{Host, NetworkRule, is_public, is_routable, network_rules};
 use grusmi_abi::registry::{DriverState, NodeEntry, ProcessView, RegistryView, Status};
 use grusmi_abi::schedule::ScheduleRow;
+use grusmi_abi::session::{SessionRow, start_command};
 use grusmi_abi::{
     Executable, FILES_DRIVER, HostReport, Isolation, LLM_DRIVERS, LaunchFailure, Layer,
     NodeManifest, ProbeResult, join_with, shared_folders,
@@ -313,11 +314,18 @@ fn is_fenced(driver: &str, isolation: Isolation) -> bool {
     !BUILTIN_DRIVERS.contains(&driver) && isolation.is_full()
 }
 
+fn command_in(reason: &str) -> Option<String> {
+    let (_, command) = reason
+        .split_once(": grusmi ")
+        .or_else(|| reason.rsplit_once(" with grusmi "))?;
+    Some(format!("grusmi {command}"))
+}
+
 fn degraded_check(name: String, reason: &str, node: &str) -> Check {
     let fix = if reason.ends_with(SHARE_COMMAND) {
         format!("{SHARE_COMMAND} <folder> --name {node} --out <dir>")
-    } else if let Some((_, command)) = reason.split_once(": grusmi ") {
-        format!("grusmi {command}")
+    } else if let Some(command) = command_in(reason) {
+        command
     } else if reason.starts_with("add network") {
         "write that line in the file of the node, then grusmi node add <file>".to_owned()
     } else {
@@ -557,6 +565,24 @@ fn schedule_check(row: &ScheduleRow) -> Option<Check> {
     Some(bad(Health::Warn, format!("schedule {name}"), detail, fix))
 }
 
+pub fn sessions(rows: &[SessionRow]) -> Vec<Check> {
+    rows.iter()
+        .map(|row| {
+            let name = format!("session {}", row.name);
+            let account = printable(&row.signed_in.account.to_string());
+            match &row.problem {
+                None => ok(name, format!("signed in as {account}")),
+                Some(problem) => bad(
+                    Health::Fail,
+                    name,
+                    format!("ended: {}", printable(problem)),
+                    start_command(&row.name),
+                ),
+            }
+        })
+        .collect()
+}
+
 pub fn schedules(rows: &[ScheduleRow]) -> Vec<Check> {
     let checks: Vec<Check> = rows.iter().filter_map(schedule_check).collect();
     if checks.is_empty() && !rows.is_empty() {
@@ -677,15 +703,19 @@ pub fn server(node: &NodeManifest, survey: &Result<Survey, String>) -> Check {
     let survey = match survey {
         Ok(survey) => survey,
         Err(reason) => {
+            let fix = command_in(reason).unwrap_or_else(|| {
+                let fix = if node.server_box.is_some() {
+                    "check its image, its program and its folders, then try again"
+                } else {
+                    "check its address and its secret, then try again"
+                };
+                fix.to_owned()
+            });
             return bad(
                 Health::Warn,
                 name,
                 format!("its tools cannot be listed: {reason}"),
-                if node.server_box.is_some() {
-                    "check its image, its program and its folders, then try again"
-                } else {
-                    "check its address and its secret, then try again"
-                },
+                fix,
             );
         }
     };
@@ -849,6 +879,7 @@ struct Live {
     shared_folders: Vec<(String, String)>,
     stale: Vec<(String, String)>,
     schedules: Vec<ScheduleRow>,
+    sessions: Vec<SessionRow>,
 }
 
 async fn ask_daemon(client: &mut Client, state_dir: &Path) -> Result<Live, Failure> {
@@ -856,6 +887,7 @@ async fn ask_daemon(client: &mut Client, state_dir: &Path) -> Result<Live, Failu
     let view: RegistryView = decode(request(client, Call::Registry).await?)?;
     let rows: Vec<ProgramRow> = decode(request(client, Call::Programs).await?)?;
     let schedules = decode(request(client, Call::Schedules).await?)?;
+    let sessions = decode(request(client, Call::Sessions).await?)?;
     let used: Vec<NodeManifest> = view
         .nodes
         .iter()
@@ -886,6 +918,7 @@ async fn ask_daemon(client: &mut Client, state_dir: &Path) -> Result<Live, Failu
         shared_folders: shared_folders(&used, state_dir),
         stale,
         schedules,
+        sessions,
     })
 }
 
@@ -996,6 +1029,7 @@ async fn examine_service(locations: &Locations, own: u32) -> Vec<Check> {
     checks.push(service(&state));
     if let Some(live) = live {
         let is_needed = needs_a_fence(&live.nodes);
+        checks.extend(sessions(&live.sessions));
         checks.extend(live_nodes(&live.nodes).await);
         checks.extend(servers(&locations.socket).await);
         checks.extend(folders(&live.shared_folders));
@@ -1032,6 +1066,7 @@ async fn examine_own(locations: &Locations, program: Option<&Path>, own: u32) ->
     }
     match (&live, &report) {
         (Some(live), _) => {
+            checks.extend(sessions(&live.sessions));
             checks.extend(live_nodes(&live.nodes).await);
             checks.extend(servers(&locations.socket).await);
             checks.extend(folders(&live.shared_folders));

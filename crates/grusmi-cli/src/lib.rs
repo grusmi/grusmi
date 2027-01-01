@@ -1,6 +1,7 @@
 mod add;
 mod approval;
 mod brief;
+mod callback;
 mod cli;
 mod client;
 mod context;
@@ -29,6 +30,7 @@ mod render;
 mod run;
 mod schedule;
 mod screen;
+mod session;
 mod share;
 mod source;
 mod story;
@@ -46,6 +48,7 @@ pub use approval::{
     Seen, program_approval_view, seen_in_the_inbox, seen_in_the_list, seen_on_install,
 };
 pub use brief::agent_brief;
+pub use callback::{Door, Doorman};
 pub use cli::{
     Cli, Command, DaemonCommand, DriverCommand, InboxCommand, JobCommand, MemoryCommand,
     NodeCommand, ProgramCommand,
@@ -69,6 +72,7 @@ pub use render::{
 };
 pub use schedule::{NewSchedule, ScheduleCommand};
 pub use screen::{Redraw, Size, fitted, size_of};
+pub use session::{NewSession, SessionCommand, granted_text, offer_text, session_text};
 pub use share::{ShareFile, SharePlan, share_files};
 pub use story::{Entry, story, story_lines};
 pub use system::{Binary, SystemFile, SystemPlan, system_files, user_name};
@@ -110,6 +114,7 @@ pub fn check_local(command: &Command, json: bool, terminal: bool) -> Result<(), 
         Command::Node {
             command: NodeCommand::Approve { digest, .. },
         } => registry::needs_digest(RequestKind::Node, interactive, digest.as_deref()),
+        Command::Session { command } => command.check(interactive),
         _ => Ok(()),
     }
 }
@@ -176,6 +181,7 @@ pub async fn execute(
         }
         Command::Driver { command } => registry::driver(command, context, out).await,
         Command::Node { command } => registry::node(command, context, out, err).await,
+        Command::Session { command } => session::run(command, context, out).await,
         Command::Daemon { command } => daemon::run(command, context, out).await,
         Command::Doctor => doctor::run(context, out).await,
         Command::AgentBrief => brief::run(&Cli::command(), context.json, out),

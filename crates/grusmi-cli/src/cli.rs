@@ -6,6 +6,7 @@ use clap::{ArgGroup, Args, Parser, Subcommand};
 use crate::brief::LANGUAGE;
 use crate::mcp::Allowed;
 use crate::schedule::{NewSchedule, ScheduleCommand};
+use crate::session::SessionCommand;
 use crate::testing::FORMAT;
 
 #[derive(Debug, Parser)]
@@ -153,6 +154,11 @@ pub enum Command {
     Node {
         #[command(subcommand)]
         command: NodeCommand,
+    },
+    #[command(about = "Sign in to the servers that ask for a person, and close those sessions")]
+    Session {
+        #[command(subcommand)]
+        command: SessionCommand,
     },
     #[command(about = "Read the notes that programs keep")]
     Memory {
@@ -515,6 +521,14 @@ pub struct NewNode {
     )]
     pub secret: Option<String>,
     #[arg(
+        long,
+        value_name = "NAME",
+        requires = "mcp",
+        conflicts_with_all = ["mcp_box", "secret"],
+        help = "Session to use as the key, from grusmi session start"
+    )]
+    pub session: Option<String>,
+    #[arg(
         long = "header",
         value_name = "NAME: VALUE",
         requires = "mcp",
@@ -530,6 +544,14 @@ pub struct NewNode {
         help = "Network rule of the node, as in tools.lan:8080/private"
     )]
     pub network: Vec<String>,
+    #[arg(
+        long,
+        value_name = "FILE",
+        requires = "mcp",
+        conflicts_with = "mcp_box",
+        help = "Certificate authority of the server, if it has its own"
+    )]
+    pub ca_file: Option<PathBuf>,
     #[arg(
         long,
         help = "Compare a node you already have with what its server says now"

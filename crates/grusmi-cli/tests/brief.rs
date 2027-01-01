@@ -208,7 +208,7 @@ fn the_brief_says_what_to_show_before_an_approval() {
 #[test]
 fn the_brief_is_short() {
     let brief = agent_brief(&Cli::command());
-    assert!(brief.lines().count() <= 131, "{}", brief.lines().count());
+    assert!(brief.lines().count() <= 136, "{}", brief.lines().count());
 }
 
 async fn printed(args: &[&str]) -> String {
